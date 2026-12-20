@@ -1,0 +1,158 @@
+"""A per-workspace loopback service. Never send signals to an unverified PID."""
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import time
+import uuid
+from http.client import HTTPConnection
+
+from fastapi import Request, Response
+from filelock import FileLock, Timeout
+import typer
+import uvicorn
+
+from .api import web_app
+from .engine import Engine
+from .store import state_directory
+
+server = typer.Typer(help="Local dashboard service.", no_args_is_help=True)
+
+
+def directory():
+    root = state_directory()
+    root.mkdir(parents=True, exist_ok=True)
+    return root
+
+
+def current():
+    try:
+        return json.loads((directory() / "server.json").read_text())
+    except FileNotFoundError:
+        return {}
+
+
+def probe(cfg, stop=False):
+    if not cfg:
+        return False
+    conn = HTTPConnection("127.0.0.1", cfg["port"], timeout=2)
+    try:
+        conn.request("POST" if stop else "GET", "/_service", headers={"X-Instance": cfg["instance"]})
+        return conn.getresponse().status == 204
+    except OSError:
+        return False
+    finally:
+        conn.close()
+
+
+def serve(port, instance):
+    root = directory()
+    engine = Engine(root, seed=False)
+    app = web_app(engine)
+    worker = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, access_log=False))
+
+    @app.api_route("/_service", methods=["GET", "POST"])
+    def service(request: Request):
+        if request.headers.get("X-Instance") != instance:
+            return Response(status_code=403)
+        if request.method == "POST":
+            worker.should_exit = True
+        return Response(status_code=204)
+
+    try:
+        worker.run()
+    finally:
+        engine.executor.shutdown(wait=True)
+
+
+def launch(port):
+    cfg = current()
+    if probe(cfg):
+        typer.echo(f"Already running on http://127.0.0.1:{cfg['port']}")
+        return
+    root = directory()
+    cfg = {"port":port,"instance":uuid.uuid4().hex}
+    options = {"start_new_session":True}
+    if os.name == "nt":
+        options = {"creationflags":subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
+    with (root / "server.log").open("ab") as log:
+        proc = subprocess.Popen([sys.executable,"-m","islam_space_orchestrator.server"],
+                                cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
+                                env={**os.environ, "ISO_SERVICE":json.dumps(cfg),
+                                     "ISLAM_ORCHESTRATOR_HOME":str(root.resolve())}, **options)
+    for _ in range(100):
+        if proc.poll() is not None:
+            break
+        if probe(cfg):
+            tmp = root / ("server-" + uuid.uuid4().hex)
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as out:
+                json.dump(cfg, out)
+            tmp.replace(root / "server.json")
+            typer.echo(f"Running on http://127.0.0.1:{port}")
+            return
+        time.sleep(.12)
+    if proc.poll() is None:
+        proc.terminate()
+    raise ValueError("Could not start dashboard. Check Islam server logs and port availability.")
+
+
+def halt():
+    cfg = current()
+    if not probe(cfg):
+        typer.echo("Stopped")
+        return
+    if not probe(cfg, True):
+        raise ValueError("Stop request failed.")
+    for _ in range(60):
+        time.sleep(.1)
+        if not probe(cfg):
+            typer.echo("Stopped")
+            return
+    raise ValueError("Service is still shutting down.")
+
+
+def lock():
+    return FileLock(str(directory() / "server.lock"), timeout=20)
+
+
+@server.command()
+def start(port: int = typer.Option(9000, min=1024, max=65535)):
+    with lock():
+        launch(port)
+
+
+@server.command()
+def stop():
+    with lock():
+        halt()
+
+
+@server.command()
+def restart():
+    with lock():
+        port = current().get("port", 9000)
+        halt()
+        launch(port)
+
+
+@server.command()
+def status():
+    cfg = current()
+    typer.echo(f"Running on http://127.0.0.1:{cfg['port']}" if probe(cfg) else "Stopped")
+
+
+@server.command()
+def logs(lines: int = typer.Option(30,min=1,max=500)):
+    path = directory() / "server.log"
+    if not path.exists():
+        typer.echo("No service log yet.")
+        return
+    with path.open("rb") as file:
+        file.seek(max(0, path.stat().st_size - 100000))
+        typer.echo("\n".join(file.read().decode("utf8", "replace").splitlines()[-lines:]))
+
+
+if __name__ == "__main__":
+    serve(**json.loads(os.environ["ISO_SERVICE"]))
+

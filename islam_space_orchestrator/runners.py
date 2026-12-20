@@ -1,0 +1,86 @@
+"""Source filters and isolated local test execution."""
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import tempfile
+import uuid
+
+from .analysis import syntax_checks
+from .sources import HIDE_WINDOW, checked_files
+
+SENSITIVE = re.compile(r"(?i)(?:api[_-]?key|password|secret|token)\s*[:=]\s*['\"][^'\"\s]{8,}['\"]")
+
+
+def available_checks(files: dict[str, str]) -> list[tuple[str, str, str]]:
+    commands = []
+    if any(path.endswith(".py") and Path(path).name.startswith("test_") for path in files):
+        requirements = "\n".join(files.get(path, "") for path in ("requirements.txt", "pyproject.toml"))
+        uses_pytest = "pytest" in requirements or any(
+            re.search(r"(?m)^\s*(?:from|import)\s+pytest", text) for path, text in files.items()
+            if Path(path).name.startswith("test_")
+        )
+        python_command = "python -m pytest -q" if uses_pytest else (
+            "python -m unittest discover -s tests -v" if any(path.startswith("tests/") for path in files)
+            else "python -m unittest discover -v")
+        commands.append(("Python tests", os.environ.get("ISLAM_PYTHON_TEST_IMAGE", "python:3.12-slim"), python_command))
+    if any(path.endswith(".test.js") or path.endswith(".test.mjs") for path in files):
+        commands.append(("JavaScript tests", os.environ.get("ISLAM_NODE_TEST_IMAGE", "node:22-slim"), "node --test"))
+    if "Makefile" in files and re.search(r"(?m)^test\s*:", files["Makefile"]):
+        commands.append(("C make test", os.environ.get("ISLAM_C_TEST_IMAGE", "gcc:14"), "make test"))
+    if "pom.xml" in files:
+        commands.append(("Java Maven tests", os.environ.get("ISLAM_JAVA_TEST_IMAGE", "maven:3-eclipse-temurin-21"),
+                         "mvn -o -Dmaven.repo.local=/tmp/maven-repository test"))
+    return commands
+
+
+def docker_check(files: dict[str, str], name: str, image: str, command: str) -> dict:
+    if shutil.which("docker") is None:
+        return {"name": name, "status": "blocked", "output": "Docker is unavailable."}
+    with tempfile.TemporaryDirectory(prefix="islam-test-") as folder:
+        scratch = Path(folder)
+        for path, text in checked_files(files).items():
+            target = scratch.joinpath(*path.split("/"))
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_text(text, encoding="utf-8")
+        container = "islam-space-" + uuid.uuid4().hex[:12]
+        args = ["docker", "run", "--rm", "--pull", "never", "--name", container,
+                "--network", "none", "--read-only", "--cap-drop", "ALL",
+                "--security-opt", "no-new-privileges", "--pids-limit", "128", "--memory", "512m",
+                "--cpus", "1", "--user", "65534:65534", "--tmpfs", "/tmp:rw,exec,size=160m",
+                "--env", "HOME=/tmp", "--mount", f"type=bind,source={scratch},target=/project,readonly",
+                image, "sh", "-c", "mkdir /tmp/work && cp -R /project/. /tmp/work && cd /tmp/work && " + command]
+        with tempfile.TemporaryFile() as log:
+            try:
+                result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT, timeout=90,
+                                        creationflags=HIDE_WINDOW)
+                log.seek(max(0, log.tell() - 10_000))
+                output = log.read().decode("utf-8", "replace").strip()
+            except (OSError, subprocess.TimeoutExpired):
+                try:
+                    subprocess.run(["docker", "rm", "-f", container], timeout=8,
+                                   capture_output=True, creationflags=HIDE_WINDOW)
+                except (OSError, subprocess.TimeoutExpired):
+                    pass
+                return {"name": name, "status": "blocked", "output": "The isolated test could not finish in time."}
+    status = "passed" if result.returncode == 0 else "blocked" if result.returncode == 125 else "failed"
+    return {"name": name, "status": status, "output": output}
+
+
+def verify(files: dict[str, str], include_tests: bool) -> list[dict]:
+    result = [{"name": item["path"], "status": "passed" if item["passed"] else "failed",
+               "output": item["message"]} for item in syntax_checks(files)]
+    if include_tests:
+        commands = available_checks(files)
+        result.extend(docker_check(files, *command) for command in commands)
+        if not commands:
+            result.append({"name": "Project test suite", "status": "skipped", "output": "No supported test runner detected."})
+    else:
+        result.append({"name": "Project test suite", "status": "skipped",
+                       "output": "Isolated tests were not requested for this run."})
+    if not any(item["status"] in {"passed", "failed"} for item in result):
+        result.append({"name": "Local syntax checks", "status": "skipped",
+                       "output": "Python and JSON syntax checks are available locally."})
+    return result
+

@@ -1,0 +1,43 @@
+name: Verify
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -e '.[dev]' build twine
+      - run: python -m pytest -q
+      - run: python -m build && python -m twine check dist/*
+      - run: |
+          python -m venv /tmp/release
+          /tmp/release/bin/pip install dist/*.whl
+          cd /tmp
+          export PATH="/tmp/release/bin:$PATH"
+          islam space orchestrator --help
+          echo 'value = 3' > demo.py
+          islam space orchestrator run --repo demo.py --gate
+          islam space orchestrator report --html -o demo.html
+          islam server start --port 9321
+          curl -fsS http://127.0.0.1:9321/api/overview
+          islam server stop
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose config -q
+      - run: docker compose up -d --build --wait --wait-timeout 90
+      - run: |
+          curl -fsS http://127.0.0.1:9000/api/overview | python -c "import sys,json; assert json.load(sys.stdin)['runs'][0]['status']=='completed'"
+          curl -fsS http://127.0.0.1:9000/ | grep 'Islam Space'
+          docker compose ps
+      - if: always()
+        run: docker compose logs && docker compose down
+

@@ -1,0 +1,42 @@
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "islam-space-orchestrator"
+version = "0.2.0"
+readme = "README.md"
+description = "Local workspace for code analysis, verified repair, and agent runs"
+requires-python = ">=3.11"
+dependencies = [
+  "filelock>=3.18,<4",
+  "keyring>=25,<27",
+  "fastapi>=0.115,<1",
+  "uvicorn>=0.34,<1",
+  "textual>=8,<10",
+  "textual-image[textual]>=0.14.4,<0.15",
+  "Pillow>=10.3,<14",
+  "rich>=14,<16",
+  "typer>=0.16,<1",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8,<10", "httpx>=0.28,<1"]
+
+[project.scripts]
+islam = "islam_space_orchestrator.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["islam_space_orchestrator*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+islam_space_orchestrator = ["report.css", "web/*", "terminal-art.dat", "terminal-*.png", "terminal.tcss"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+
+[project.urls]
+Repository = "https://github.com/eng-Islam-Mohamed/islam-space-orchestrator"
+Issues = "https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/issues"

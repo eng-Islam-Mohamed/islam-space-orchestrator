@@ -1,0 +1,147 @@
+"""Loopback-only API and dashboard assets."""
+
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel, Field
+
+from .engine import Engine
+from .reporting import html_report
+from .sources import archive_files, checked_files, folder_files, repository_files
+from .store import Conflict
+
+ASSETS = Path(__file__).with_name("web")
+CSP = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
+
+
+class ProjectInput(BaseModel):
+    source: str = Field(max_length=20)
+    name: str = Field("", max_length=80)
+    location: str = Field("", max_length=1024)
+    branch: str = Field("", max_length=100)
+    archive: str = Field("", max_length=10_667_000)
+    files: dict[str, str] = Field(default_factory=dict)
+
+
+class ProjectEdit(BaseModel):
+    version: int = Field(ge=1)
+    files: dict[str, str]
+
+
+class RunInput(BaseModel):
+    project_id: str = Field(max_length=24)
+    workflow: str = Field("repair", max_length=40)
+    goal: str = Field("", max_length=1800)
+    model: bool = False
+    tests: bool = False
+
+
+def web_app(engine: Engine, *, container=False) -> FastAPI:
+    app = FastAPI(title="Islam Space Orchestrator", docs_url=None, redoc_url=None, openapi_url=None)
+
+    @app.middleware("http")
+    async def loopback(request: Request, call_next):
+        host = request.url.hostname
+        if host not in {"127.0.0.1", "localhost", "::1", "testserver"}:
+            return JSONResponse({"detail": "Open the dashboard on localhost."}, 403)
+        if request.method not in {"GET", "HEAD", "OPTIONS"}:
+            origin = request.headers.get("origin")
+            if origin and origin != f"http://{request.headers.get('host')}":
+                return JSONResponse({"detail": "Open the dashboard directly to change the workspace."}, 403)
+            if request.headers.get("sec-fetch-site") in {"cross-site", "same-site"}:
+                return JSONResponse({"detail": "Workspace changes require the dashboard origin."}, 403)
+            length = request.headers.get("content-length")
+            if length and int(length) > 12_000_000:
+                return JSONResponse({"detail": "This import is too large."}, 413)
+        response = await call_next(request)
+        response.headers["Content-Security-Policy"] = CSP
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Cache-Control"] = "no-store"
+        return response
+
+    @app.exception_handler(KeyError)
+    async def missing(request: Request, error: KeyError):
+        return JSONResponse({"detail": "The requested workspace item was not found."}, 404)
+
+    @app.exception_handler(ValueError)
+    async def invalid(request: Request, error: ValueError):
+        return JSONResponse({"detail": str(error)}, 409 if isinstance(error, Conflict) else 400)
+
+    @app.exception_handler(OSError)
+    async def local_error(request: Request, error: OSError):
+        return JSONResponse({"detail": "The file or folder could not be read."}, 400)
+
+    @app.get("/", include_in_schema=False)
+    def home():
+        return FileResponse(ASSETS / "index.html")
+
+    @app.get("/api/overview")
+    def overview():
+        return engine.overview()
+
+    @app.post("/api/projects", status_code=201)
+    def import_project(data: ProjectInput):
+        label = ""
+        if container and data.source == "local": raise ValueError("Use Files or ZIP for the container dashboard.")
+        if data.source == "local":
+            title, files = folder_files(data.location)
+            label = data.location
+        elif data.source == "repository":
+            title, files = repository_files(data.location, data.branch)
+            label = data.location
+        elif data.source == "archive":
+            title, files = Path(data.location).stem or "Archive", archive_files(data.archive)
+            label = Path(data.location).name
+        elif data.source in {"editor", "upload"}:
+            title, files = "Code workspace", checked_files(data.files)
+        else:
+            raise ValueError("Choose a supported input type.")
+        return engine.store.add_project(data.name.strip() or title, data.source, files, label)
+
+    @app.get("/api/projects/{identifier}")
+    def project(identifier: str):
+        return engine.store.project(identifier)
+
+    @app.put("/api/projects/{identifier}")
+    def edit(identifier: str, data: ProjectEdit):
+        return engine.store.edit_project(identifier, data.version, checked_files(data.files))
+
+    @app.post("/api/runs", status_code=202)
+    def run(data: RunInput):
+        if container and (data.model or data.tests): raise ValueError("Hosted access and Docker tests require the desktop installation.")
+        return engine.start(data.project_id, data.workflow, data.goal, data.model, data.tests)
+
+    @app.get("/api/runs/{identifier}")
+    def run_details(identifier: str):
+        return engine.store.run(identifier)
+
+    @app.post("/api/runs/{identifier}/cancel")
+    def cancel(identifier: str):
+        return engine.cancel(identifier)
+
+    @app.post("/api/runs/{identifier}/apply")
+    def apply(identifier: str):
+        return engine.store.apply(identifier)
+
+    @app.post("/api/runs/{identifier}/rollback")
+    def rollback(identifier: str):
+        return engine.store.rollback(identifier)
+
+    @app.get("/api/runs/{identifier}/report")
+    def report(identifier: str):
+        record = engine.store.run(identifier)
+        return PlainTextResponse(html_report(record), media_type="text/html", headers={
+            "Content-Disposition": f'attachment; filename="report-{record["id"]}.html"'})
+
+    @app.get("/api/runs/{identifier}/changes")
+    def download(identifier: str):
+        record = engine.store.run(identifier)
+        return PlainTextResponse("".join(change["diff"] for change in record["changes"]),
+                                 headers={"Content-Disposition": f'attachment; filename="islam-{record["id"]}.patch"'})
+
+    app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
+    return app
+
+

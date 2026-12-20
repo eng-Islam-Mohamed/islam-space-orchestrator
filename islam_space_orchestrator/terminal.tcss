@@ -1,0 +1,92 @@
+Screen { background: $background; color: $foreground; layout: vertical; padding: 0 1 1 1; }
+#command { height: 1; }
+#hero { height: 10; align-vertical: middle; }
+#art { width: 21%; min-width: 26; height: 8; margin-right: 2; }
+#hero-copy { width: 1fr; height: 8; }
+#lettering { height: 4; width: 100%; }
+#hero-small { display: none; color: $warning; text-style: bold; height: 2; }
+#tagline { color: $primary; height: 1; }
+#quick-tools { height: 3; padding: 0; align-vertical: middle; }
+#quick-tools Button { height: 3; min-width: 0; width: 1fr; max-width: 15; padding: 0; text-wrap: nowrap;
+                      margin-right: 1; border: round #284551; color: $primary; background: #071218; }
+#quick-tools Button.-active { color: $warning; }
+#quick-tools Button:hover, #quick-tools Button:focus { color: $warning; background: $panel; }
+.short #quick-tools, .narrow #quick-tools { display: none; }
+#capabilities { width: 27; height: 8; border: round $warning; padding: 1 1 0 1; border-title-color: $warning; }
+#body { height: 1fr; }
+#menu { width: 19%; min-width: 21; border: round $warning; padding: 0 1; margin-right: 1;
+        border-title-color: $warning; }
+#menu Button { width: 1fr; min-width: 0; height: 2; margin: 0 0 0 0; text-align: left; text-wrap: nowrap;
+               content-align: left middle; padding: 0 0; background: $background; color: $foreground; border: none; }
+#menu Button:hover, #menu Button:focus { background: $panel; color: $warning; border: none; }
+.with-motion #menu Button, .with-motion #quick-tools Button { transition: background 180ms out_cubic, color 180ms out_cubic; }
+#menu Button.current { height: 3; padding: 0 0; color: $warning; background: $panel; border: round $warning; text-style: bold; }
+#menu #exit { color: $error; margin-top: 1; }
+#menu-divider { height: 1; color: #577280; }
+#menu .current:focus { background: #39290c; }
+.low-pipeline #menu Button { height: 1; }
+.low-pipeline #menu Button.current { height: 3; border: round $warning; }
+#work { width: 1fr; }
+#pipeline { height: 12; border: round $primary; padding: 0 1; margin-bottom: 1;
+            border-title-color: $warning; }
+#pipeline-art { display: none; width: 1fr; height: 12; margin-bottom: 1; }
+.graphic-pipeline #pipeline-art { display: block; }
+.graphic-pipeline #pipeline { display: none; }
+.compact-pipeline #pipeline-art { height: 10; }
+.low-pipeline #pipeline-art { height: 9; margin-bottom: 0; }
+#pipeline-title { height: 1; color: $primary; }
+#stages { height: 6; align-vertical: middle; padding: 0 2; }
+.stage { width: 1fr; min-width: 6; height: 5; content-align: left top; }
+.arrow { width: 3; height: 1; color: $foreground; text-align: center; margin-top: 2; }
+.compact-pipeline .arrow { width: 2; }
+#progress { height: 2; }
+#evidence { height: 1fr; }
+#log-panel { width: 1fr; border: round $primary; padding: 0 1; border-title-color: $warning; }
+#stream { height: 1fr; background: $background; scrollbar-size: 1 1; }
+#summary-panel { width: 31%; min-width: 23; padding: 0 1; border: round $primary; margin-left: 1;
+                 border-title-color: $primary; }
+#summary { height: auto; }
+#verdict { height: 3; margin-top: 1; background: #061510; content-align: left middle; padding: 0 1; border: round $success; }
+#verdict.attention { border: round $warning; }
+#verdict.active { border: round $primary; }
+.compact #art, .compact #capabilities, .compact #lettering { display: none; }
+.compact #quick-tools Button { margin-right: 1; padding: 0; }
+.compact .arrow { width: 2; }
+.compact #hero-small { display: block; }
+.compact #hero { height: 5; }
+.compact #menu { width: 22; }
+.compact #summary-panel { width: 23; }
+.narrow #menu, .narrow #summary-panel, .narrow .arrow { display: none; }
+.narrow #stages { padding: 0; }
+.narrow .stage { min-width: 6; }
+.short #hero { height: 3; }
+.short #art, .short #capabilities, .short #lettering, .short #tagline { display: none; }
+.short #hero-small { display: block; }
+.short #pipeline { height: 9; margin-bottom: 0; }
+.short #stages, .short .stage { height: 4; }
+.short .arrow { margin-top: 1; }
+.short #verdict { margin-top: 0; }
+ConsoleDialog { align: center middle; background: #030709 82%; }
+LaunchScreen { align: center middle; background: $background; }
+#launch-art { width: 67; max-width: 100%; height: auto; content-align: center middle; }
+CodeEditor { align: center middle; background: #030709 82%; }
+#code-dialog { width: 98; max-width: 96%; height: 26; max-height: 96%; overflow-y: auto;
+               background: $surface; border: round $primary; padding: 1 2 0 2; }
+#code-controls { height: 4; }
+.code-field { width: 1fr; height: 4; margin-right: 1; color: $text-muted; }
+#code-source { height: 1fr; min-height: 4; background: $background; border: round $panel; }
+#code-source:focus { border: round $primary; }
+#code-error { height: auto; color: $error; }
+#code-shortcuts { height: 1; color: $text-muted; }
+#dialog { width: 68; max-width: 96%; height: auto; max-height: 95%; overflow-y: auto;
+          background: $surface; border: round $primary; padding: 1 2; }
+.dialog-title { color: $warning; text-style: bold; margin-bottom: 1; }
+.dialog-note { color: $text-muted; margin: 1 0; }
+.dialog-actions { height: auto; }
+.dialog-actions Button { margin: 0 1 0 0; }
+#dialog Input, #dialog Select { margin-bottom: 1; }
+#dialog Checkbox { width: 1fr; }
+
+.art-fallback { width: 100%; height: 100%; }
+.narrow #progress { height: 2; }
+.narrow #tagline { display: none; }

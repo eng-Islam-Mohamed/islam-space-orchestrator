@@ -1,0 +1,139 @@
+# Islam Space Orchestrator
+
+A local engineering workspace for reviewing source, proposing repairs, and inspecting real test evidence in a terminal console or web dashboard. This independent edition grew out of a school team project. The original team repository and its history remain separate.
+
+[![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
+
+## Install with Python 3.11+ and Git
+
+```sh
+pipx install git+https://github.com/eng-Islam-Mohamed/islam-space-orchestrator.git
+islam space orchestrator --web
+```
+
+## Reports and quality gates
+
+```sh
+islam space orchestrator run --repo ./example.py --gate --min-score 80
+islam space orchestrator gate --min-score 90
+islam space orchestrator report --html -o review.html
+```
+
+The standalone report includes code and may include sensitive content. Review before sharing. Open it offline and choose Print / PDF. A gate returns 2 on hold. It checks the proposed snapshot and requires a successful check, no high severity findings, no failed or blocked checks, and a passing suite if requested. Scores deduct 20/7/2 per high/medium/low finding and 15 per failed check. A CLI threshold override applies only to that invocation. Historical runs without full snapshots require another scan. The default threshold is 80. The gate is advisory in the UI.
+
+## Local dashboard service
+
+```sh
+islam server start --port 9000
+islam server status
+islam server logs
+islam server restart
+islam server stop
+```
+
+Open http://127.0.0.1:9000 on the same computer. The service runs in the background for the current operator. It is not a shared network server or an OS boot service. Keep the loopback binding. Hosted tokens control inference, not access to your local files.
+
+Alternatively use `docker compose up -d --build` in the repository and `docker compose down` to stop. The container uses a separate volume. Use Files, ZIP, Git or Write code. Local host paths, hosted AI and nested Docker execution require the desktop installation.
+
+## Launch
+
+```powershell
+islam space orchestrator
+```
+
+The command opens the full-screen console. Press **1** to start a run, **3** to import a local path, **4** for evidence, **5** for history, **6** for execution preferences, and **B** for the web dashboard. Use `islam space orchestrator --web` to start directly in the browser.
+
+For a fresh clone on Windows:
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\Islam.exe space orchestrator
+```
+
+## Command-line runs
+
+```powershell
+islam space orchestrator run --repo ./my-app --full
+islam space orchestrator run --repo ./src --workflow review --json
+islam space orchestrator projects
+islam space orchestrator history --limit 5
+islam space orchestrator status
+islam space orchestrator --result RUN_ID
+islam space orchestrator --web --result RUN_ID
+islam space orchestrator patch --output proposed.patch
+```
+
+The run command also accepts a source file, ZIP archive, or HTTPS Git URL. Use `--project ID` to reuse a saved snapshot. `--full` requests isolated Docker checks when a test runner is detected. Model use is opt-in with `--model`.
+
+The console uses [Textual](https://github.com/Textualize/textual), CLI reports use [Rich](https://github.com/Textualize/rich), and command routing uses [Typer](https://github.com/fastapi/typer). Each launch starts at Ready after a short intro. Press Enter or Esc to skip it, or use `--no-motion` to disable animations. Press `1` to analyze a project, `5` to open a saved run, or `7` to open Code Studio. Type or paste code, set the filename extension, and press F5 to run it as a workspace snapshot. The banner and pipeline use terminal graphics in Sixel-capable terminals such as Windows Terminal. Use `--text-art` for the text version.
+
+## Workflows and evidence
+
+- Import a local file or directory, several uploaded files, a ZIP, or an HTTPS Git repository with an optional branch or tag. Code Studio creates and edits multi-file workspace snapshots.
+- Static review recognizes Python, Java, JavaScript, TypeScript, and C. Reported security and performance findings are heuristic review leads. Project Map resolves supported local imports and includes dependency-cycle checks.
+- Local repair can iterate on a narrow, mechanically identifiable Python missing-colon syntax error. The offline test generator creates a Python syntax smoke suite. The optional hosted model can propose broader code and test changes.
+- The engine records before/after syntax and isolated suite results. Review, export a unified patch, apply it to the workspace snapshot, or roll back the latest applied revision. Imported originals are read-only.
+- Browser and terminal views share a local SQLite ledger. The app binds to loopback.
+
+## Optional isolated verification
+
+Select **Run isolated Docker tests** and preload trusted base images for the relevant language. Example defaults are `python:3.12-slim`, `node:22-slim`, `gcc:14`, and `maven:3-eclipse-temurin-21`. A custom preloaded image can be selected with `ISLAM_PYTHON_TEST_IMAGE`, `ISLAM_NODE_TEST_IMAGE`, `ISLAM_C_TEST_IMAGE`, or `ISLAM_JAVA_TEST_IMAGE`. Package dependencies required by tests must already be in that image. The runner disables networking and automatic pulls, limits resources, and marks unavailable runners as blocked.
+
+## Token access
+
+Local analysis runs without credentials. Hosted AI requires a personal access token issued by the operator. Use a terminal with an OS credential store.
+
+```powershell
+islam space orchestrator login
+islam space orchestrator usage
+islam space orchestrator run --repo ./example --model
+islam space orchestrator logout
+```
+
+Press 6 in the terminal to opt into hosted AI. Selected source, file names, goals, review notes and verification feedback are sent through the Supabase gateway to external AI services. Review inputs for secrets first. Automatic filters are incomplete. Local run history includes model output. Treat patches as untrusted and review before applying.
+
+## Operator controls
+
+```powershell
+islam admin
+islam admin --watch
+islam admin invite ahmed --budget 0.02
+islam admin pending
+islam admin approve ahmed --limit 20
+islam admin limit ahmed 30
+islam admin usage ahmed
+islam admin limit ahmed 3
+islam admin budget ahmed 0.01
+islam admin ban ahmed
+islam admin unban ahmed
+islam admin rotate ahmed
+islam admin revoke ahmed
+islam admin online
+islam admin logs
+islam admin global-budget 0.05
+islam admin shutdown
+islam admin resume
+```
+
+Use a private terminal for invite, create-user and rotate. The create-user command grants access immediately. Copy the token once and share it privately. Rotate replaces an old token. Revocation invalidates it even after unban. Logout removes only the local credential. Admin access requires the separately provisioned operator credential, never a username flag. Online means activity within 120 seconds, including app heartbeats. Shutdown blocks new AI calls. It does not interrupt in-flight work.
+
+### Service design
+
+- The Edge Function validates high-entropy bearer tokens against SHA-256 fingerprints via a service-only invoker RPC. No provider or database service key belongs in the package. The private schema denies direct client access. The admin fingerprint is provisioned separately from migrations. Retain the local Windows credential store or re-provision a new fingerprint through the project owner.
+- Jobs run locally. A repair uses up to seven roles and two verification retries. Each stage has one slot per job. Review notes are advisory. The test generator proposes new files only. Docker execution is separate. Routing stays on the private server.
+- A short database lock serializes admissions and settlement for this small deployment. Each accepted job counts once per UTC day, even on provider failure. A stage reserves USD 0.0055 before inference. Price limits per million tokens are USD 0.04 input and USD 0.22 output with a 16,384 output cap. Invalid or missing receipts leave the full hold against that day's allowance. A held call blocks another call by that user for 150 seconds. Prices or provider availability may change. Set a separate hard limit on the provider key.
+- Budget and quota changes apply on the next admission. Existing jobs can finish within the budget when a positive quota is lowered. Set quota zero or ban to block new calls. The ledger records actions, request stages, costs and timestamps, not prompts. Inspect held requests before manually reconciling with the provider.
+## Verify locally
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+CI is defined for offline tests. Git integration currently imports repositories and exports patches for review.
+
+
+## Interface assets
+
+The browser orbit view uses [Fractured Crater](https://science.nasa.gov/resource/fractured-crater/) imagery credited to NASA, GSFC, and Arizona State University. The bundled Space Grotesk font is distributed with its SIL Open Font License. The terminal banner is rendered from the artwork supplied with the terminal design reference.
+

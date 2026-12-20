@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
+  <title>Islam Space | Orchestrator</title>
+  <link rel="stylesheet" href="/assets/styles.css">
+  <script src="/assets/app.js" defer></script>
+</head>
+<body>
+  <a class="skip" href="#view">Skip to workspace</a>
+  <div class="shell">
+    <aside class="rail" aria-label="Workspace navigation">
+      <a class="brand" href="#overview">
+        <span class="brand-mark" data-icon="mark"></span><span><strong>Islam Space</strong> <small>Orchestrator</small></span>
+      </a>
+      <div class="rail-workspace"><span class="rail-label">PROJECT</span>
+        <button class="workspace-link" type="button" data-action="projects"><span data-icon="box"></span><span id="rail-project">Select workspace</span><span data-icon="chevron"></span></button>
+      </div>
+      <nav class="nav" aria-label="Primary">
+        <a href="#overview" data-tab="overview"><span data-icon="grid"></span><span>Overview</span></a>
+        <a href="#studio" data-tab="studio"><span data-icon="code"></span><span>Code Studio</span></a>
+        <a href="#map" data-tab="map"><span data-icon="branch"></span><span>Project Map</span></a>
+        <a href="#history" data-tab="history"><span data-icon="history"></span><span>Run History</span></a>
+        <a href="#settings" data-tab="settings"><span data-icon="settings"></span><span>Settings</span></a>
+      </nav>
+      <section class="recent-section"><h2 class="rail-label">Recent runs</h2><div id="recent"></div></section>
+      <div class="rail-bottom"><span class="local-dot" aria-hidden="true"></span><div><strong>Local engine</strong><small>Hosted AI optional</small></div></div>
+    </aside>
+
+    <div class="workspace">
+      <header class="topbar">
+        <div class="crumb"><span data-icon="box"></span><span id="crumb-project">Workspace</span><span class="slash">/</span><strong id="crumb-view">Overview</strong></div>
+        <div class="top-actions">
+          <button type="button" class="jump" data-action="jump" aria-label="Jump to… Ctrl K"><span data-icon="search"></span><span>Jump to…</span><kbd>Ctrl K</kbd></button>
+          <button class="button quiet icon-button" id="theme-toggle" type="button" data-action="theme" aria-label="Switch to light theme" title="Toggle theme"><span data-icon="sun"></span></button>
+          <button class="button" type="button" data-action="import"><span data-icon="plus"></span> Import project</button>
+        </div>
+      </header>
+      <main id="view" tabindex="-1"><div class="placeholder">Connecting to the local engine…</div></main>
+    </div>
+  </div>
+  <div id="notices" class="notices" role="status" aria-live="polite"></div>
+  <dialog id="modal" aria-labelledby="dialog-title">
+    <div class="modal-content" id="modal-content"></div>
+  </dialog>
+</body>
+</html>
+
+
