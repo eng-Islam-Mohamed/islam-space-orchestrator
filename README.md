@@ -4,7 +4,7 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Install with Python 3.11+ and Git
+## Install with Python 3.12+ and Git
 
 ```sh
 pipx install git+https://github.com/eng-Islam-Mohamed/islam-space-orchestrator.git
