@@ -24,7 +24,9 @@ def available_checks(files: dict[str, str]) -> list[tuple[str, str, str]]:
         python_command = "python -m pytest -q" if uses_pytest else (
             "python -m unittest discover -s tests -v" if any(path.startswith("tests/") for path in files)
             else "python -m unittest discover -v")
-        commands.append(("Python tests", os.environ.get("ISLAM_PYTHON_TEST_IMAGE", "python:3.12-slim"), python_command))
+        from .environments import image_for
+        image = os.environ.get("ISLAM_PYTHON_TEST_IMAGE") or image_for(files) or "python:3.12-slim"
+        commands.append(("Python tests", image, python_command))
     if any(path.endswith(".test.js") or path.endswith(".test.mjs") for path in files):
         commands.append(("JavaScript tests", os.environ.get("ISLAM_NODE_TEST_IMAGE", "node:22-slim"), "node --test"))
     if "Makefile" in files and re.search(r"(?m)^test\s*:", files["Makefile"]):

@@ -26,6 +26,8 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 #menu .current:focus { background: #39290c; }
 .low-pipeline #menu Button { height: 1; }
 .low-pipeline #menu Button.current { height: 3; border: round $warning; }
+.low-pipeline #menu-divider { display: none; }
+.low-pipeline #menu #exit { margin-top: 0; }
 #work { width: 1fr; }
 #pipeline { height: 12; border: round $primary; padding: 0 1; margin-bottom: 1;
             border-title-color: $warning; }

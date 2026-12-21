@@ -4,7 +4,7 @@ import json
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .hosted import Hosted, SECRET, SENSITIVE
 from .plans import REVIEWS, compile_plan
-from .sources import language, safe_name
+from .sources import language, safe_name, test_file
 from .decisions import protect
 
 
@@ -50,8 +50,8 @@ def propose_ai(store, p, item, calls):
     if not set(idea.focus) <= set(state["sent"]):
         raise ValueError("Planner exceeded the submitted source scope.")
     outputs = [safe_name(x) for x in idea.outputs]
-    if not any(x.startswith("tests/") and language(x) for x in outputs):
-        raise ValueError("Plan must include a new regression suite under tests/.")
+    if not any(test_file(x) for x in outputs):
+        raise ValueError("Plan must include a new regression suite in a tests folder.")
     reserved = {x.casefold() for x in p["files"]}
     for x in outputs:
         if (

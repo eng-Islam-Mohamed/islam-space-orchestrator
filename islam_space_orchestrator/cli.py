@@ -40,6 +40,9 @@ app.add_typer(space, name="space")
 space.add_typer(orchestrator, name="orchestrator")
 attach(app, orchestrator)
 app.add_typer(server, name="server")
+from .workspace_cli import group as disk_group  # noqa: E402
+
+orchestrator.add_typer(disk_group, name="workspace")
 
 TONE = {"completed": "bright_green", "passed": "bright_green", "failed": "bright_red",
         "needs_review": "bright_yellow", "blocked": "bright_yellow", "running": "bright_cyan",
@@ -183,6 +186,10 @@ def launch(
                 url += "/?run=" + selected["id"]
             if web:
                 typer.echo(f"Islam Space Orchestrator | {url}")
+                from .workspace import Workspace, disabled
+                if not disabled():
+                    typer.echo("Disk pairing code (private, single use, 15 minutes): "
+                               + Workspace(engine.store).pairing_code())
                 if not no_browser:
                     webbrowser.open(url)
                 while worker.is_alive():
@@ -404,6 +411,16 @@ def mission(project:str,action:str="list",key:str="",goal:str="",recipe:str="ana
             else:
                 item=transact(engine,project,'resume',key)
         typer.echo(json.dumps(item,ensure_ascii=False,indent=2))
+
+@orchestrator.command()
+def create(goal: str,
+           folder: str = typer.Option(..., "--folder", help="Existing local project folder to link and write to."),
+           model: bool = typer.Option(False, "--model", help="Allow hosted AI. Sends selected source; uses budget."),
+           calls: int = typer.Option(9, min=5, max=9, help="Hosted request ceiling."),
+           seconds: int = typer.Option(900, min=60, max=3600, help="Active time limit.")):
+    """Describe a change. Plan, approve, verify, then confirm the disk write. Three separate decisions."""
+    from .workspace_cli import create_flow
+    create_flow(goal, folder, model, calls, seconds)
 
 @orchestrator.command("apply")
 def apply_run(run_id:str):

@@ -53,7 +53,7 @@ LINEUP = [("review", "Auditor", "◉"), ("security", "Security", "◇"), ("archi
           ("github", "GitHub", "↗")]
 PIPELINE_LABELS = tuple((key, label) for key, label, _ in LINEUP)
 MENU = [("1", "▶", "Run Analysis", "run"), ("2", "≡", "Agents", "agents"),
-        ("7", "▧", "Code Studio", "code"),
+        ("7", "▧", "Code Studio", "code"), ("8", "⇄", "Disk", "disk"),
         ("3", "▣", "Repository", "repository"), ("4", "▤", "Reports", "reports"),
         ("5", "↺", "History", "history"), ("6", "⊙", "Settings", "settings"),
         ("0", "×", "Exit", "exit")]
@@ -220,7 +220,7 @@ class Terminal(App):
         ("1", "section('run')", "Run"), ("2", "section('agents')", "Agents"),
         ("3", "section('repository')", "Repository"), ("4", "section('reports')", "Reports"),
         ("5", "section('history')", "History"), ("6", "section('settings')", "Settings"),
-        ("7", "section('code')", "Code Studio"),
+        ("7", "section('code')", "Code Studio"), ("8", "section('disk')", "Disk"),
         ("0,q", "section('exit')", "Exit"), ("b", "browser", "Open dashboard"),
         ("d", "diff", "View diff"), ("escape", "cancel_run", "Cancel run"),
     ]
@@ -366,6 +366,9 @@ class Terminal(App):
             self.refresh_state()
         elif section == "code":
             self.push_screen(CodeEditor(), lambda _: self.refresh_state())
+        elif section == "disk":
+            from .terminal_disk import DiskDialog
+            self.push_screen(DiskDialog(), lambda _: self.refresh_state())
         else:
             self.push_screen(ConsoleDialog(section), lambda _: self.refresh_state())
 

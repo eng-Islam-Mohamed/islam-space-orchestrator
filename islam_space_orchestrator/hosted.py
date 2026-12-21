@@ -5,7 +5,7 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import access
-from .sources import checked_files, safe_name, language, allowed
+from .sources import checked_files, safe_name, language, allowed, test_file
 from .runners import SENSITIVE
 
 SECRET = re.compile(r"iso_(?:usr|adm)_|sk-or-v1-|-----BEGIN .*PRIVATE KEY|sb_secret_")
@@ -72,12 +72,12 @@ class Hosted:
                 if SECRET.search(text) or SENSITIVE.search(text):
                     raise ValueError("Rejected sensitive output.")
                 if stage=="tests":
-                    if path not in files and path.startswith("tests/"):patch[path]=text
+                    if path not in files and test_file(path):patch[path]=text
                 elif not test and (path in selected or path not in files) and files.get(path)!=text:
                     patch[path]=text
                 continue
             if stage == "tests":
-                if path not in files and path.startswith("tests/"):
+                if path not in files and test_file(path):
                     patch[path] = text
             elif path in selected and not test and files[path] != text:
                 patch[path] = text

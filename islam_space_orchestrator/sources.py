@@ -29,13 +29,22 @@ LANGUAGES = {
     ".h": "C",
 }
 SUPPORT = {".json", ".toml", ".yaml", ".yml", ".md", ".txt", ".xml", ".gradle", ".lock"}
-BUILD_FILES = {"makefile", "dockerfile", "cmakelists.txt"}
+BUILD_FILES = {"makefile", "dockerfile", "cmakelists.txt", "pytest.ini", "setup.cfg", "tox.ini"}
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__",
     ".pytest_cache", ".orchestrator", "graphify-out", "dist", "build", "target",
     "vendor", ".gradle", ".idea", ".next",
 }
 DEVICE = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)", re.I)
+# OAuth tokens, client secrets and service-account keys never enter a snapshot.
+SECRET_FILE = re.compile(r"^(?:client_secret.*|credentials.*|token(?:\..*)?|.*service[-_]?account.*)\.json$", re.I)
+
+
+def test_file(path: str) -> bool:
+    """A test file inside any tests folder, so monorepos keep their own layout."""
+    parts = PurePosixPath(path).parts
+    name = parts[-1]
+    return "tests" in parts[:-1] and (name.startswith("test_") or ".test." in name) and bool(language(path))
 HIDE_WINDOW = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
 
 
@@ -65,7 +74,7 @@ def allowed(path: str) -> bool:
     if name.startswith(".env") or name in {
         "credentials.json", "secrets.json", "secrets.yaml", "secrets.yml",
         "id_rsa", "id_ed25519",
-    }:
+    } or SECRET_FILE.match(name):
         return False
     return bool(language(path) or PurePosixPath(path).suffix.lower() in SUPPORT or name in BUILD_FILES)
 

@@ -206,7 +206,109 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
         return PlainTextResponse("".join(change["diff"] for change in record["changes"]),
                                  headers={"Content-Disposition": f'attachment; filename="islam-{record["id"]}.patch"'})
 
+    attach_disk(app, engine, container)
     app.mount("/assets", StaticFiles(directory=ASSETS), name="assets")
     return app
+
+
+class SessionRequired(Exception):
+    """A disk route was called without a paired, unexpired local session."""
+
+
+def attach_disk(app: FastAPI, engine: Engine, container: bool):
+    """Separate namespace. Hosted tokens and local imports grant no disk permission."""
+    import secrets
+    import time
+    from .workspace import Workspace
+    from .workspace.models import CommitInput, PairInput, PreviewInput, RefreshInput, RollbackPreviewInput
+
+    disk = Workspace(engine.store)
+    sessions: dict[str, float] = {}
+    failures = {"count": 0, "until": 0.0}
+
+    @app.exception_handler(SessionRequired)
+    async def unpaired(request: Request, error: SessionRequired):
+        return JSONResponse({"detail": str(error), "code": "disk_session_required"}, 403)
+
+    def guard(request: Request):
+        if container:
+            raise SessionRequired("Disk actions are unavailable in the container dashboard.")
+        host = request.headers.get("host", "")
+        if request.headers.get("origin") != f"http://{host}":
+            raise SessionRequired("Disk actions require the dashboard origin.")
+        if not request.headers.get("content-type", "").startswith("application/json"):
+            raise SessionRequired("Disk actions accept JSON only.")
+        token = request.headers.get("x-disk-session", "")
+        now = time.monotonic()
+        for key, expiry in list(sessions.items()):
+            if expiry <= now:
+                sessions.pop(key)
+        if not token or not any(secrets.compare_digest(token, key) for key in sessions):
+            raise SessionRequired("Pair this dashboard for disk actions. Run: islam space orchestrator workspace pair")
+
+    @app.get("/api/workspace/projects/{pid}")
+    def disk_status(pid: str):
+        if container:
+            return {"project_id": pid, "state": "snapshot_only", "label": "Snapshot only", "eligible": False,
+                    "detail": "Disk actions are unavailable in the container dashboard."}
+        return disk.status(pid)
+
+    @app.get("/api/workspace/projects/{pid}/history")
+    def disk_history(pid: str):
+        return [] if container else disk.history(pid)
+
+    @app.post("/api/workspace/session")
+    def pair(data: PairInput, request: Request):
+        if container:
+            raise SessionRequired("Disk actions are unavailable in the container dashboard.")
+        if request.headers.get("origin") != f"http://{request.headers.get('host', '')}":
+            raise SessionRequired("Pairing requires the dashboard origin.")
+        if time.monotonic() < failures["until"]:
+            raise SessionRequired("Too many attempts. Wait five minutes and request a new code.")
+        if not disk.redeem(data.code):
+            failures["count"] += 1
+            if failures["count"] >= 5:
+                failures.update(count=0, until=time.monotonic() + 300)
+            raise SessionRequired("That pairing code is invalid, used or expired.")
+        failures["count"] = 0
+        token = secrets.token_urlsafe(32)
+        sessions[token] = time.monotonic() + 900
+        return {"token": token, "expires_in": 900}
+
+    @app.post("/api/workspace/session/end")
+    def unpair(request: Request):
+        guard(request)
+        sessions.pop(request.headers.get("x-disk-session", ""), None)
+        return {"ok": True}
+
+    @app.post("/api/workspace/previews")
+    def disk_preview(data: PreviewInput, request: Request):
+        guard(request)
+        return disk.preview(data.run_id)
+
+    @app.post("/api/workspace/commits")
+    def disk_commit(data: CommitInput, request: Request):
+        guard(request)
+        return disk.commit(data.preview_id, data.confirm)
+
+    @app.post("/api/workspace/rollback-previews")
+    def disk_rollback_preview(data: RollbackPreviewInput, request: Request):
+        guard(request)
+        return disk.rollback_preview(data.transaction_id)
+
+    @app.post("/api/workspace/rollbacks")
+    def disk_rollback(data: CommitInput, request: Request):
+        guard(request)
+        return disk.rollback(data.preview_id, data.confirm)
+
+    @app.post("/api/workspace/projects/{pid}/refresh")
+    def disk_refresh(pid: str, data: RefreshInput, request: Request):
+        guard(request)
+        return disk.refresh(pid, data.replace_snapshot)
+
+    @app.post("/api/workspace/projects/{pid}/recover")
+    def disk_recover(pid: str, request: Request):
+        guard(request)
+        return disk.recover(pid)
 
 

@@ -1,0 +1,28 @@
+.action-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s2) var(--s3);
+  border: var(--line) dashed var(--border-strong); border-radius: var(--r2); min-width: 0; }
+.disk-group { border-style: solid; border-color: var(--accent); }
+.group-label { display: inline-flex; align-items: center; gap: var(--s1); flex-basis: 100%; color: var(--muted);
+  font: var(--size-11)/1.3 var(--mono); text-transform: uppercase; letter-spacing: .04em; }
+.group-label .icon { width: 14px; height: 14px; }
+.badge.disk-state.linked { background: var(--success-soft); color: var(--success); }
+.badge.disk-state.changed_on_disk, .badge.disk-state.snapshot_edited { background: var(--warning-soft); color: var(--warning); }
+.badge.disk-state.recovery_required { background: var(--error-soft); color: var(--error); }
+.badge.disk-state .icon { width: 12px; height: 12px; }
+.disk-preview { display: grid; gap: var(--s3); max-height: min(60vh, 640px); overflow: auto; padding-right: var(--s1); }
+.disk-destination { overflow-wrap: anywhere; }
+.disk-table { width: 100%; border-collapse: collapse; font-size: var(--s3); }
+.disk-table th, .disk-table td { text-align: left; padding: var(--s1) var(--s2); border-bottom: var(--line) solid var(--border); }
+.disk-table td.mono { overflow-wrap: anywhere; }
+.disk-table .add { color: var(--success); }
+.disk-table .del { color: var(--error); }
+.disk-checks { list-style: none; display: grid; gap: var(--s1); padding: 0; }
+.disk-blockers { padding: var(--s3); border-radius: var(--r2); background: var(--error-soft); color: var(--error); }
+.disk-blockers ul { margin: var(--s1) 0 0 var(--s4); }
+.disk-command { padding: var(--s3); border-radius: var(--r2); background: var(--control); overflow-x: auto; white-space: pre; }
+.disk-foot { justify-content: flex-end; gap: var(--s2); }
+.button.danger:not(:disabled) { border-color: var(--error); color: var(--error); }
+@media (max-width: 640px) {
+  .action-group { width: 100%; }
+  .action-group .button { flex: 1 1 100%; justify-content: center; }
+  .disk-table th:nth-child(3), .disk-table th:nth-child(4), .disk-table td:nth-child(3), .disk-table td:nth-child(4) { display: none; }
+}

@@ -107,6 +107,21 @@ The console uses [Textual](https://github.com/Textualize/textual), CLI reports u
 - The engine records before/after syntax and isolated suite results. Review, export a unified patch, apply it to the workspace snapshot, or roll back the latest applied revision. Imported originals are read-only.
 - Browser and terminal views share a local SQLite ledger. The app binds to loopback.
 
+## Direct workspace editing
+
+Snapshots never touch your files. To write a verified result back to a real folder, link it explicitly, preview, and confirm separately:
+
+```powershell
+islam space orchestrator workspace link "D:\My Shop"
+islam space orchestrator run --project PROJECT_ID
+islam space orchestrator workspace preview RUN_ID
+islam space orchestrator workspace apply RUN_ID --preview PREVIEW_ID
+islam space orchestrator workspace rollback TRANSACTION_ID --dry-run
+islam space orchestrator create "add an invoice function with tests" --folder "D:\My Shop" --model
+```
+
+Each write backs up every target, verifies every final hash, and can be undone byte-for-byte while the files are unchanged. In the terminal press `8`; in the web dashboard use **Preview changes on disk** after pairing with `workspace pair`. `workspace deps PROJECT_ID --build` builds an approved Docker test image from `requirements.txt` without installing anything on the host. See [docs/direct-workspace-editing.md](docs/direct-workspace-editing.md) and [examples/disk-edit](examples/disk-edit/README.md).
+
 ## Optional isolated verification
 
 Select **Run isolated Docker tests** and preload trusted base images for the relevant language. Example defaults are `python:3.12-slim`, `node:22-slim`, `gcc:14`, and `maven:3-eclipse-temurin-21`. A custom preloaded image can be selected with `ISLAM_PYTHON_TEST_IMAGE`, `ISLAM_NODE_TEST_IMAGE`, `ISLAM_C_TEST_IMAGE`, or `ISLAM_JAVA_TEST_IMAGE`. Package dependencies required by tests must already be in that image. The runner disables networking and automatic pulls, limits resources, and marks unavailable runners as blocked.

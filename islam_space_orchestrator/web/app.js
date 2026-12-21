@@ -55,10 +55,12 @@ const font = value => `<span class="mono">${esc(value)}</span>`;
 
 async function api(path, data, method="POST") {
   const options = data===undefined ? {} : {method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)};
+  if (path.startsWith("/workspace/") && options.headers && typeof disk!=="undefined" && disk.token) options.headers["X-Disk-Session"]=disk.token;
   const response = await fetch("/api"+path,options);
   if (response.ok) return response.json();
   const problem = await response.json().catch(()=>({}));
-  throw new Error(typeof problem.detail==="string" ? problem.detail : `Request failed (${response.status}).`);
+  const failure = new Error(typeof problem.detail==="string" ? problem.detail : `Request failed (${response.status}).`);
+  throw path.startsWith("/workspace/") && typeof diskError==="function" ? diskError(failure) : failure;
 }
 
 function toast(message, bad=false) {
@@ -164,9 +166,10 @@ function proof(run) {
     }
   } else if (selected==="changes") {
     body=run.changes.length?`<div class="section-actions"><a class="button" href="/api/runs/${esc(run.id)}/changes">${icon("download")} Download patch</a>
+      <div class="action-group" role="group" aria-labelledby="snapshot-label"><span class="group-label" id="snapshot-label">${icon("box")}Snapshot only · never writes to disk</span>
       ${run.application?.active ? button("rollback","Rollback workspace change","history","danger")
-        : button("apply","Apply to workspace","check","primary",run.status==="completed"?"":"disabled")}
-        <span class="note">Workspace revision ${run.base_version}</span></div>
+        : button("apply","Apply to workspace","check","",run.status==="completed"?"":"disabled")}
+        <span class="note">Workspace revision ${run.base_version}</span></div>${diskGroup(run)}</div>
       ${run.changes.map(change=>`<details class="patch" open><summary class="mono">${esc(change.path)}</summary>
         <pre aria-label="Unified diff">${change.diff.trimEnd().split("\n").map(line=>`<span class="${line.startsWith("+")?"add":line.startsWith("-")?"del":line.startsWith("@")?"hunk":""}">${esc(line)}</span>`).join("")}</pre></details>`).join("")}`:
         empty("This run has no proposed changes.");
@@ -229,7 +232,7 @@ function overview() {
   ]:[];
   if(run?.quality?.after!=null)details.push([icon("shield"),"Quality "+run.quality.after+"/100 · "+(run.quality.passed?"PASS":"HOLD")]);
   const info=run?`<div class="subtitle">${details.map(([i,v])=>`<span>${i}${esc(v)}</span>`).join("")}</div>`:"";
-  return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?flowTitle(run):current?.name||"Workspace")}</h1>${run?badge(run.status):""}</div>${info}</div>
+  return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?flowTitle(run):current?.name||"Workspace")}</h1>${run?badge(run.status):""}${diskBadge()}</div>${info}</div>
     <div class="hero-actions">${run?.finished?`<a class="button" href="/api/runs/${esc(run.id)}/report">${icon("download")} Export report</a>`:button("projects","Switch project","folder")}${actions}</div></header>
     ${run?.nodes?`<div class="run-nodes">${Object.entries(run.nodes).map(([k,v])=>`<span>${esc(k)} ${badge(v)}</span>`).join("")}</div>`:""}
     ${run?`<div class="inspect ${state.focusMap?"expanded":""}">${state.focusMap?pipeline(run):timeline(run)}
@@ -340,7 +343,8 @@ async function refresh(force=false) {
       JSON.stringify(latest?.application)===JSON.stringify(state.run.application);
     const run=cached&&!force?state.run:id?await api("/runs/"+id):null;
     if (selected===state.projectId && (!state.run || state.run.id===id || state.run.project_id!==selected)) state.run=run;
-    const stamp=JSON.stringify([active(state.run)?Math.floor(Date.now()/1000):0,state.projectId,state.run?.id,state.run?.status,state.run?.events.length,
+    await diskStatus(force);
+    const stamp=JSON.stringify([disk.status?.state,active(state.run)?Math.floor(Date.now()/1000):0,state.projectId,state.run?.id,state.run?.status,state.run?.events.length,
       state.run?.finished,state.run?.application,state.data.runs.map(item=>[item.id,item.status,item.finished]),project()?.version]);
     if ((force||stamp!==state.stamp) && state.tab!=="studio" && !dialog.open && (force || !get("#lab"))) render();
     if (!dialog.open) state.stamp=stamp;
@@ -384,6 +388,7 @@ async function switchProject(id, tab="overview") {
   state.data=await api("/overview");
   const run=state.data.runs.find(item=>item.project_id===id);
   if (run) state.run=await api("/runs/"+run.id);
+  await diskStatus(true);
   await route(tab);
 }
 
@@ -446,7 +451,7 @@ async function onClick(event) {
     else if (action==="run") runDialog();
     else if (action==="projects") modal("Switch workspace","Choose an imported project.",`<div class="row-list">
       ${(state.data?.projects||[]).map(item=>`<div class="row"><button class="link" type="button" data-action="project" data-value="${esc(item.id)}">${esc(item.name)}</button><span class="badge">${item.file_count} files</span></div>`).join("")}</div>
-      <div class="dialog-foot">${button("import","Import project","plus","primary")}</div>`);
+      <div class="dialog-foot">${button("disk-link","Link local folder","folder")}${button("import","Import project","plus","primary")}</div>`);
     else if (action==="project") {dialog.close();await switchProject(value);}
     else if (action==="select-run") {
       dialog.close();const run=await api("/runs/"+value);
@@ -473,6 +478,7 @@ async function onClick(event) {
         render();toast("Workspace revision saved.");
       } finally {control.disabled=false;}
     }
+    else if (action.startsWith("disk-")) await diskAction(action,value);
     else if (["apply","rollback","cancel"].includes(action)) {
       if (action==="rollback"&&!window.confirm("Roll back this workspace revision?")) return;
       state.run=await api("/runs/"+state.run.id+"/"+action,{});
@@ -484,6 +490,17 @@ async function onClick(event) {
 
 async function submitted(event) {
   const form=event.target;
+  if (["pair-form","disk-confirm"].includes(form.id)) {
+    event.preventDefault();
+    const control=form.querySelector('button[type="submit"]');
+    control.disabled=true;
+    try {await diskSubmit(form);}
+    catch (error) {
+      const box=form.querySelector(".form-error");
+      if (box&&form.isConnected) box.textContent=error.message; else toast(error.message,true);
+    } finally {control.disabled=false;}
+    return;
+  }
   if (!["import-form","run-form","file-form"].includes(form.id)) return;
   event.preventDefault();
   const data=new FormData(form);
