@@ -38,9 +38,31 @@ DECL = {
 }
 
 
+def parse_tree(kind, text):
+    parser = Parser(grammar(kind))
+    raw = text.encode()
+    tree = parser.parse(raw)
+    if not tree.root_node.has_error or kind not in {"JavaScript", "TSX"}:
+        return tree
+    # JSX accepts raw query separators in quoted attribute values. Some
+    # grammar versions treat them as the start of an HTML entity.
+    todo = [tree.root_node]
+    clean = bytearray(raw)
+    while todo:
+        node = todo.pop()
+        if (node.type == "string" and node.parent and node.parent.type == "jsx_attribute"
+                and node.text.startswith((b'"', b"'")) and node.text[-1:] == node.text[:1]):
+            clean[node.start_byte:node.end_byte] = node.text.replace(b"&", b"_")
+        else:
+            todo.extend(child for child in node.children if child.has_error)
+    return parser.parse(bytes(clean)) if clean != raw else tree
+
+
 def index(path, text):
     kind = "TSX" if path.lower().endswith(".tsx") else language(path)
-    tree = Parser(grammar(kind)).parse(text.encode())
+    if kind in {"CSS", "HTML"}:
+        return dict(symbols=[], calls=[], imports=[], incomplete=True)
+    tree = parse_tree(kind, text)
     symbols, calls, imports = [], [], []
     stack = [tree.root_node]
     while stack:

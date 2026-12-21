@@ -33,6 +33,21 @@ def syntax_checks(files: dict[str, str]) -> list[dict]:
     result = []
     for path, text in files.items():
         suffix = PurePosixPath(path).suffix.lower()
+        if language(path) in {"JavaScript", "TypeScript"}:
+            from .syntax_index import parse_tree
+            kind = "TSX" if suffix == ".tsx" else language(path)
+            node = parse_tree(kind, text).root_node
+            if node.has_error:
+                while not node.is_error and not node.is_missing:
+                    child = next((n for n in node.children if n.has_error), None)
+                    if child is None:
+                        break
+                    node = child
+                result.append(dict(path=path, line=node.start_point[0]+1,
+                                   message=f"{kind} parse error on line {node.start_point[0]+1}", passed=False))
+            else:
+                result.append(dict(path=path, line=None, message=f"{kind} syntax parsed", passed=True))
+            continue
         if suffix not in {".py", ".json"}:
             continue
         try:

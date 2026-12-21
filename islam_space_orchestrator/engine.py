@@ -1,6 +1,6 @@
 """The shared orchestration engine and its evidence ledger."""
 
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from copy import deepcopy
 from pathlib import Path
 from threading import Event, Lock
@@ -131,7 +131,7 @@ class Engine:
             "map": {"nodes": [], "edges": []}, "metrics": {},
         }
         if mission:
-            record.update(planner=mission["planner"],outputs=mission["outputs"],criteria=mission["criteria"],model_calls=1)
+            record.update(planner=mission["planner"],outputs=mission["outputs"],criteria=mission["criteria"],model_calls=mission.get("calls_used",1))
         cancel = Event()
         with self.lock:
             self.cancellations[record["id"]] = cancel
@@ -173,7 +173,7 @@ class Engine:
         run["status"] = "running"
 
         def checkpoint():
-            if run.get("active_seconds",0)+time.monotonic()-started >= run.get("limits",{}).get("seconds",86400):
+            if run.get("active_seconds",0)+time.monotonic()-started >= run.get("limits",{}).get("seconds",float("inf")):
                 raise ValueError("Mission time limit reached.")
             if cancel.is_set():
                 raise Cancelled()
@@ -198,6 +198,7 @@ class Engine:
 
         workflow = run["workflow"]
         changes = {}
+        issues = []
         try:
             if "candidate" in run:
                 changes=run.pop("candidate")
@@ -209,6 +210,11 @@ class Engine:
                 ai = Hosted(run) if run["model"] == MODEL else None
                 if ai:
                     run["job_id"]=ai.job
+                    ai.checkpoint = checkpoint
+                    def progress(stage, number, total):
+                        with ai.lock:
+                            event(stage, "running", f"{stage.title()} batch {number}/{total}")
+                    ai.progress = progress
                 run["map"] = analysis.project_map(files)
                 languages = sorted({item for path in files if (item := language(path)) is not None})
                 run["metrics"] = {"files": len(files), "languages": languages,
@@ -239,54 +245,88 @@ class Engine:
                             event(stage,"blocked","Optional review unavailable")
                             continue
                         run["findings"].extend(evidence)
-                        if ai:
-                            all_notes=run["ai_notes"]
-                            run["ai_notes"]=dict(prior_notes)
+                        if not ai:
+                            event(stage,"completed",f"{len(evidence)} {stage} findings")
+                    if ai:
+                        futures = {}
+                        for node in batch:
+                            stage = node["stage"]
+                            if run["stages"].get(stage) == "blocked":
+                                continue
+                            futures[stage] = plans.POOL.submit(ai.ask, stage, files, notes=prior_notes)
+                        wait(futures.values())
+                        errors = []
+                        for stage, task in futures.items():
+                            current_stage = stage
                             try:
-                                ai.ask(stage,files)
-                                all_notes[stage]=run["ai_notes"][stage]
-                            finally:
-                                run["ai_notes"]=all_notes
-                        event(stage,"completed",f"{len(evidence)} {stage} findings")
-                        if ai:
-                            event(stage,"completed",run["ai_notes"][stage])
+                                task.result()
+                            except IncompleteResponse as error:
+                                issues.append(str(error))
+                                event(stage,"blocked",str(error))
+                            except ValueError as error:
+                                errors.append((stage,error))
+                                event(stage,"blocked",str(error))
+                            else:
+                                stats = run["coverage"][stage]
+                                event(stage,"completed",f"{stats['eligible']} source files in {stats['completed']} batches")
+                                event(stage,"completed",run["ai_notes"][stage])
+                        if errors:
+                            current_stage, error = errors[0]
+                            raise error
                 fix=plans.enabled(stages.get("repair"),run["findings"])
                 generate=plans.enabled(stages.get("tests"),run["findings"])
                 if fix or generate:
                     begin("repair","Preparing a candidate in the workspace snapshot")
                     if fix:
-                        changes=ai.ask("implement" if run.get("planner") else "repair",files) if ai else analysis.local_patch(files)
-                        if run.get("planner"):
+                        try:
+                            changes=ai.ask("implement" if run.get("planner") else "repair",files) if ai else analysis.local_patch(files)
+                        except IncompleteResponse as error:
+                            issues.append(str(error))
+                            event("repair", "blocked", str(error))
+                            generate = False
+                            if "tests" in stages:
+                                event("tests","skipped","No candidate. Checking original files instead.")
+                        if run.get("planner") and not issues:
                             if not changes:raise ValueError("No implementation generated.")
                             run["focus"]=list(dict.fromkeys([*changes,*run["focus"]]))
                     if generate and (ai or not fix or run["plan"]["name"]!="repair"):
                         checkpoint()
-                        tests=ai.ask("tests",{**files,**changes}) if ai else analysis.syntax_test({**files,**changes})
-                        if run.get("planner") and not tests:raise ValueError("No new approved regression tests generated.")
+                        current_stage = "tests"
+                        try:
+                            tests=ai.ask("tests",{**files,**changes}) if ai else analysis.syntax_test({**files,**changes})
+                        except IncompleteResponse as error:
+                            issues.append(str(error))
+                            tests = {}
+                            event("tests", "blocked", str(error))
+                        if run.get("planner") and not issues and not tests:raise ValueError("No new approved regression tests generated.")
                         if changes.keys() & tests.keys():
                             raise ValueError("Conflicting test and repair proposals.")
                         changes.update(tests)
-                        event("tests","completed","Generated test proposals")
+                        if run["nodes"].get("tests") != "blocked":
+                            event("tests","completed" if tests else "skipped",f"Proposed {len(tests)} test files")
                     elif generate:
                         event("tests","skipped","Local repair uses syntax verification")
                     changes = {path: value for path, value in changes.items() if files.get(path) != value}
                     run["attempts"] = int(bool(changes))
-                    event("repair", "completed" if changes else "skipped",
+                    if run["stages"]["repair"] != "blocked":
+                        event("repair", "completed" if changes else "skipped",
                           f"Prepared {len(changes)} proposed file changes" if changes else "No automatic change available")
                 else:
                     run["stages"]["repair"] = "skipped"
                 from .missions import recipe_files
-                extra=recipe_files(run["recipe"],files)
+                extra={} if issues else recipe_files(run["recipe"],files)
                 if changes.keys() & extra.keys():
                     raise ValueError("Recipe conflict")
                 changes.update(extra)
                 if extra:
                     event("repair","completed",f"Prepared {len(extra)} template files")
                     run["attempts"]=1
-                if run.get("pause"):
+                if run.get("pause") and not issues:
                     run.update(status="paused",candidate=changes)
                     event("verify","paused","Candidate saved. Resume to verify.")
                     return
+            if issues:
+                changes = {}
             if changes and run.get("limits"):
                 from .decisions import protect
                 with self.store.connection() as db:
@@ -323,7 +363,7 @@ class Engine:
                  "diff": analysis.diff_for(path, files.get(path), value)}
                 for path, value in sorted(changes.items()) if files.get(path) != value
             ]
-            if run.get("planner") and not set(run["outputs"]) <= changes.keys():
+            if run.get("planner") and not issues and not set(run["outputs"]) <= changes.keys():
                 raise ValueError("Some approved output files were not generated.")
             failed = sum(item["status"] == "failed" for item in candidate_checks)
             blocked = sum(item["status"] == "blocked" for item in candidate_checks)
@@ -334,15 +374,20 @@ class Engine:
             if ai and plans.enabled(stages.get("judge"),run["findings"],failed,quality.score(run["snapshots"]["after"],candidate_checks)):
                 checkpoint()
                 event("verify", "running", "Reviewing candidate and local checks")
-                ai.ask("judge", combined, str(run["metrics"]))
+                current_stage = "judge"
+                context = "Repair incomplete. Evaluate original source only. " if issues else ""
+                ai.ask("judge", combined, context + str(run["metrics"]))
                 event("judge", "completed", run["ai_notes"]["judge"])
             elif "judge" in stages:
                 event("judge","skipped","Hosted judge disabled or condition not met")
             missing_suite=run.get("planner") and run["tests_requested"] and any(item["status"]=="skipped" for item in candidate_checks)
-            run["status"] = "needs_review" if failed or blocked or missing_suite else "completed"
+            run["status"] = "needs_review" if failed or blocked or missing_suite or issues else "completed"
             run["quality"] = quality.evaluate(run)
+            run["quality"]["reasons"][:0] = issues
             event("verify", "failed" if failed else "blocked" if blocked else "completed",
                   f"{passed} passed, {failed} failed, {blocked} blocked")
+            if issues:
+                event("summary","blocked",issues[0]+" Original files checked. No changes applied.")
         except IncompleteResponse as error:
             run["status"] = "needs_review"
             run["changes"] = []

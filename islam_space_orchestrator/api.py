@@ -32,7 +32,7 @@ class ProjectEdit(BaseModel):
 
 class MissionInput(BaseModel):
     seconds:int=600
-    calls:int=9
+    calls:int | None=None
     op:str="list"
     key:str=""
     goal:str=""

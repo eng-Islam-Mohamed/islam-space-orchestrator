@@ -155,7 +155,7 @@ def propose(store, pid, goal, hosted=False):
             scores[b] = max(scores[b], 3)
         if direct[b]:
             scores[a] = max(scores[a], 2)
-    focus = sorted(names, key=lambda path: (-scores[path], path))[:5]
+    focus = sorted(names, key=lambda path: (-scores[path], path))
     selected = compile_plan(agents=agents, hosted=hosted)
     if "performance" in agents:
         for node in selected["nodes"]:
@@ -194,7 +194,7 @@ def propose(store, pid, goal, hosted=False):
         },
         memory=active(remember(store, pid))[:8],
         cost=None if hosted else 0,
-        warnings=["Selected code will leave this device. Cost unknown."]
+        warnings=["Eligible source will leave this device in paid batches. Cost unknown."]
         if hosted
         else ["No remote requests."],
     )

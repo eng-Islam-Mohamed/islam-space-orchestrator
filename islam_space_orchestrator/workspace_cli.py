@@ -288,7 +288,7 @@ def pair():
 
 
 @guarded
-def create_flow(goal: str, folder: str, model: bool, calls: int, seconds: int):
+def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds: int):
     """Plan, approve, run, preview and write: three explicit decisions, never one."""
     from .cli import show_report
     from .missions import transact
@@ -312,7 +312,7 @@ def create_flow(goal: str, folder: str, model: bool, calls: int, seconds: int):
             raise Conflict(f"Refresh or recover the link first: islam space orchestrator workspace refresh {pid}")
         docker = environments.docker()
         console.print(Text("Step 1 of 3 · Plan", style="bold bright_cyan"))
-        console.print("One paid planning request sends selected source from this folder to hosted AI.")
+        console.print("Planning sends eligible source in paid batches. Account limits apply.")
         if not typer.confirm("Send the planning request now?", default=False):
             raise Denied("Cancelled. No request was sent.")
         mission = transact(worker, pid, "create", goal=goal, recipe="autonomous", model=True, tests=docker,
@@ -321,7 +321,7 @@ def create_flow(goal: str, folder: str, model: bool, calls: int, seconds: int):
         console.print(Text("Stages   " + " → ".join(n["stage"] for n in mission["plan"]["nodes"])))
         console.print(Text("Reads    " + ", ".join(mission["focus"])))
         console.print(Text("Creates  " + (", ".join(mission["outputs"]) or "none")))
-        console.print(Text(f'Limits   {mission["limits"]["calls"]} requests · {mission["limits"]["seconds"]}s · '
+        console.print(Text(f'Limits   {mission["limits"]["calls"] if mission["limits"]["calls"] is not None else "account-limited"} requests · {mission["limits"]["seconds"]}s · '
                            f'planning cost USD {mission.get("actual_cost", 0):.6f}'))
         if not docker:
             console.print(Text("Docker is unavailable. New tests cannot run, so the final disk write will be "

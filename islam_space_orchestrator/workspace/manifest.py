@@ -6,7 +6,7 @@ import os
 from pathlib import Path
 import stat
 
-from ..sources import MAX_FILE, MAX_FILES, MAX_TOTAL, SKIP_DIRS, allowed, checked_files
+from ..sources import SKIP_DIRS, allowed, checked_files
 
 BOM = b"\xef\xbb\xbf"
 REPARSE = 0x400
@@ -64,7 +64,7 @@ def read_stable(path: Path) -> tuple[bytes, os.stat_result]:
     for _ in range(2):
         with path.open("rb") as handle:
             before = os.fstat(handle.fileno())
-            data = handle.read(MAX_FILE + 1)
+            data = handle.read()
             after = os.fstat(handle.fileno())
         if (before.st_size, before.st_mtime_ns) == (after.st_size, after.st_mtime_ns) == (len(data), after.st_mtime_ns):
             return data, after
@@ -74,7 +74,6 @@ def read_stable(path: Path) -> tuple[bytes, os.stat_result]:
 def scan(root: Path) -> tuple[dict, dict, list]:
     """Scan with the ordinary import policy. Return manifest, snapshot text and skipped inputs."""
     entries, files, skipped = {}, {}, []
-    total = 0
     for directory, subdirs, names in os.walk(root, followlinks=False):
         base = Path(directory)
         kept = []
@@ -95,17 +94,11 @@ def scan(root: Path) -> tuple[dict, dict, list]:
             if linked(info) or not stat.S_ISREG(info.st_mode):
                 skipped.append({"path": relative, "reason": "link or special file"})
                 continue
-            if info.st_size > MAX_FILE:
-                skipped.append({"path": relative, "reason": "larger than the text limit"})
-                continue
             raw, info = read_stable(path)
             described = describe(raw)
             if described is None:
                 skipped.append({"path": relative, "reason": "not UTF-8 text"})
                 continue
-            total += len(raw)
-            if total > MAX_TOTAL or len(files) >= MAX_FILES:
-                raise ValueError("This folder exceeds the snapshot limit. Choose a smaller folder.")
             meta, text = described
             meta.update(mode=stat.S_IMODE(info.st_mode), identity=identity(info), links=info.st_nlink)
             entries[relative] = meta

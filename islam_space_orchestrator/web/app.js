@@ -159,6 +159,11 @@ function proof(run) {
     const rank={high:0,medium:1,low:2};
     body=run.findings.length?`<div class="row-list">${[...run.findings].sort((a,b)=>rank[a.severity]-rank[b.severity]).map(item=>
       `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div>${badge(item.severity)}</article>`).join("")}</div>`:empty("No findings in this run.");
+    if (run.coverage) {
+      for (const [stage, info] of Object.entries(run.coverage)) {
+        body += '<p>' + esc(stage) + ' · ' + Number(info.eligible) + ' eligible files · ' + Number(info.completed) + '/' + Number(info.batches) + ' batches</p>';
+      }
+    }
     if (run.ai_notes) {
       body += '<div class="section-actions">'+font("Hosted AI · "+run.model_calls+" calls · "+run.ai_tokens+" tokens · USD "+run.ai_cost.toFixed(8))+'</div>';
       body += Object.entries(run.ai_notes).map(([role,note])=>
@@ -299,7 +304,7 @@ function historyPage() {
 function settings() {
   return head("Settings","Choose defaults for new runs on this device.")
     +`<section class="panel settings">${panelHead("Execution preferences","Local analysis is the default.")}
-    <div class="row"><div><h3>Hosted AI</h3><p>Selected source goes to external AI services. Sign in with the CLI first.</p></div><input type="checkbox" id="default-model" aria-label="Use hosted AI by default" ${state.preferences.model?"checked":""}></div>
+    <div class="row"><div><h3>Hosted AI</h3><p>All eligible source is sent to external AI services in paid batches. Sign in with the CLI first.</p></div><input type="checkbox" id="default-model" aria-label="Use hosted AI by default" ${state.preferences.model?"checked":""}></div>
     <div class="row"><div><h3>Isolated project tests</h3><p>Run recognized tests in Docker using preloaded images.</p></div><input type="checkbox" id="default-tests" aria-label="Run Docker tests by default" ${state.preferences.tests?"checked":""}></div>
     <div class="row"><div><h3>Appearance</h3><p>Choose a light or dark workspace.</p></div>${button("theme","Toggle theme","sun")}</div></section>`;
 }
@@ -426,7 +431,7 @@ function runDialog() {
     <label class="field">Custom agents (overrides selection)<input name="agents" placeholder="architecture,performance"></label>
     <label class="field">Goal<textarea name="goal" rows="2" maxlength="1800" placeholder="Describe a bug, review target, or test to add"></textarea></label>
     <label class="check-option"><input type="checkbox" name="tests" ${state.preferences.tests?"checked":""}>Run isolated Docker tests</label>
-    <label class="check-option"><input type="checkbox" name="model" ${state.preferences.model?"checked":""}>Send selected code to external AI services</label>
+    <label class="check-option"><input type="checkbox" name="model" ${state.preferences.model?"checked":""}>Send eligible code to external AI services</label>
     ${formEnd("Start run","play")}</form>`);
 }
 
@@ -533,7 +538,6 @@ async function submitted(event) {
         payload.files={[String(data.get("path")).trim()]:String(data.get("code"))};
       } else if (mode==="upload") {
         const files=data.getAll("files");
-        if (files.length>300||files.reduce((size,file)=>size+file.size,0)>4_000_000) throw new Error("Choose fewer or smaller text files.");
         if (new Set(files.map(file=>file.name.toLowerCase())).size!==files.length) throw new Error("Use a ZIP for duplicate file names in separate folders.");
         payload.files=Object.fromEntries(await Promise.all(files.map(async file=>[file.name,await file.text()])));
       } else {

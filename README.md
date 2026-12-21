@@ -4,9 +4,9 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Engineering Studio 0.4.1
+## Engineering Studio 0.5.0
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.4.0/docs/direct-workspace-editing.md).
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.5.0/docs/direct-workspace-editing.md).
 
 Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 
@@ -22,7 +22,7 @@ Start the private panel with `islam admin web` only on an authorized operator de
 
 ### AI planning and implementation
 
-Opt in with a user token. Creating an autonomous mission sends up to five selected files to the hosted service and consumes one planning request. Approving its plan permits additional calls within the same UTC day. Review each proposed output and the reported cost before approving. Use a disposable copy, trusted preloaded Docker images and a working Docker engine for `--full`. A syntax check alone does not verify runtime behavior.
+Opt in with a user token. Hosted runs send eligible source files in paid batches. Large files are split into fragments. Independent reviews can overlap. Each batch and at most one retry per incomplete edit batch count toward the account budget. Set --calls on a mission to add a request ceiling. Approving its plan permits additional calls within the same UTC day. Review each proposed output and the reported cost before approving. Use a disposable copy, trusted preloaded Docker images and a working Docker engine for `--full`. A syntax check alone does not verify runtime behavior.
 
 ```sh
 islam space orchestrator login

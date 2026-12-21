@@ -29,7 +29,7 @@ function pipelineStudio(el,base,bind){
   <aside><small>NODE / ${esc(n.id)}</small><h2>${esc(n.stage)}</h2><h3>Depends on</h3><div class="links">${nodes.filter(s=>s!==n).map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${n.needs.includes(s.id)?'checked':''}> ${esc(s.id)}</label>`).join('')}</div>
   <h3>Run condition</h3>${labSelect('condition',['always','findings','clean','tests_failed','quality_below'],n.when||'always')}
   <h3>Plan name</h3><input id="plan-name" value="${esc(plan.name)}"><div class="tools">Workers ${labSelect('workers',['1','2','3','4'],String(plan.max_parallel))} Attempts ${labSelect('attempts',['1','2','3'],String(plan.max_attempts||3))}</div>
-  <label><input id="remote" type="checkbox" ${plan.mode==='hosted'?'checked':''}> Hosted AI · sends selected code</label>
+  <label><input id="remote" type="checkbox" ${plan.mode==='hosted'?'checked':''}> Hosted AI · sends eligible code</label>
   <div class="tools">${btn('preview','Validate plan',true)}${valid?btn('execute','Start run'):''}</div>
   <div id="plan-note" role="status">${valid?'Validated · '+(plan.mode==='local'?'$0':'cost unknown'):'Validate before running.'}</div>
   <h3>Saved versions</h3>${versions().map((p,i)=>btn('load:'+i,p.name+' · v'+(versions().length-i))).join('')}</aside></div>`;
@@ -68,7 +68,7 @@ function pipelineStudio(el,base,bind){
     if(op==='save')localStorage.setItem(localKey,JSON.stringify([p,...versions()].slice(0,12)));
     if(op==='execute'){
      if(!valid||state.draft?.dirty)throw Error('Save edits and validate first.');
-     if(p.mode==='hosted'&&!confirm('Send selected source to hosted AI and use budget?'))return;
+     if(p.mode==='hosted'&&!confirm('Send eligible source in paid batches to hosted AI and use budget?'))return;
      state.run=await api('/runs',{project_id:state.projectId,version:project().version,plan:p,model:p.mode==='hosted'});return route('overview')
     }
     valid=true;plan=p;paint()

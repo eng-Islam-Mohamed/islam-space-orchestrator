@@ -1,6 +1,6 @@
 ## ابدأ هنا • خريطة النظام
 
-أنت أمام نسخة الإصدار **0.4.1** من Islam Space Orchestrator. الغرض من هذا المرجع أن تبدأ من جهاز جديد وتصل إلى تشغيل يمكن مراجعته والتراجع عنه. يعمل هذا الملف وحده دون خادم أو اتصال بالإنترنت، وتُفتح الصور بالضغط عليها. من مربع البحث اكتب اسم أمر مثل `rotate` أو كلمة مثل «الموافقة». يرشّح البحث الفصول، ويمكنك استخدام Ctrl+F للوصول إلى كلمة داخل الفصل. استخدم زر الطباعة لحفظ نسخة PDF.
+أنت أمام نسخة الإصدار **0.5.0** من Islam Space Orchestrator. الغرض من هذا المرجع أن تبدأ من جهاز جديد وتصل إلى تشغيل يمكن مراجعته والتراجع عنه. يعمل هذا الملف وحده دون خادم أو اتصال بالإنترنت، وتُفتح الصور بالضغط عليها. من مربع البحث اكتب اسم أمر مثل `rotate` أو كلمة مثل «الموافقة». يرشّح البحث الفصول، ويمكنك استخدام Ctrl+F للوصول إلى كلمة داخل الفصل. استخدم زر الطباعة لحفظ نسخة PDF.
 
 ### من أنت؟
 
@@ -12,7 +12,7 @@
 
 ### افصل بين أربعة أشياء
 
-1. **الحزمة** هي البرنامج المثبت على جهازك. تحتاج إلى إصدار 0.4.1. يمكن تثبيته من PyPI أو من ملف wheel ضمن حزمة التسليم.
+1. **الحزمة** هي البرنامج المثبت على جهازك. تحتاج إلى إصدار 0.5.0. يمكن تثبيته من PyPI أو من ملف wheel ضمن حزمة التسليم.
 2. **مساحة العمل** قاعدة SQLite تحتوي نسخًا مستوردة وسجل تشغيل وقرارات. الملف الأصلي على القرص يبقى منفصلًا. التعديل الذي تقبله في VS Code استثناء موضّح في فصل الإضافة.
 3. **الخادم المحلي** يشغّل واجهة الويب على جهازك. عنوان 127.0.0.1 يشير إلى الجهاز الذي يفتح المتصفح. مشاركة هذا الرابط مع أحمد لن توصله إلى جهازك.
 4. **بوابة الخدمة المستضافة** تتحقق من التوكن والحصة وتنفذ الطلبات الخارجية التي تختارها. إنشاء حساب فيها لا يزامن ملفاتك. الصلاحيات الإدارية مستقلة عن توكن الاستخدام.
@@ -27,7 +27,7 @@
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade islam-space-orchestrator==0.4.1
+.\.venv\Scripts\python.exe -m pip install --upgrade islam-space-orchestrator==0.5.0
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\islam.exe space orchestrator
 .\.venv\Scripts\islam.exe space orchestrator --web
@@ -42,13 +42,13 @@ py -3.13 -m venv .venv
 ```powershell
 py -0p
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\islam_space_orchestrator-0.4.1-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\islam_space_orchestrator-0.5.0-py3-none-any.whl
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pip show islam-space-orchestrator
 .\.venv\Scripts\islam.exe space orchestrator --help
 ```
 
-ابحث عن `Version: 0.4.1` وعن `No broken requirements found`. إن ظهرت أخطاء اتصال فالتثبيت الأول يحتاج تنزيل الاعتماديات. لتعمل الأوامر القصيرة في بقية الدليل، فعّل البيئة في نافذتك الحالية.
+ابحث عن `Version: 0.5.0` وعن `No broken requirements found`. إن ظهرت أخطاء اتصال فالتثبيت الأول يحتاج تنزيل الاعتماديات. لتعمل الأوامر القصيرة في بقية الدليل، فعّل البيئة في نافذتك الحالية.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -64,7 +64,7 @@ islam space orchestrator run --help
 python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ./islam_space_orchestrator-0.4.1-py3-none-any.whl
+python -m pip install ./islam_space_orchestrator-0.5.0-py3-none-any.whl
 python -m pip check
 islam space orchestrator --help
 ```
@@ -209,7 +209,7 @@ islam space orchestrator run --project PROJECT_ID --workflow review
 - كل استيراد عبر `--repo` يُنشئ نسخة جديدة. استخدم `--project` للعودة إلى نسخة سبق حفظها وقراراتها. عند عدم تحديد أيهما يكون المجلد الحالي مصدر التشغيل. افحص موضعك قبل التشغيل.
 - `--ref` لفرع أو وسم مستودع HTTPS فقط. لا تضع توكنات في عنوان المستودع. يحتاج الاستيراد عبر Git إلى Git واتصال متاح.
 - اللغات الأساسية Python وJavaScript وTypeScript وJava وC. تشمل ملفات الدعم JSON وTOML وYAML وMarkdown وTXT وXML وملفات بناء محددة. وجود ملف دعم لا يعني أن له محللًا كاملًا.
-- في النسخة الحالية الحد 300 ملف، و240000 بايت للملف، و4000000 بايت للمحتوى الإجمالي، و8000000 بايت للأرشيف. عند بلوغ الحد اختر مجلدًا أصغر. تُستبعد مجلدات مثل .git وnode_modules و.venv وdist.
+- تُرسل ملفات المصدر المؤهلة على دفعات مدفوعة. يمكن تحديد سقف إضافي للمهمة عبر --calls. لا يوجد سقف عددي ثابت لملفات المجلد المحلي. يتوقف الحجم العملي على الذاكرة المتاحة. تظل حماية رفع الأرشيف والبيانات الحساسة مفعّلة.
 - عند لصق كود جديد استخدم `example.py` أو `main.c` أو `App.java` أو `view.ts`. الامتداد يحدد كيفية التعامل مع الملف. لا ترفع مفاتيح أو بيانات عملاء أو سجلات خاصة.
 
 ## الويب • من الاستيراد إلى الأدلة

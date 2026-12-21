@@ -151,9 +151,9 @@ class ConsoleDialog(ModalScreen):
                             item["id"]) for item in app.engine.overview()["runs"]]
                 yield Select(options, value=app.run_id or Select.NULL, prompt="Choose a run", id="history")
             else:
-                yield Checkbox("Use hosted AI (sends selected source)", value=app.use_model, id="model")
+                yield Checkbox("Use hosted AI (paid source batches)", value=app.use_model, id="model")
                 yield Checkbox("Run tests in Docker when a runner is available", value=app.use_docker, id="docker")
-                yield Static("Token required. Selected code goes to external AI services.", classes="dialog-note")
+                yield Static("Token required. All eligible source is sent in paid batches.", classes="dialog-note")
             with Horizontal(classes="dialog-actions"):
                 yield Button({"run": "Start run", "repository": "Open project", "history": "Open run",
                               "settings": "Save"}[self.mode], variant="primary", id="confirm")
@@ -424,6 +424,8 @@ class Terminal(App):
             result["verdict"] = "completed"
         elif run and run["status"] in {"needs_review", "failed"}:
             result["verdict"] = "blocked"
+        if run and "judge" in run.get("nodes", {}):
+            result["verdict"] = run["nodes"]["judge"]
         result["github"] = "skipped" if run and run["finished"] else "pending"
         return result
 
@@ -560,6 +562,8 @@ class Terminal(App):
                     stream.write(Text(f"Quality {gate['after']}/100   Gate {'PASS' if gate['passed'] else 'HOLD'}", CYAN))
             if "ai_cost" in run:
                 stream.write(Text(f"Hosted AI  {run['model_calls']} calls  USD {run['ai_cost']:.8f}", CYAN))
+                for stage, stats in run.get("coverage", {}).items():
+                    stream.write(Text(f"{stage}: {stats['eligible']} eligible files | {stats['completed']}/{stats['batches']} batches", CYAN))
                 for stage, note in run["ai_notes"].items():
                     stream.write(Text.assemble((stage.title() + "  ", GOLD), note))
             for finding in run["findings"]:

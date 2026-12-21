@@ -31,7 +31,9 @@ def test_seven_roles_share_one_job(tmp_path, monkeypatch):
     assert r["status"] == "completed" and r["model_calls"] == 7
     assert r["ai_cost"] == pytest.approx(.0007)
     assert len({j for j,s in trace}) == 1
-    assert [s for j,s in trace] == ["review","security","performance","architecture","repair","tests","judge"]
+    assert {s for j,s in trace[:2]} == {"review", "security"}
+    assert {s for j,s in trace[2:4]} == {"performance", "architecture"}
+    assert [s for j,s in trace[4:]] == ["repair","tests","judge"]
     assert {c["path"]:c["after"] for c in r["changes"]} == {"sum.py":"n=2","tests/test_sum.py":"assert True"}
     assert "test-token" not in json.dumps(r)
 
@@ -82,6 +84,9 @@ def test_incomplete_fixer_holds_writes_and_preserves_reviews(tmp_path, monkeypat
     monkeypatch.setattr(access, "request", gateway)
     r = run_job(tmp_path)
     assert r["status"] == "needs_review" and not r["quality"]["passed"]
-    assert not r["changes"] and r["model_calls"] == 5
-    assert r["ai_tokens"] == 60 and r["ai_cost"] == pytest.approx(.0005)
-    assert len(r["ai_notes"]) == 4 and r["events"][-1]["status"] == "blocked"
+    assert not r["changes"] and r["model_calls"] == 7
+    assert r["ai_tokens"] == 84 and r["ai_cost"] == pytest.approx(.0007)
+    assert r["nodes"]["repair"] == "blocked" and r["nodes"]["judge"] == "completed"
+    assert r["checks"]["after"] == r["checks"]["before"] != []
+    assert r["coverage"]["repair"]["retries"] == 1
+    assert len(r["ai_notes"]) == 5 and r["events"][-1]["status"] == "blocked"

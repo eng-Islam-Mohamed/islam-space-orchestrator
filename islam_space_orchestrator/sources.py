@@ -11,12 +11,12 @@ import tempfile
 from urllib.parse import urlsplit
 import zipfile
 
-MAX_FILES = 300
-MAX_FILE = 240_000
-MAX_TOTAL = 4_000_000
+MAX_EXPANDED = 128 * 1024 * 1024
 MAX_ARCHIVE = 8_000_000
 
 LANGUAGES = {
+    ".css": "CSS",
+    ".html": "HTML",
     ".py": "Python",
     ".java": "Java",
     ".js": "JavaScript",
@@ -82,7 +82,6 @@ def allowed(path: str) -> bool:
 def checked_files(items: dict[str, str]) -> dict[str, str]:
     result: dict[str, str] = {}
     used: set[str] = set()
-    total = 0
     for raw, data in items.items():
         path = safe_name(raw)
         if not allowed(path):
@@ -90,12 +89,6 @@ def checked_files(items: dict[str, str]) -> dict[str, str]:
         key = path.casefold()
         if key in used:
             raise ValueError(f"Two files use the same workspace path: {path}")
-        size = len(data.encode("utf-8"))
-        if size > MAX_FILE:
-            raise ValueError(f"{path} exceeds the {MAX_FILE:,}-byte text limit.")
-        total += size
-        if len(result) >= MAX_FILES or total > MAX_TOTAL:
-            raise ValueError("This snapshot is too large. Import a smaller project folder or archive.")
         used.add(key)
         result[path] = data
     if not result:
@@ -114,13 +107,10 @@ def folder_files(value: str) -> tuple[str, dict[str, str]]:
     if root.is_file():
         if not allowed(root.name):
             raise ValueError("This file type cannot be imported.")
-        if root.stat().st_size > MAX_FILE:
-            raise ValueError(f"{root.name} exceeds the text file limit.")
         return root.stem, checked_files({root.name: root.read_text(encoding="utf-8-sig")})
     if not root.is_dir():
         raise ValueError("Choose a project folder or a text source file.")
     items = {}
-    total = 0
     for directory, subdirs, names in os.walk(root, followlinks=False):
         base = Path(directory)
         subdirs[:] = sorted(name for name in subdirs if name.lower() not in SKIP_DIRS
@@ -131,12 +121,6 @@ def folder_files(value: str) -> tuple[str, dict[str, str]]:
             relative = path.relative_to(root).as_posix()
             if not allowed(relative) or path.is_symlink() or not path.is_file():
                 continue
-            size = path.stat().st_size
-            if size > MAX_FILE:
-                continue
-            total += size
-            if total > MAX_TOTAL or len(items) >= MAX_FILES:
-                raise ValueError("This folder exceeds the snapshot limit. Choose a smaller folder.")
             try:
                 items[relative] = path.read_text(encoding="utf-8-sig")
             except UnicodeDecodeError:
@@ -158,13 +142,13 @@ def archive_files(encoded: str) -> dict[str, str]:
                 name = safe_name(entry.filename)
                 if not allowed(name):
                     continue
-                if entry.file_size > MAX_FILE or total + entry.file_size > MAX_TOTAL or len(items) >= MAX_FILES:
+                if total + entry.file_size > MAX_EXPANDED:
                     raise ValueError("This ZIP exceeds the source snapshot limit.")
                 if name in items:
                     raise ValueError(f"The ZIP contains a duplicate entry: {name}")
                 total += entry.file_size
                 with archive.open(entry) as file:
-                    items[name] = file.read(MAX_FILE + 1).decode("utf-8-sig")
+                    items[name] = file.read(entry.file_size + 1).decode("utf-8-sig")
     except (binascii.Error, zipfile.BadZipFile, UnicodeError, RuntimeError) as error:
         raise ValueError("Choose an unencrypted ZIP with UTF-8 source files.") from error
     return checked_files(items)

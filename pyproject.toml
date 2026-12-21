@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "islam-space-orchestrator"
-version = "0.4.1"
+version = "0.5.0"
 readme = "README.md"
 description = "Local workspace for code analysis, verified repair, and agent runs"
 requires-python = ">=3.12"

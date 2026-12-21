@@ -216,7 +216,7 @@ def run_command(
     dry_run: bool = typer.Option(False,"--dry-run",help="Validate and print plan without importing or running."),
     goal: Annotated[str, typer.Option(help="Goal passed through to the selected workflow.")] = "",
     full: Annotated[bool, typer.Option("--full", help="Request isolated Docker verification.")] = False,
-    model: Annotated[bool, typer.Option("--model", help="Send selected source to hosted AI using your access token.")] = False,
+    model: Annotated[bool, typer.Option("--model", help="Send eligible source in paid batches to hosted AI using your access token.")] = False,
     gate: Annotated[bool, typer.Option("--gate", help="Return exit code 2 for a quality gate hold.")] = False,
     minimum: Annotated[int, typer.Option("--min-score", min=0, max=100)] = 80,
     json_output: Annotated[bool, typer.Option("--json", help="Write a machine-readable run record.")] = False,
@@ -399,8 +399,8 @@ def editor_input():
 
 @orchestrator.command()
 def mission(project:str,action:str="list",key:str="",goal:str="",recipe:str="analysis",
-            model:bool=typer.Option(False,"--model"),full:bool=typer.Option(False,"--full"),pause:bool=typer.Option(False,"--pause"),pipeline:Path|None=None,seconds:int=600,calls:int=9):
-    """Create, list, edit, approve, reject, resume, discard or replan. --recipe autonomous --model uses a paid planning call on create. Use --key for mission ID."""
+            model:bool=typer.Option(False,"--model"),full:bool=typer.Option(False,"--full"),pause:bool=typer.Option(False,"--pause"),pipeline:Path|None=None,seconds:int=600,calls:int|None=None):
+    """Create, list, edit, approve, reject, resume, discard or replan. --recipe autonomous --model uses paid planning batches on create. Use --key for mission ID."""
     from .missions import transact
     with workspace() as engine:
         item=transact(engine,project,action,key,goal,model,full,recipe,json.loads(pipeline.read_text(encoding='utf-8-sig')) if pipeline else None,pause,seconds,calls)
@@ -415,8 +415,8 @@ def mission(project:str,action:str="list",key:str="",goal:str="",recipe:str="ana
 @orchestrator.command()
 def create(goal: str,
            folder: str = typer.Option(..., "--folder", help="Existing local project folder to link and write to."),
-           model: bool = typer.Option(False, "--model", help="Allow hosted AI. Sends selected source; uses budget."),
-           calls: int = typer.Option(9, min=5, max=9, help="Hosted request ceiling."),
+           model: bool = typer.Option(False, "--model", help="Allow hosted AI. Sends eligible source in paid batches; uses budget."),
+           calls: int | None = typer.Option(None, min=5, help="Hosted request ceiling."),
            seconds: int = typer.Option(900, min=60, max=3600, help="Active time limit.")):
     """Describe a change. Plan, approve, verify, then confirm the disk write. Three separate decisions."""
     from .workspace_cli import create_flow

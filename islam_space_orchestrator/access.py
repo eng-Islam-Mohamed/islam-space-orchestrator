@@ -58,7 +58,7 @@ def request(op, *, admin=False, token=None, **fields):
                 if not device.exists():
                     device.write_text(secrets.token_hex(16),encoding="ascii")
         fields.setdefault("device",device.read_text(encoding="ascii").strip())
-    body = json.dumps({"op": op, **fields}, ensure_ascii=False).encode()
+    body = json.dumps({"op": op, **fields}, ensure_ascii=False, separators=(",", ":")).encode()
     req = Request(URL, body, {"Content-Type": "application/json", "Authorization": "Bearer " + token})
     try:
         with build_opener(NoRedirect).open(req, timeout=140 if op == "infer" else 15) as res:

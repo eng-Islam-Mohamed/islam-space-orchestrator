@@ -11,14 +11,14 @@ from .decisions import protect
 class Advice(BaseModel):
     model_config = ConfigDict(strict=True, extra="forbid")
     agents: list[str] = Field(min_length=4, max_length=7)
-    focus: list[str] = Field(min_length=1, max_length=5)
-    outputs: list[str] = Field(max_length=6)
+    focus: list[str] = Field(min_length=1)
+    outputs: list[str]
     reason: str = Field(min_length=1, max_length=900)
     criteria: str = Field(min_length=1, max_length=1200)
 
 
 def propose_ai(store, p, item, calls):
-    if calls < 5:
+    if calls is not None and calls < 5:
         raise ValueError("Allow at least five requests for autonomous mode.")
     state = dict(
         goal=item["goal"],
@@ -66,7 +66,7 @@ def propose_ai(store, p, item, calls):
         protect(db, p["id"], outputs)
     if SECRET.search(str(answer)) or SENSITIVE.search(str(answer)):
         raise ValueError("Sensitive planner response rejected.")
-    if len(idea.agents) + 1 > calls:
+    if calls is not None and len(idea.agents) + state["model_calls"] > calls:
         raise ValueError("Plan needs more calls than allowed. No execution started.")
     plan = compile_plan(agents=",".join(idea.agents), hosted=True)
     item.update(
@@ -77,7 +77,7 @@ def propose_ai(store, p, item, calls):
         outputs=outputs,
         scope="Approved source and listed outputs only",
         planner=dict(job=ai.job, cost=state["ai_cost"], tokens=state["ai_tokens"]),
-        calls_used=1,
+        calls_used=state["model_calls"],
         actual_cost=state["ai_cost"],
         stage_reasons={n["stage"]: idea.reason for n in plan["nodes"]},
     )

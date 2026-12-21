@@ -69,7 +69,7 @@ def transact(
     plan=None,
     pause=False,
     seconds=600,
-    calls=9,
+    calls=None,
 ):
     store = engine.store
     p = store.project(pid)
@@ -85,10 +85,9 @@ def transact(
     if (
         type(seconds) != int
         or not 1 <= seconds <= 3600
-        or type(calls) != int
-        or not 0 <= calls <= 9
+        or (calls is not None and (type(calls) != int or calls < 0))
     ):
-        raise ValueError("Use 1–3600 seconds and 0–9 calls.")
+        raise ValueError("Use 1–3600 seconds and a nonnegative optional call budget.")
     if op == "create":
         if recipe not in ("analysis", "notifications", "inventory", "autonomous"):
             raise ValueError("Unknown mission type")
@@ -229,7 +228,7 @@ def transact(
                     stages = {n["stage"] for n in item["plan"]["nodes"]}
                     if (
                         not {"repair", "tests", "judge"} <= stages
-                        or len(stages) - 1 > item["limits"]["calls"]
+                        or (item["limits"]["calls"] is not None and len(stages) - 1 > item["limits"]["calls"])
                         or any(
                             n["when"] != "always"
                             for n in item["plan"]["nodes"]
