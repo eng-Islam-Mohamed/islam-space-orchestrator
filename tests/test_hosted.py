@@ -67,3 +67,21 @@ def test_reject_malformed_token():
     with pytest.raises(ValueError,match="Invalid token format"):
         access.request("me",token="not-a-token")
 
+
+
+@pytest.mark.parametrize("reply", ["empty_response", "response_truncated", "bad_json", "blank"])
+def test_incomplete_fixer_holds_writes_and_preserves_reviews(tmp_path, monkeypatch, reply):
+    def gateway(op, **args):
+        content = "Review\nSecond line"
+        if args["stage"] == "repair":
+            if reply in ("empty_response", "response_truncated"):
+                raise access.InferenceError(reply, dict(tokens=12, cost=.0001))
+            content = "  " if reply == "blank" else "{"
+        return dict(tokens=12, cost=.0001, content=content)
+    monkeypatch.setattr(access, "credential", lambda: "test-token")
+    monkeypatch.setattr(access, "request", gateway)
+    r = run_job(tmp_path)
+    assert r["status"] == "needs_review" and not r["quality"]["passed"]
+    assert not r["changes"] and r["model_calls"] == 5
+    assert r["ai_tokens"] == 60 and r["ai_cost"] == pytest.approx(.0005)
+    assert len(r["ai_notes"]) == 4 and r["events"][-1]["status"] == "blocked"

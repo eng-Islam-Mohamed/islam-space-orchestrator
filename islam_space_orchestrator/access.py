@@ -14,6 +14,15 @@ URL = f"https://{PROJECT}.supabase.co/functions/v1/orchestrator"
 MODEL = "hosted"
 
 
+class InferenceError(ValueError):
+    """A rejected result may still have settled usage."""
+    def __init__(self, code, receipt):
+        super().__init__(code)
+        cost, tokens = receipt.get("cost"), receipt.get("tokens")
+        self.cost = cost if type(cost) in (int, float) and 0 <= cost <= 100 else 0
+        self.tokens = tokens if type(tokens) is int and tokens >= 0 else 0
+
+
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         return None
@@ -56,9 +65,12 @@ def request(op, *, admin=False, token=None, **fields):
             return json.loads(res.read(600000))
     except HTTPError as exc:
         try:
-            message = json.loads(exc.read(4096)).get("error", "")
+            receipt = json.loads(exc.read(4096))
+            message = receipt.get("error", "")
         except (ValueError, AttributeError):
             message = ""
+        if op == "infer" and isinstance(message, str) and re.fullmatch("[a-z0-9_]{1,64}", message):
+            raise InferenceError(message, receipt) from None
         raise ValueError(message if re.fullmatch("[a-z0-9_]{1,64}", str(message)) else f"Gateway HTTP {exc.code}") from None
     except (URLError, OSError, ValueError):
         raise ValueError("Gateway unreachable or invalid response. No automatic retry.") from None

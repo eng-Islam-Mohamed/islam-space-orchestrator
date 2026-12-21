@@ -11,6 +11,10 @@ from .runners import SENSITIVE
 SECRET = re.compile(r"iso_(?:usr|adm)_|sk-or-v1-|-----BEGIN .*PRIVATE KEY|sb_secret_")
 
 
+class IncompleteResponse(ValueError):
+    """Stop dependent stages and retain prior evidence for human review."""
+
+
 class Hosted:
     def __init__(self, run):
         self.job = run.get("planner",{}).get("job") or uuid4().hex
@@ -42,12 +46,23 @@ class Hosted:
         if SECRET.search(data) or SENSITIVE.search(data) or len(data.encode()) > 32000:
             raise ValueError("Hosted input too large or contains a potential secret.")
         self.run["model_calls"] += 1
-        result = access.request("infer", token=self.token, stage=stage, job=self.job, input=data)
+        try:
+            result = access.request("infer", token=self.token, stage=stage, job=self.job, input=data)
+        except access.InferenceError as exc:
+            self.run["ai_cost"] += exc.cost
+            self.run["ai_tokens"] += exc.tokens
+            if str(exc) in {"empty_response", "response_truncated", "response_unavailable",
+                            "empty_or_unexpected_response"}:
+                raise IncompleteResponse(f"{stage}: {exc}. Review saved results. Try a smaller task.") from None
+            raise
         if set(result) != {"content", "cost", "tokens"}:
             raise ValueError("Unexpected provider response.")
         self.run["ai_cost"] += result["cost"]
         self.run["ai_tokens"] += result["tokens"]
-        content = result["content"].strip()
+        content = result["content"]
+        if not isinstance(content, str) or not content.strip():
+            raise IncompleteResponse(f"{stage}: empty response. Review saved results.")
+        content = content.strip()
         if stage=="planner":
             try:return json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$","",content))
             except ValueError:raise ValueError("Planner did not return JSON. Check usage before retrying.") from None
@@ -57,9 +72,9 @@ class Hosted:
         try:
             proposed = json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$", "", content))["files"]
         except (ValueError, TypeError, KeyError):
-            raise ValueError("Model did not return a JSON patch.") from None
+            raise IncompleteResponse(f"{stage}: invalid JSON patch. Try a smaller task.") from None
         if not isinstance(proposed, dict):
-            raise ValueError("Invalid patch format.")
+            raise IncompleteResponse(f"{stage}: invalid patch format.")
         patch = {}
         for raw, text in proposed.items():
             path = safe_name(raw)

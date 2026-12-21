@@ -4,7 +4,7 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Engineering Studio 0.4.0
+## Engineering Studio 0.4.1
 
 Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.4.0/docs/direct-workspace-editing.md).
 

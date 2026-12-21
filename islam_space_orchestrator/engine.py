@@ -9,7 +9,7 @@ import time
 from . import analysis, quality, plans
 from .runners import verify
 from .access import MODEL
-from .hosted import Hosted
+from .hosted import Hosted, IncompleteResponse
 from .sources import checked_files, language
 from .store import Store, new_id, now
 
@@ -343,6 +343,12 @@ class Engine:
             run["quality"] = quality.evaluate(run)
             event("verify", "failed" if failed else "blocked" if blocked else "completed",
                   f"{passed} passed, {failed} failed, {blocked} blocked")
+        except IncompleteResponse as error:
+            run["status"] = "needs_review"
+            run["changes"] = []
+            run["quality"] = quality.evaluate(run)
+            run["quality"]["reasons"].insert(0, str(error))
+            event(current_stage or "run", "blocked", str(error))
         except Cancelled:
             run["status"] = "cancelled"
             event(current_stage or "run", "cancelled", "Run cancelled at a stage boundary")

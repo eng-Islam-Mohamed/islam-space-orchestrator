@@ -554,7 +554,10 @@ class Terminal(App):
         elif self.mode == "reports":
             if run.get("quality"):
                 gate = run["quality"]
-                stream.write(Text(f"Quality {gate['after']}/100   Gate {'PASS' if gate['passed'] else 'HOLD'}", CYAN))
+                if gate["after"] is None:
+                    stream.write(Text("Gate HOLD - " + gate["reasons"][0], GOLD))
+                else:
+                    stream.write(Text(f"Quality {gate['after']}/100   Gate {'PASS' if gate['passed'] else 'HOLD'}", CYAN))
             if "ai_cost" in run:
                 stream.write(Text(f"Hosted AI  {run['model_calls']} calls  USD {run['ai_cost']:.8f}", CYAN))
                 for stage, note in run["ai_notes"].items():

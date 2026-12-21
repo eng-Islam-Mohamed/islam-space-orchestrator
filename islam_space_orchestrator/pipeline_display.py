@@ -99,6 +99,8 @@ class Plate:
                                     fill=fill, outline=outline, width=round(width * SCALE))
 
     def label(self, x, y, words, color=TEXT, *, size=14, bold=False, anchor="lm", limit=None):
+        # Pillow measures single lines only. Keep the full event in the run log.
+        words = " ".join(words.split())
         face = font(size, bold)
         if limit is not None and self.draw.textlength(words, font=face) > limit * SCALE:
             characters = int(limit * SCALE / self.draw.textlength("…", font=face))
