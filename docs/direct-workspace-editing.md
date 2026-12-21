@@ -1,6 +1,6 @@
 # Direct workspace editing
 
-Version 0.3.0 adds an opt-in way to write a reviewed, verified run back to the local folder it came from. Ordinary imports, runs, missions, reports, snapshot `apply` and snapshot `rollback` are unchanged and never write to disk.
+Version 0.4.0 adds an opt-in way to write a reviewed, verified run back to the local folder it came from. Ordinary imports, runs, missions, reports, snapshot `apply` and snapshot `rollback` are unchanged and never write to disk.
 
 ## How it works
 

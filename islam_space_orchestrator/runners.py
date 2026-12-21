@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import re
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -13,6 +14,24 @@ from .sources import HIDE_WINDOW, checked_files
 SENSITIVE = re.compile(r"(?i)(?:api[_-]?key|password|secret|token)\s*[:=]\s*['\"][^'\"\s]{8,}['\"]")
 
 
+def _unittest_command(files: dict[str, str]) -> str:
+    # unittest only descends into packages. Start separate discovery in
+    # disconnected test directories, without running package tests twice.
+    folders = {Path(path).parent for path in files
+               if path.endswith(".py") and Path(path).name.startswith("test_")}
+    roots = set()
+    for folder in sorted(folders, key=lambda item: len(item.parts)):
+        parent = folder
+        while parent.parts and (parent / "__init__.py").as_posix() in files:
+            parent = parent.parent
+            if parent in roots:
+                break
+        else:
+            roots.add(folder)
+    return " && ".join("python -m unittest discover -s " + shlex.quote("./" + root.as_posix()) + " -v"
+                       for root in sorted(roots))
+
+
 def available_checks(files: dict[str, str]) -> list[tuple[str, str, str]]:
     commands = []
     if any(path.endswith(".py") and Path(path).name.startswith("test_") for path in files):
@@ -21,9 +40,7 @@ def available_checks(files: dict[str, str]) -> list[tuple[str, str, str]]:
             re.search(r"(?m)^\s*(?:from|import)\s+pytest", text) for path, text in files.items()
             if Path(path).name.startswith("test_")
         )
-        python_command = "python -m pytest -q" if uses_pytest else (
-            "python -m unittest discover -s tests -v" if any(path.startswith("tests/") for path in files)
-            else "python -m unittest discover -v")
+        python_command = "python -m pytest -q" if uses_pytest else _unittest_command(files)
         from .environments import image_for
         image = os.environ.get("ISLAM_PYTHON_TEST_IMAGE") or image_for(files) or "python:3.12-slim"
         commands.append(("Python tests", image, python_command))

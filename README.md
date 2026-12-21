@@ -4,9 +4,11 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Engineering Studio 0.3.0
+## Engineering Studio 0.4.0
 
-This release adds a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.4.0/docs/direct-workspace-editing.md).
+
+Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 
 ```sh
 python -m pip install .

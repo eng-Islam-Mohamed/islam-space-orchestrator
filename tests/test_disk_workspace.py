@@ -398,3 +398,24 @@ def test_new_file_that_appeared_after_preview_is_not_overwritten(engine, space, 
         space.commit(preview["id"], preview["confirmation"])
     assert (folder / "tests" / "test_shipping.py").read_text() == "# mine\n"
     assert (folder / "shipping.py").read_text() == "def cost(weight):\n    return weight * 2\n"
+
+
+def test_discovery_includes_disconnected_test_folders(tmp_path):
+    import shlex
+    import sys
+
+    example = "import unittest\nclass Sample(unittest.TestCase):\n    def test_result(self): "
+    files = {"tests/test_pass.py": example + "pass",
+             "backend/tests/test_fail.py": example + "self.fail()",
+             "tests/sub/__init__.py": "", "tests/sub/test_nested.py": example + "pass"}
+    for path, source in files.items():
+        target = tmp_path / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(source)
+    command = runners.available_checks(files)[0][2]
+    results = {}
+    for part in command.split(" && "):
+        args = shlex.split(part)
+        results[args[args.index("-s") + 1]] = subprocess.run(
+            [sys.executable, *args[1:]], cwd=tmp_path, capture_output=True).returncode
+    assert results == {"./tests": 0, "./backend/tests": 1}
