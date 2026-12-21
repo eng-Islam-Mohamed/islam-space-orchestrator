@@ -67,7 +67,7 @@ def html_report(run, minimum=80):
         w=max(5,round(ms*1000/total))
         timeline+=f'<div class="time"><b>{e(stage.title())}</b><svg viewBox="0 0 1000 16" preserveAspectRatio="none"><rect x="{x}" width="{w}" height="16" rx="4"/></svg><span>{ms} ms</span>{tag(state)}</div>'
     notes="".join(f'<details><summary>{e(k.title())}</summary><pre>{e(v)}</pre></details>' for k,v in run.get("ai_notes",{}).items())
-    section("timeline","Agent activity",timeline+notes)
+    section("timeline","Agent activity",timeline+notes+table(["Planned stage","Outcome"],[(e(k),e(v)) for k,v in run.get("nodes",{}).items()]))
     verification=""
     for phase in ["before","after"]:
         verification+=f'<h3>{phase.title()}</h3>'+table(["Check","Result","Output"],[(e(c["name"]),tag(c["status"]),e(c["output"])) for c in run["checks"][phase]])

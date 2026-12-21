@@ -1,0 +1,5 @@
+{"schema_version":1,"name":"focused-review","mode":"local","max_parallel":2,"nodes":[
+{"id":"scan","stage":"intake","needs":[]},
+{"id":"architecture","stage":"architecture","needs":["scan"]},
+{"id":"performance","stage":"performance","needs":["scan"]},
+{"id":"checks","stage":"verify","needs":["architecture","performance"]}]}

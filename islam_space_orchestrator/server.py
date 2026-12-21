@@ -15,7 +15,7 @@ import uvicorn
 
 from .api import web_app
 from .engine import Engine
-from .store import state_directory
+from .store import state_directory,base_directory
 
 server = typer.Typer(help="Local dashboard service.", no_args_is_help=True)
 
@@ -80,7 +80,7 @@ def launch(port):
         proc = subprocess.Popen([sys.executable,"-m","islam_space_orchestrator.server"],
                                 cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                 env={**os.environ, "ISO_SERVICE":json.dumps(cfg),
-                                     "ISLAM_ORCHESTRATOR_HOME":str(root.resolve())}, **options)
+                                     "ISLAM_ORCHESTRATOR_HOME":str(base_directory().resolve())}, **options)
     for _ in range(100):
         if proc.poll() is not None:
             break

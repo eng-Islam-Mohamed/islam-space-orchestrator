@@ -30,7 +30,7 @@ def board(online=False, name=None, pending=False):
             continue
         if (name and u["name"] != name) or (online and u["status"] != "online"):
             continue
-        color = {"pending":"yellow", "online":"green", "offline":"dim", "revoked":"red", "banned":"yellow"}[u["status"]]
+        color = {"expired":"red","pending":"yellow", "online":"green", "offline":"dim", "revoked":"red", "banned":"yellow"}[u["status"]]
         table.add_row(u["name"], u.get("role","user"), f"[{color}]{u['status']}[/]", f"{u['used']}/{u['quota']}",
                       f"{u['spent']:.8f}", f"{u['budget']:.4f}", (u["seen"] or "")[11:19])
     if name and not table.row_count:
@@ -160,6 +160,50 @@ def resume():
     out.print(board())
 
 
+@admin.command("policy")
+def policy(name:str, setting:str, value:str=""):
+    """Set monthly/lifetime, devices, expiry, disconnect or end-session for one hosted user."""
+    allowed={"devices","monthly","lifetime","expiry","disconnect","end-session"}
+    if setting not in allowed:
+        raise ValueError("Unknown account policy.")
+    if setting=="disconnect":
+        if value:raise ValueError("disconnect takes no value.")
+        control(setting,name=name)
+    else:
+        if not value:raise ValueError("Provide an explicit policy value.")
+        if setting in ("devices","monthly","lifetime") and value!="unlimited":
+            value=int(value)
+        control(setting,name=name,value=value)
+    user=next(u for u in control("users")["users"] if u["name"]==name)
+    import json
+    typer.echo(json.dumps(user,indent=2))
+
+@admin.command("web")
+def operator(port:int=typer.Option(9041,min=1024,max=65535)):
+    """Open a separate, 15-minute local administration session."""
+    from .operator_ui import launch_operator
+    launch_operator(port)
+
+
+def switch_profile(name=""):
+    from .store import base_directory
+    from .server import current,probe
+    from uuid import uuid4
+    if probe(current()):
+        raise ValueError("Stop the background server before switching accounts.")
+    root=base_directory()
+    root.mkdir(parents=True,exist_ok=True)
+    pointer=root/'.active-profile'
+    if name:
+        import re
+        if not re.fullmatch('[a-z][a-z0-9_-]{1,30}',name):
+            raise ValueError("Invalid account name")
+        tmp=root/uuid4().hex
+        tmp.write_text(name)
+        tmp.replace(pointer)
+    else:
+        pointer.unlink(missing_ok=True)
+
 def login():
     """Save a user token in the OS credential store after validation."""
     if not sys.stdin.isatty():
@@ -167,13 +211,19 @@ def login():
     token = getpass.getpass("Access token: ").strip()
     if not token.startswith("iso_usr_"):
         raise ValueError("A user token is required.")
-    account = request("me", token=token)
+    account = request("login", token=token)
+    switch_profile(account["name"])
     credential("user", token)
     out.print(f"Welcome [cyan]{account['name']}[/]  |  {account['used']}/{account['quota']} runs today")
 
 
 def logout():
     """Forget this device's user credential."""
+    switch_profile()
+    try:
+        request("logout")
+    except ValueError:
+        out.print("Remote logout not confirmed. Ask the operator to disconnect this device.")
     credential("user", "")
     out.print("Signed out.")
 

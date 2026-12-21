@@ -1,0 +1,87 @@
+"use strict";
+function labPage(){
+ const subtitle={map:"Follow dependencies from the current revision.",pipeline:"Arrange agents, define conditions and inspect the execution plan.",mission:"Plan a goal, review the scope and approve a separate workspace run.",memory:"Local project decisions. Protected paths are enforced when writing changes."};
+ return head(titles[state.tab],subtitle[state.tab],button("projects","Switch project","box"))+
+ (project()?'<section id="lab" aria-live="polite"></section>':empty('Import a project to begin.'));
+}
+const labButton=(key,text,primary=false)=>`<button type="button" class="button ${primary?'primary':''}" data-lab="${esc(key)}">${esc(text)}</button>`;
+const labSelect=(id,options,current)=>`<select id="${id}" aria-label="${id}">${options.map(x=>`<option ${current===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+function labSave(data,name){
+ const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+}
+async function labMount(){
+ const el=get("#lab"),pid=state.projectId,base='/projects/'+pid;
+ const find=s=>el.querySelector(s),btn=labButton;
+ const bind=fn=>el.onclick=async e=>{
+   const target=e.target.closest('[data-lab]'); if(!target)return;
+   try{await fn(target.dataset.lab,target)}catch(err){toast(err.message,true)}
+ };
+ if(state.tab==='map'){
+   const key='map:'+pid+':'+project().version;
+   let focus=sessionStorage.getItem(key)||'',offset=0,query='',scale=1,x=0,y=0,seq=0;
+   el.innerHTML=`<div class="tools"><input aria-label="Search graph" id="lookup" placeholder="File, symbol, language or folder">${labSelect('depth',['1','2','3','4','5'],'2')}${btn('search','Search')}${btn('minus','−')}${btn('plus','+')}${btn('reset','Fit')}</div><div id="lens"></div>`;
+   async function draw(){
+    const epoch=++seq;
+    const g=await api(base+'/graph?'+new URLSearchParams({focus,query,offset,depth:find('#depth').value}));
+    if(epoch!==seq)return;
+    const n=g.focus;
+    if(!n){focus='';sessionStorage.removeItem(key);if(g.total){offset=0;return draw()}find('#lens').innerHTML=empty('No matches. Try another file or symbol.');return}
+    sessionStorage.setItem(key,n.id);
+    const jump=f=>btn('file:'+f,f);
+    const upstream=[...new Set(g.edges.filter(e=>e.target===n.id&&e.source!==n.id).map(e=>e.source))];
+    const downstream=[...new Set(g.edges.filter(e=>e.source===n.id&&e.target!==n.id).map(e=>e.target))];
+    const groups=[upstream.slice(0,6),[n.id],downstream.slice(0,6)];
+    const parts=groups.flatMap((group,j)=>group.map((f,i)=>({f,j,x:115+j*245,y:205+58*(i-(group.length-1)/2)})));
+    const short=f=>f.length>22?'…'+f.slice(-21):f;
+    find('#lens').innerHTML=`<div class="labgrid"><div><section class="fieldboard">
+    <div class="legend">DEPENDANTS  /  ${upstream.length} &nbsp; · &nbsp; FOCUS &nbsp; · &nbsp; DEPENDENCIES  /  ${downstream.length}</div>
+    <svg class="network" viewBox="0 0 720 420" role="img" aria-label="Dependency graph. Use the file list below for keyboard navigation."><g>
+    ${parts.filter(p=>p.j!==1).map(p=>`<path d="M${p.x} ${p.y} C 360 ${p.y} 360 205 360 205"/>`).join('')}
+    ${parts.map(p=>`<g data-lab="file:${esc(p.f)}" transform="translate(${p.x} ${p.y})"><rect class="${p.j===1?'chosen':''}" x="-103" y="-21" width="206" height="42" rx="7"/><text y="5" text-anchor="middle">${esc(short(p.f))}</text></g>`).join('')}
+    </g></svg></section><div class="tools">${btn('back','Previous')}${offset+1}–${offset+g.files.length} / ${g.total} ${btn('next','Next')}</div>
+    <div class="tools">${g.files.map(jump).join('')}</div></div>
+    <aside><small>REVISION ${g.version}  /  ${esc(n.language)}</small><h2>${esc(n.id)}</h2>${btn('line:1','Open source',true)}
+    <h3>Symbols</h3>${n.symbols.map(s=>btn('line:'+s.line,s.name+' · L'+s.line+' / '+s.source)).join('')||'No definitions indexed'}
+    <h3>Impact paths</h3>${g.impact.map(path=>`<p>${path.map(esc).join(' ← ')}</p>`).join('')||'No dependent found'}
+    <h3>Evidence</h3>${g.edges.map(e=>`<p>${esc(e.source)} → ${esc(e.target)} · ${esc(e.kind)} / ${esc(e.confidence)} ${esc(e.name)}</p>`).join('')}
+    <p>Possible tests · ${(g.relations||[]).filter(r=>r.kind==='test_candidate').map(r=>esc(r.source)).join(', ')||'None indexed'}</p>
+    <p>Unresolved imports · ${(n.unresolved_imports||[]).map(esc).join(', ')||'None'} ${n.incomplete?' · Partial parse':''}</p>
+    <p>Unresolved calls · ${n.unresolved.length} / Cycles · ${g.cycles.length}</p></aside></div>`;
+    const svg=find('svg.network');let last;
+    svg.onpointerdown=e=>{if(!e.target.closest('[data-lab]')){svg.setPointerCapture(e.pointerId);last=e}};
+    svg.onpointermove=e=>{if(last){x+=e.clientX-last.clientX;y+=e.clientY-last.clientY;last=e;transform()}};
+    svg.onpointerup=svg.onpointercancel=()=>last=null;transform();
+   }
+   function transform(){find('.network>g')?.setAttribute('transform',`translate(${360+x} ${205+y}) scale(${scale}) translate(-360 -205)`)}
+   find('#lookup').onkeydown=e=>{if(e.key==='Enter')find('[data-lab=search]').click()};
+   bind(async a=>{
+    if(a.startsWith('line:')){
+     await loadEditor(sessionStorage.getItem(key));await route("studio");
+     const code=get('#code'),pos=code.value.split('\n').slice(0,Number(a.slice(5))-1).reduce((s,l)=>s+l.length+1,0);
+     code.focus();code.setSelectionRange(pos,pos);code.scrollTop=Math.max(0,(Number(a.slice(5))-3)*parseFloat(getComputedStyle(code).lineHeight));return
+    }
+    if(a==='plus'||a==='minus'||a==='reset'){
+      scale=a==='reset'?1:Math.max(.5,Math.min(3,scale+(a==='plus'?.2:-.2)));if(a==='reset')x=y=0;return transform()
+    }
+    if(a.startsWith('file:'))focus=a.slice(5);
+    else{focus='';query=find('#lookup').value;offset=a==='back'?Math.max(0,offset-40):a==='next'?offset+40:0}
+    await draw();
+   });return draw();
+ }
+ if(state.tab==='memory'){
+   let items=await api(base+'/memory',{}),key='';
+   function paint(){
+    el.innerHTML=`<div class="labgrid"><div class="stack"><div class="tools">${btn('export','Export decisions')}<small>${items.length} RECORDS</small></div>
+    ${items.map(i=>`<article><small>${esc(i.kind)} / ${i.approved?'PINNED':'PENDING'} · ${esc(i.updated)}</small><h3>${esc(i.text)}</h3>${esc(i.expires)}<div class="tools">${i.approved?'':btn('pin:'+i.id,'Pin')}${btn('edit:'+i.id,'Edit')}${btn('forget:'+i.id,'Forget')}</div></article>`).join('')||empty('No decisions yet.')}</div>
+    <aside><h2>New decision</h2>${labSelect('kind',['rule','protect','note','suggestion'])}<textarea id="decision" placeholder="A short decision, or a relative path for protect"></textarea><input id="expiry" placeholder="Optional UTC expiry (ISO 8601)">${btn('add','Save decision',true)}<p>Rules are local guidance. Only protect prevents changes to a relative path.</p></aside></div>`;
+   } paint();bind(async a=>{
+    if(a==='export')return labSave(items,'project-decisions');
+    const [op,id]=a.split(':');
+    if(op==='edit'){key=id;const i=items.find(i=>i.id===id);find('#decision').value=i.text;find('#kind').value=i.kind;find('#expiry').value=i.expires;return}
+    if(op==='forget'&&!confirm('Forget this decision?'))return;
+    items=await api(base+'/memory',{op:op==='add'&&key?'edit':op,key:id||key,kind:find('#kind').value,text:find('#decision').value,expires:find('#expiry').value});key='';paint()
+   });return
+ }
+ if(state.tab==='pipeline')return pipelineStudio(el,base,bind);
+ if(state.tab==='mission')return missionStudio(el,base,bind);
+}

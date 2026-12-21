@@ -32,7 +32,7 @@ const drawings = {
   archive:'<path d="M4 4h16v4H4zM6 8v12h12V8m-8 5h4"/>',
 };
 const steps = {intake:"folder",review:"search",security:"shield",performance:"pulse",architecture:"layers",repair:"bolt",verify:"test"};
-const titles = {overview:"Overview",studio:"Code Studio",map:"Project Map",history:"Run History",settings:"Settings"};
+const titles = {pipeline:"Pipeline",mission:"Missions",memory:"Memory",overview:"Overview",studio:"Code Studio",map:"Project Map",history:"Run History",settings:"Settings"};
 const views = {findings:"Findings",changes:"Proposed changes",checks:"Checks"};
 const modes = {local:"Local path",upload:"Files",repository:"Git repository",archive:"ZIP archive",editor:"Write code"};
 const state = {data:null, projectId:null, run:null, tab:"overview", evidence:"auto", step:null, draft:null,
@@ -98,7 +98,7 @@ function pipeline(run) {
   const selected = state.data.stages.find(stage => stage.id === state.step);
   const description = selected?.description || run?.metrics.languages?.join(" · ") || "Choose a workflow to run.";
   return `<section class="panel flow-panel" aria-label="Agent pipeline">
-    ${panelHead("Pipeline execution", run ? state.data.workflows[run.workflow] : "Ready to start",
+    ${panelHead("Pipeline execution", run ? flowTitle(run) : "Ready to start",
         '<div class="map-tools">' + (run ? badge(run.status) : '<span class="badge">Idle</span>') +
         button("focus-map", state.focusMap ? "Timeline" : "Orbit view", "orbit", "quiet",
           'aria-pressed="' + state.focusMap + '"') + '</div>')}
@@ -140,7 +140,7 @@ function activity(run) {
     ${panelHead("Live activity", state.step ? "Selected stage" : "", state.step
       ? button("clear-stage", "All events", "", "quiet") : `<span class="activity-total">${events.length} shown</span>`)}
     <div class="activity" role="region" aria-label="Agent activity feed" tabindex="0">${events.length ? events.map(event => {
-      const title = state.data.stages.find(stage => stage.id === event.stage)?.title || "Run";
+      const title = state.data.stages.find(stage => stage.id === event.stage)?.title || ({tests:"Test Generator",judge:"Judge"}[event.stage]||"Run");
       return `<div class="activity-row">
         <time datetime="${esc(event.at)}">${esc(new Date(event.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}))}</time>
         <div class="activity-detail"><span class="signal ${esc(event.status)}" aria-hidden="true"></span>
@@ -212,6 +212,9 @@ function timeline(run) {
     ${rows}</section>`;
 }
 
+function flowTitle(run){
+ return run.pipeline_name && run.pipeline_name!==run.workflow ? run.pipeline_name : state.data.workflows[run.workflow];
+}
 function overview() {
   const run=state.run, current=project();
   const actions=active(run)?button("cancel","Cancel run","stop","danger"):button("run","New run","play","primary");
@@ -226,8 +229,9 @@ function overview() {
   ]:[];
   if(run?.quality?.after!=null)details.push([icon("shield"),"Quality "+run.quality.after+"/100 · "+(run.quality.passed?"PASS":"HOLD")]);
   const info=run?`<div class="subtitle">${details.map(([i,v])=>`<span>${i}${esc(v)}</span>`).join("")}</div>`:"";
-  return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?state.data.workflows[run.workflow]:current?.name||"Workspace")}</h1>${run?badge(run.status):""}</div>${info}</div>
+  return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?flowTitle(run):current?.name||"Workspace")}</h1>${run?badge(run.status):""}</div>${info}</div>
     <div class="hero-actions">${run?.finished?`<a class="button" href="/api/runs/${esc(run.id)}/report">${icon("download")} Export report</a>`:button("projects","Switch project","folder")}${actions}</div></header>
+    ${run?.nodes?`<div class="run-nodes">${Object.entries(run.nodes).map(([k,v])=>`<span>${esc(k)} ${badge(v)}</span>`).join("")}</div>`:""}
     ${run?`<div class="inspect ${state.focusMap?"expanded":""}">${state.focusMap?pipeline(run):timeline(run)}
     <aside class="panel logbook">${activity(run)}</aside></div>${proof(run)}`:
     `<section class="panel start-here">${icon("branch")}<h2>${current?"Ready for analysis":"Start a workspace"}</h2>
@@ -285,7 +289,7 @@ function mapPage() {
 function historyPage() {
   return head("Run History","Open an earlier run to review its evidence.",button("run","New run","plus","primary"))
     +`<section class="panel page-list">${panelHead("Workspace runs",state.data.runs.length+" recorded runs")}
-    ${state.data.runs.length?`<div class="row-list">${state.data.runs.map(run=>`<div class="row"><div><h3><button type="button" class="link" data-action="select-run" data-value="${esc(run.id)}">${esc(run.project_name)} · ${esc(state.data.workflows[run.workflow])}</button></h3>
+    ${state.data.runs.length?`<div class="row-list">${state.data.runs.map(run=>`<div class="row"><div><h3><button type="button" class="link" data-action="select-run" data-value="${esc(run.id)}">${esc(run.project_name)} · ${esc(flowTitle(run))}</button></h3>
     <p><span class="mono">#${esc(run.id.slice(0,8))}</span> · ${esc(new Date(run.created).toLocaleString())} · ${esc(run.metrics.files??0)} files · ${run.metrics.elapsed_ms==null?"In progress":duration(run.metrics.elapsed_ms)}</p></div>${badge(run.status)}</div>`).join("")}</div>`:empty("Runs will appear here after they start.")}</section>`;
 }
 
@@ -297,14 +301,14 @@ function settings() {
     <div class="row"><div><h3>Appearance</h3><p>Choose a light or dark workspace.</p></div>${button("theme","Toggle theme","sun")}</div></section>`;
 }
 
-const pages={overview,studio,map:mapPage,history:historyPage,settings};
+const pages={overview,studio,map:labPage,mission:labPage,pipeline:labPage,memory:labPage,history:historyPage,settings};
 function render() {
   if (!state.data) return;
   const focused=document.activeElement;
   const action=focused?.dataset.action;
   const value=focused?.dataset.value;
   const retain=view.contains(focused) && action && !dialog.open;
-  get("#recent").innerHTML=state.data.runs.slice(0,5).map(r=>`<button type="button" data-action="select-run" data-value="${esc(r.id)}" title="${esc(state.data.workflows[r.workflow])}">
+  get("#recent").innerHTML=state.data.runs.slice(0,5).map(r=>`<button type="button" data-action="select-run" data-value="${esc(r.id)}" title="${esc(r.pipeline_name || state.data.workflows[r.workflow])}">
     <span class="signal ${esc(r.status)}"></span><span>${esc(r.project_name)}</span><small>${esc(r.id.slice(0,5))}</small></button>`).join("");
   get("#rail-project").textContent=project()?.name||"Select workspace";
   get("#crumb-project").textContent=project()?.name||"Workspace";
@@ -315,6 +319,7 @@ function render() {
     else link.removeAttribute("aria-current");
   });
   view.innerHTML=pages[state.tab]();
+  if(get("#lab")) labMount().catch(e=>toast(e.message,true));
   if (get("#code")) {
     syncGutter();
     get("#code").addEventListener("scroll",()=>{get("#line-numbers").scrollTop=get("#code").scrollTop;});
@@ -337,7 +342,7 @@ async function refresh(force=false) {
     if (selected===state.projectId && (!state.run || state.run.id===id || state.run.project_id!==selected)) state.run=run;
     const stamp=JSON.stringify([active(state.run)?Math.floor(Date.now()/1000):0,state.projectId,state.run?.id,state.run?.status,state.run?.events.length,
       state.run?.finished,state.run?.application,state.data.runs.map(item=>[item.id,item.status,item.finished]),project()?.version]);
-    if ((force||stamp!==state.stamp) && state.tab!=="studio" && !dialog.open) render();
+    if ((force||stamp!==state.stamp) && state.tab!=="studio" && !dialog.open && (force || !get("#lab"))) render();
     if (!dialog.open) state.stamp=stamp;
   } catch (error) {
     if (!state.data) view.textContent="The local engine is unavailable. "+error.message;
@@ -410,9 +415,10 @@ function runDialog() {
   if (!project()) {importDialog();return;}
   if (state.draft?.dirty) {toast("Save your changes before starting a run.",true);return;}
   const choices=Object.entries(state.data.workflows).map(([key,title])=>`<label class="choice">
-    <input type="radio" name="workflow" value="${key}" ${key==="repair"?"checked":""}>${esc(title)}</label>`).join("");
+    <input type="radio" name="workflow" value="${key}" ${key==="repair"?"checked":""}>${esc(key==="repair"?"Run All Agents · Repair":title)}</label>`).join("");
   modal("New run","Choose a workflow for "+project().name+".",`<form id="run-form">
     <fieldset class="workflow-choices"><legend class="sr-only">Workflow</legend><div class="choice-grid">${choices}</div></fieldset>
+    <label class="field">Custom agents (overrides selection)<input name="agents" placeholder="architecture,performance"></label>
     <label class="field">Goal<textarea name="goal" rows="2" maxlength="1800" placeholder="Describe a bug, review target, or test to add"></textarea></label>
     <label class="check-option"><input type="checkbox" name="tests" ${state.preferences.tests?"checked":""}>Run isolated Docker tests</label>
     <label class="check-option"><input type="checkbox" name="model" ${state.preferences.model?"checked":""}>Send selected code to external AI services</label>
@@ -488,7 +494,7 @@ async function submitted(event) {
   try {
     if (form.id==="run-form") {
       if (state.draft?.dirty) throw new Error("Save your Code Studio edits before starting a run.");
-      state.run=await api("/runs",{project_id:state.projectId,workflow:data.get("workflow"),
+      state.run=await api("/runs",{project_id:state.projectId,workflow:data.get("workflow"),agents:data.get("agents").trim(),
         goal:String(data.get("goal")).trim(),tests:data.has("tests"),model:data.has("model")});
       state.step=null;state.evidence="auto";dialog.close();await route("overview");await refresh(true);
     } else if (form.id==="file-form") {

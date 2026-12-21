@@ -37,6 +37,18 @@ def request(op, *, admin=False, token=None, **fields):
         raise ValueError("Admin credential unavailable." if admin else "Run Islam space orchestrator login first.")
     if not re.fullmatch(r"iso_(adm|usr)_[0-9a-f]{64}", token):
         raise ValueError("Invalid token format.")
+    if not admin:
+        import secrets
+        from .store import base_directory
+        root=base_directory()
+        root.mkdir(parents=True,exist_ok=True)
+        device=root/".device"
+        if not device.exists():
+            from filelock import FileLock
+            with FileLock(str(device)+".lock",timeout=5):
+                if not device.exists():
+                    device.write_text(secrets.token_hex(16),encoding="ascii")
+        fields.setdefault("device",device.read_text(encoding="ascii").strip())
     body = json.dumps({"op": op, **fields}, ensure_ascii=False).encode()
     req = Request(URL, body, {"Content-Type": "application/json", "Authorization": "Bearer " + token})
     try:

@@ -39,11 +39,17 @@ def docker_check(files: dict[str, str], name: str, image: str, command: str) -> 
     if shutil.which("docker") is None:
         return {"name": name, "status": "blocked", "output": "Docker is unavailable."}
     with tempfile.TemporaryDirectory(prefix="islam-test-") as folder:
-        scratch = Path(folder)
+        # Keep the 0700 outer directory private. Only its child is mounted.
+        scratch = Path(folder) / "snapshot"
+        scratch.mkdir()
         for path, text in checked_files(files).items():
             target = scratch.joinpath(*path.split("/"))
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
+        if os.name == "posix":
+            scratch.chmod(0o755)
+            for item in scratch.rglob("*"):
+                item.chmod(0o755 if item.is_dir() else 0o644)
         container = "islam-space-" + uuid.uuid4().hex[:12]
         args = ["docker", "run", "--rm", "--pull", "never", "--name", container,
                 "--network", "none", "--read-only", "--cap-drop", "ALL",
@@ -65,6 +71,8 @@ def docker_check(files: dict[str, str], name: str, image: str, command: str) -> 
                     pass
                 return {"name": name, "status": "blocked", "output": "The isolated test could not finish in time."}
     status = "passed" if result.returncode == 0 else "blocked" if result.returncode == 125 else "failed"
+    if status == "passed" and "Ran 0 tests" in output:
+        status = "blocked"
     return {"name": name, "status": status, "output": output}
 
 

@@ -1,0 +1,2 @@
+# Execution boundaries
+A versioned plan is validated by the same compiler at every entry point. Immutable review inputs fan out on a bounded pool. Only the run owner writes events and proposals. Hosted calls remain serial with one job per run. Mutation, verification and judgement are ordered barriers. A project version guards apply and rollback. The operator server is started separately. No remote credentials belong in plans or web storage.

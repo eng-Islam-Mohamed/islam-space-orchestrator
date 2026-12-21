@@ -1,0 +1,2 @@
+# Islam Space
+Use a trusted local folder. Set the user setting islamSpace.executable to the absolute path of the 0.3 CLI. Choose Islam Space in the command palette. Only selected text is sent for Analyze Selection. Analysis uses local snapshots. Show Diff previews the first proposal. Accept Change edits only the original, unchanged open document, without saving. New generated tests are previews only.

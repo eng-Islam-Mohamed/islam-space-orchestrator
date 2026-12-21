@@ -30,12 +30,38 @@ class ProjectEdit(BaseModel):
     files: dict[str, str]
 
 
+class MissionInput(BaseModel):
+    seconds:int=600
+    calls:int=9
+    op:str="list"
+    key:str=""
+    goal:str=""
+    model:bool=False
+    tests:bool=False
+    recipe:str="analysis"
+    pause:bool=False
+    plan:dict|None=None
+
+class MemoryInput(BaseModel):
+    op:str="list"
+    text:str=""
+    key:str=""
+    kind:str="rule"
+    expires:str=""
+
+class Goal(BaseModel):
+    goal:str
+    model:bool=False
+
 class RunInput(BaseModel):
     project_id: str = Field(max_length=24)
     workflow: str = Field("repair", max_length=40)
     goal: str = Field("", max_length=1800)
     model: bool = False
     tests: bool = False
+    plan: dict | None = None
+    agents: str = ""
+    version: int | None = None
 
 
 def web_app(engine: Engine, *, container=False) -> FastAPI:
@@ -77,6 +103,41 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
     def home():
         return FileResponse(ASSETS / "index.html")
 
+    from .knowledge import graph,explore
+    from .decisions import propose,remember
+    from .store import state_directory
+    initial_root=state_directory()
+
+    @app.middleware("http")
+    async def profile(request:Request,call_next):
+        if initial_root!=state_directory():
+            return JSONResponse({"detail":"Account changed. Restart the workspace."},409)
+        return await call_next(request)
+
+    @app.get("/api/projects/{pid}/graph")
+    def graph_info(pid:str,focus:str="",query:str="",depth:int=2,offset:int=0):
+        return explore(graph(engine.store,engine.store.project(pid)),focus,query,depth,offset)
+
+    @app.post("/api/projects/{pid}/memory")
+    def memory(pid:str,data:MemoryInput):
+        return remember(engine.store,pid,**data.model_dump())
+
+    @app.post("/api/projects/{pid}/plan")
+    def planner(pid:str,data:Goal):
+        return propose(engine.store,pid,data.goal,data.model)
+
+    @app.post("/api/projects/{pid}/missions")
+    def missions(pid:str,data:MissionInput):
+        from .missions import transact
+        if container and (data.model or data.tests or data.op=="approve"):
+            raise ValueError("Run missions from the desktop installation.")
+        return transact(engine,pid,**data.model_dump())
+
+    @app.post("/api/validate")
+    def validate_plan(data:dict):
+        from .plans import validate
+        return validate(data,data.get('mode')=='hosted')
+
     @app.get("/api/overview")
     def overview():
         return engine.overview()
@@ -111,7 +172,11 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
     @app.post("/api/runs", status_code=202)
     def run(data: RunInput):
         if container and (data.model or data.tests): raise ValueError("Hosted access and Docker tests require the desktop installation.")
-        return engine.start(data.project_id, data.workflow, data.goal, data.model, data.tests)
+        from .plans import compile_plan
+        if data.plan is not None and data.agents:
+            raise ValueError("Select one plan.")
+        plan=compile_plan(data.workflow,data.agents,data.plan,data.model)
+        return engine.start(data.project_id, data.workflow, data.goal, data.model, data.tests,plan=plan,version=data.version)
 
     @app.get("/api/runs/{identifier}")
     def run_details(identifier: str):

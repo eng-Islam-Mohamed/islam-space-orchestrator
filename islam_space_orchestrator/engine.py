@@ -6,7 +6,7 @@ from pathlib import Path
 from threading import Event, Lock
 import time
 
-from . import analysis, quality
+from . import analysis, quality, plans
 from .runners import verify
 from .access import MODEL
 from .hosted import Hosted
@@ -87,6 +87,8 @@ class Cancelled(Exception):
 
 class Engine:
     def __init__(self, root: Path, seed: bool = True):
+        from .store import state_directory
+        self.local_root = state_directory() if root.resolve()==state_directory().resolve() else None
         self.store = Store(root)
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="islam-run")
         self.cancellations: dict[str, Event] = {}
@@ -103,19 +105,33 @@ class Engine:
         return data
 
     def start(self, project_id: str, workflow: str, goal: str, model: bool,
-              tests: bool, *, background: bool = True) -> dict:
+              tests: bool, *, background: bool = True, plan=None, version=None,run_id=None,recipe="analysis",pause=False,focus=None,limits=None,mission=None) -> dict:
         if workflow not in WORKFLOWS:
             raise ValueError("Choose a supported workflow.")
+        from .store import state_directory
+        if self.local_root and self.local_root!=state_directory():
+            raise ValueError("Account changed. Restart this session.")
         project = self.store.project(project_id)
+        if version is not None and version!=project["version"]:
+            raise ValueError("Project revision changed.")
+        plan=plans.compile_plan(workflow,raw=plan,hosted=model)
+        from .decisions import active,remember
+        policies=active(remember(self.store,project_id))
         record = {
-            "id": new_id(), "project_id": project_id, "project_name": project["name"],
+            "focus":focus or [],"limits":limits or {},"active_seconds":0,
+            "local_decisions":[p["id"] for p in policies],
+            "plan":plan, "pipeline_name":plan["name"],
+            "id": run_id or new_id(), "recipe":recipe, "pause":pause, "project_id": project_id, "project_name": project["name"],
             "base_version": project["version"], "workflow": workflow, "goal": goal,
             "model": MODEL if model else "local", "tests_requested": tests,
             "created": now(), "finished": None, "status": "queued", "attempts": 0, "model_calls": 0,
             "stages": {key: "pending" for key, _, _ in STAGES},
+            "nodes":{n["stage"]:"pending" for n in plan["nodes"]},
             "events": [], "findings": [], "changes": [], "checks": {"before": [], "after": []},
             "map": {"nodes": [], "edges": []}, "metrics": {},
         }
+        if mission:
+            record.update(planner=mission["planner"],outputs=mission["outputs"],criteria=mission["criteria"],model_calls=1)
         cancel = Event()
         with self.lock:
             self.cancellations[record["id"]] = cancel
@@ -125,6 +141,22 @@ class Engine:
             return record
         self.execute(record, project["files"], cancel)
         return self.store.run(record["id"])
+
+    def resume_candidate(self,identifier):
+        """Claim a confirmed proposal once. No new AI call is allowed on this path."""
+        from .store import Conflict
+        with self.store.connection(True) as db:
+            run=self.store.read(db,'runs',identifier)
+            project=self.store.read(db,'projects',run['project_id'])
+            if run['status']!='paused' or project['version']!=run['base_version']:
+                raise Conflict('Cannot resume a stale or active proposal.')
+            run.update(status='queued',finished=None,pause=False)
+            self.store.write(db,'runs',run)
+        cancel=Event()
+        with self.lock:
+            self.cancellations[identifier]=cancel
+        self.execute(run,project['files'],cancel)
+        return self.store.run(identifier)
 
     def cancel(self, identifier: str) -> dict:
         record = self.store.run(identifier)
@@ -141,13 +173,21 @@ class Engine:
         run["status"] = "running"
 
         def checkpoint():
+            if run.get("active_seconds",0)+time.monotonic()-started >= run.get("limits",{}).get("seconds",86400):
+                raise ValueError("Mission time limit reached.")
             if cancel.is_set():
                 raise Cancelled()
 
         def event(stage: str, status: str, message: str):
+            if stage in run["nodes"]:
+                run["nodes"][stage]=status
             if stage in run["stages"]:
                 run["stages"][stage] = status
-            run["events"].append({"stage": stage, "status": status, "message": message, "at": now()})
+            run["events"].append({"seq":len(run["events"])+1,"stage": stage, "status": status, "message": message, "at": now()})
+            checkpoint_data = run.get("checkpoints",[])
+            if status in ("completed","paused","blocked","failed"):
+                checkpoint_data.append(dict(stage=stage,status=status,seq=len(run["events"]),at=now()))
+                run["checkpoints"]=checkpoint_data
             self.store.save_run(run)
 
         def begin(stage: str, message: str):
@@ -159,54 +199,109 @@ class Engine:
         workflow = run["workflow"]
         changes = {}
         try:
-            begin("intake", "Indexing the workspace snapshot")
-            ai = Hosted(run) if run["model"] == MODEL else None
-            run["map"] = analysis.project_map(files)
-            languages = sorted({item for path in files if (item := language(path)) is not None})
-            run["metrics"] = {"files": len(files), "languages": languages,
-                              "connections": len(run["map"]["edges"])}
-            event("intake", "completed", f"Indexed {len(files)} files across {len(languages)} languages")
-            for stage in ("review", "security", "performance", "architecture"):
-                if workflow not in {"repair", "review", stage}:
-                    run["stages"][stage] = "skipped"
-                    continue
-                begin(stage, f"{stage.title()} agent started")
-                evidence = (analysis.architecture(run["map"]) if stage == "architecture"
-                            else analysis.findings(files, stage))
-                run["findings"].extend(evidence)
-                if ai:
-                    ai.ask(stage, files)
-                event(stage, "completed", f"{len(evidence)} {stage} findings")
-                if ai:
-                    event(stage, "completed", run["ai_notes"][stage])
-            if workflow in {"repair", "tests"}:
-                begin("repair", "Preparing a candidate in the workspace snapshot")
-                if workflow == "tests" and run["model"] == "local":
-                    changes = analysis.syntax_test(files)
-                elif run["model"] == "local":
-                    changes = analysis.local_patch(files)
-                else:
-                    if workflow == "repair":
-                        changes = ai.ask("repair", files)
-                    checkpoint()
-                    event("repair", "running", "Generating regression tests")
-                    changes.update(ai.ask("tests", {**files, **changes}))
-                changes = {path: value for path, value in changes.items() if files.get(path) != value}
-                run["attempts"] = int(bool(changes))
-                event("repair", "completed" if changes else "skipped",
-                      f"Prepared {len(changes)} proposed file changes" if changes else "No automatic change available")
+            if "candidate" in run:
+                changes=run.pop("candidate")
+                ai=None
+                fix=False
+                stages={n['stage']:n for n in run['plan']['nodes']}
             else:
-                run["stages"]["repair"] = "skipped"
+                begin("intake", "Indexing the workspace snapshot")
+                ai = Hosted(run) if run["model"] == MODEL else None
+                if ai:
+                    run["job_id"]=ai.job
+                run["map"] = analysis.project_map(files)
+                languages = sorted({item for path in files if (item := language(path)) is not None})
+                run["metrics"] = {"files": len(files), "languages": languages,
+                                  "connections": len(run["map"]["edges"])}
+                event("intake", "completed", f"Indexed {len(files)} files across {len(languages)} languages")
+                stages={n["stage"]:n for n in run["plan"]["nodes"]}
+                def review(stage):
+                    return analysis.architecture(run["map"]) if stage=="architecture" else analysis.findings(files,stage)
+                for stage in plans.REVIEWS:
+                    if stage not in stages:
+                        run["stages"][stage]="skipped"
+                for batch in plans.waves(run["plan"]):
+                    tasks={}
+                    for node in batch:
+                        stage=node["stage"]
+                        begin(stage, f"{stage.title()} agent started")
+                        tasks[stage]=plans.POOL.submit(review,stage)
+                    prior_notes=dict(run.get("ai_notes",{}))
+                    for node in batch:
+                        checkpoint()
+                        stage=node["stage"]
+                        current_stage=stage
+                        try:
+                            evidence=tasks[stage].result()
+                        except ValueError:
+                            if not node["optional"]:
+                                raise
+                            event(stage,"blocked","Optional review unavailable")
+                            continue
+                        run["findings"].extend(evidence)
+                        if ai:
+                            all_notes=run["ai_notes"]
+                            run["ai_notes"]=dict(prior_notes)
+                            try:
+                                ai.ask(stage,files)
+                                all_notes[stage]=run["ai_notes"][stage]
+                            finally:
+                                run["ai_notes"]=all_notes
+                        event(stage,"completed",f"{len(evidence)} {stage} findings")
+                        if ai:
+                            event(stage,"completed",run["ai_notes"][stage])
+                fix=plans.enabled(stages.get("repair"),run["findings"])
+                generate=plans.enabled(stages.get("tests"),run["findings"])
+                if fix or generate:
+                    begin("repair","Preparing a candidate in the workspace snapshot")
+                    if fix:
+                        changes=ai.ask("implement" if run.get("planner") else "repair",files) if ai else analysis.local_patch(files)
+                        if run.get("planner"):
+                            if not changes:raise ValueError("No implementation generated.")
+                            run["focus"]=list(dict.fromkeys([*changes,*run["focus"]]))
+                    if generate and (ai or not fix or run["plan"]["name"]!="repair"):
+                        checkpoint()
+                        tests=ai.ask("tests",{**files,**changes}) if ai else analysis.syntax_test({**files,**changes})
+                        if run.get("planner") and not tests:raise ValueError("No new approved regression tests generated.")
+                        if changes.keys() & tests.keys():
+                            raise ValueError("Conflicting test and repair proposals.")
+                        changes.update(tests)
+                        event("tests","completed","Generated test proposals")
+                    elif generate:
+                        event("tests","skipped","Local repair uses syntax verification")
+                    changes = {path: value for path, value in changes.items() if files.get(path) != value}
+                    run["attempts"] = int(bool(changes))
+                    event("repair", "completed" if changes else "skipped",
+                          f"Prepared {len(changes)} proposed file changes" if changes else "No automatic change available")
+                else:
+                    run["stages"]["repair"] = "skipped"
+                from .missions import recipe_files
+                extra=recipe_files(run["recipe"],files)
+                if changes.keys() & extra.keys():
+                    raise ValueError("Recipe conflict")
+                changes.update(extra)
+                if extra:
+                    event("repair","completed",f"Prepared {len(extra)} template files")
+                    run["attempts"]=1
+                if run.get("pause"):
+                    run.update(status="paused",candidate=changes)
+                    event("verify","paused","Candidate saved. Resume to verify.")
+                    return
+            if changes and run.get("limits"):
+                from .decisions import protect
+                with self.store.connection() as db:
+                    protect(db,run["project_id"],changes)
             begin("verify", "Measuring baseline and proposed change")
             original_checks = verify(files, run["tests_requested"])
             run["checks"]["before"] = original_checks
+            checkpoint()
             combined = checked_files({**files, **changes})
             candidate_checks = verify(combined, run["tests_requested"]) if changes else original_checks
-            while changes and any(item["status"] == "failed" for item in candidate_checks) and run["attempts"] < 3:
+            while changes and any(item["status"] == "failed" for item in candidate_checks) and run["attempts"] < run["plan"]["max_attempts"]:
                 checkpoint()
                 feedback = "\n".join(f"{item['name']}: {item['output']}" for item in candidate_checks
                                      if item["status"] == "failed")
-                if run["model"] == "local" and workflow == "repair":
+                if run["model"] == "local" and fix:
                     correction = analysis.local_patch(combined)
                 elif run["model"] != "local":
                     correction = ai.ask(f"retry{run['attempts']}", combined, feedback)
@@ -228,18 +323,23 @@ class Engine:
                  "diff": analysis.diff_for(path, files.get(path), value)}
                 for path, value in sorted(changes.items()) if files.get(path) != value
             ]
+            if run.get("planner") and not set(run["outputs"]) <= changes.keys():
+                raise ValueError("Some approved output files were not generated.")
             failed = sum(item["status"] == "failed" for item in candidate_checks)
             blocked = sum(item["status"] == "blocked" for item in candidate_checks)
             passed = sum(item["status"] == "passed" for item in candidate_checks)
             original = quality.inspect_snapshot(files)
             run["snapshots"] = {"before": original, "after": quality.inspect_snapshot(combined) if changes else original}
             run["metrics"].update(passed=passed, failed=failed, blocked=blocked)
-            if ai and workflow == "repair":
+            if ai and plans.enabled(stages.get("judge"),run["findings"],failed,quality.score(run["snapshots"]["after"],candidate_checks)):
                 checkpoint()
                 event("verify", "running", "Reviewing candidate and local checks")
                 ai.ask("judge", combined, str(run["metrics"]))
-                event("verify", "running", run["ai_notes"]["judge"])
-            run["status"] = "needs_review" if failed or blocked else "completed"
+                event("judge", "completed", run["ai_notes"]["judge"])
+            elif "judge" in stages:
+                event("judge","skipped","Hosted judge disabled or condition not met")
+            missing_suite=run.get("planner") and run["tests_requested"] and any(item["status"]=="skipped" for item in candidate_checks)
+            run["status"] = "needs_review" if failed or blocked or missing_suite else "completed"
             run["quality"] = quality.evaluate(run)
             event("verify", "failed" if failed else "blocked" if blocked else "completed",
                   f"{passed} passed, {failed} failed, {blocked} blocked")
@@ -255,7 +355,11 @@ class Engine:
             raise
         finally:
             run["finished"] = now()
-            run["metrics"]["elapsed_ms"] = round((time.monotonic() - started) * 1000)
+            run["active_seconds"]=run.get("active_seconds",0)+time.monotonic()-started
+            run["metrics"]["elapsed_ms"] = round(run["active_seconds"] * 1000)
+            for key,val in run['nodes'].items():
+                if val in ('pending','running'):
+                    run['nodes'][key]='cancelled' if run['status']=='cancelled' else 'skipped'
             self.store.save_run(run)
             with self.lock:
                 self.cancellations.pop(run["id"], None)

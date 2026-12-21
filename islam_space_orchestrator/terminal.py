@@ -142,10 +142,10 @@ class ConsoleDialog(ModalScreen):
                 yield Input(placeholder="Local file, folder, or HTTPS Git URL", id="path")
                 yield Static("For ZIP, multiple files, and Code Studio, open the web workspace.", classes="dialog-note")
             elif self.mode == "run":
-                yield Select([(name, key) for key, name in WORKFLOWS.items()], value=self.workflow, allow_blank=False,
+                yield Select([(name, key) for key, name in WORKFLOWS.items()]+[("Run All Agents","all"),("Custom Pipeline","custom")], value=self.workflow, allow_blank=False,
                              id="workflow")
                 yield Input(placeholder="Goal (optional)", id="goal")
-                yield Static("Isolated tests and hosted AI can be enabled in Settings.", classes="dialog-note")
+                yield Input(placeholder="Custom only: architecture,performance or plan.json", id="agents-list")
             elif self.mode == "history":
                 options = [(f'{item["project_name"]} / {WORKFLOWS[item["workflow"]]} / {item["id"][:6]}',
                             item["id"]) for item in app.engine.overview()["runs"]]
@@ -190,7 +190,10 @@ class ConsoleDialog(ModalScreen):
                 if self.mode == "run":
                     workflow = self.query_one("#workflow", Select).value
                     goal = self.query_one("#goal", Input).value.strip()
-                    app.start_run(selected, str(workflow), goal)
+                    custom=self.query_one("#agents-list",Input).value.strip() if workflow=="custom" else ""
+                    if workflow=="custom" and not custom:
+                        raise ValueError("Enter agent names or a plan path.")
+                    app.start_run(selected, "repair" if workflow in ("custom","all") else str(workflow), goal,custom)
                 else:
                     app.project_id = selected
                     app.run_id = None
@@ -392,8 +395,21 @@ class Terminal(App):
             except ValueError:
                 self.notify("This run is already finished.")
 
-    def start_run(self, project_id: str, workflow: str, goal: str = "") -> None:
-        run = self.engine.start(project_id, workflow, goal, self.use_model, self.use_docker)
+    def start_run(self, project_id: str, workflow: str, goal: str = "",custom="") -> None:
+        from .plans import compile_plan
+        import json
+        from pathlib import Path
+        raw=None
+        if custom.endswith(".json"):
+            try:
+                raw=json.loads(Path(custom).read_text(encoding="utf-8-sig"))
+            except OSError as exc:
+                raise ValueError("Could not read plan") from exc
+            if not isinstance(raw,dict):
+                raise ValueError("Invalid plan")
+            custom=""
+        plan=compile_plan(workflow,custom,raw,self.use_model)
+        run = self.engine.start(project_id, workflow, goal, self.use_model, self.use_docker,plan=plan)
         self.project_id = project_id
         self.run_id = run["id"]
         self.mode = "activity"
@@ -409,7 +425,13 @@ class Terminal(App):
         return result
 
     def refresh_state(self):
+        from .store import state_directory
+        if self.engine.local_root and self.engine.local_root!=state_directory():
+            self.exit()
+            return
         if not self.screen_stack or isinstance(self.screen, ModalScreen):
+            return
+        if not self.screen.query("#progress"):
             return
         if self.layout_size != (self.size.width, self.size.height):
             self.resize_layout(self.size.width, self.size.height)
@@ -462,7 +484,7 @@ class Terminal(App):
 
     def paint_pipeline(self) -> None:
         pipeline = self.pipeline_key
-        if pipeline is None or not self.screen_stack or isinstance(self.screen, ModalScreen):
+        if pipeline is None or not self.screen_stack or isinstance(self.screen, ModalScreen) or not self.screen.query("#progress"):
             return
         now = monotonic()
         fill = round(self.progress_fill(now), 1)

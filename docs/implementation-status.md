@@ -1,0 +1,26 @@
+# Studio 0.3.0 • Local verification record
+
+The original baseline 4db3130 passed 27 tests. On Windows, the local branch feature/engineering-studio passed 78 tests separately under Python 3.12 and 3.13 and passed the same 78 tests on WSL Ubuntu 3.12 with one Starlette deprecation warning. This record concerns the local candidate only. Files in the last column are in Proof-0.3.0.zip. Run examples from the extracted source directory with the new environment on PATH. The prefix ISO below means `islam space orchestrator`. Replace PID with a project identifier.
+
+| Stage | Local status and files | Reproduce | Evidence and boundaries |
+|---|---|---|---|
+|1 Selection|Implemented in plans.py, cli.py, terminal.py, engine.py|ISO run -r examples/shop --all --dry-run|terminal.png, result.png, cli.png. Hosted paths use test doubles.|
+|3 Parallel reviews|Implemented for bounded local work in engine.py|python -m pytest -k parallel_barrier|benchmarks.json. Identical findings on a 300-module fixture. Median of three samples was 326/323/325 ms for 1/2/4 workers. Serial hosted requests and writes.|
+|4 Graph|Static indexing in knowledge.py and syntax_index.py|ISO graph PID|map-300.png, benchmarks.json. Python syntax tree, Tree-sitter for JS/TS/Java/C. Calls are estimates, dynamic dispatch may be unresolved. See syntax.png. Partial refresh matched clean build. Graphify checked on a local sample.|
+|2 Planner|Local planning in plans.py and decisions.py|ISO plan PID performance --output focus.json|python -m pytest -k plan. Rule-based goals with manual review and one evidence-driven replan. See plan.png and mission-cli.png. Optional autonomous recipe adds AI planning via intelligence.py.|
+|5 Map|Local implementation in web/lab.js|ISO --web then Map|map.png, mobile.png, map-empty.png, map-300.png. Search and source jump checked in Chrome. Limited to indexed dependencies.|
+|6 Memory|Local implementation in decisions.py and store.py|ISO memory PID --action add --kind protect --text payment.py|memory.png, python -m pytest -k memory. Profiles on disk are not a boundary against the same OS account.|
+|7 Administration|Local policies in local_control.py, operator_ui.py and web/operator.js|islam admin web --port 9041|admin-pending.png, admin-approved.png, admin-limit.png and session.png show five actual reviews, a 20 to 30 quota increase and session termination with the independent SQLite ledger. Hosted policies also verified against the deployed service, see hosted-20.png, hosted-30.png, hosted-disconnect.png. See python -m islam_space_orchestrator.local_control --help.|
+|8 Builder|Local implementation in web/workflow.js and plans.py|ISO run -r examples/shop --pipeline examples/focused-review.json --dry-run|pipeline.png, export.json, cli.png. Dependency rows, validation, save and export.|
+|9 Extension|Local VSIX from extensions/vscode/src/extension.ts|npm ci and npm run package in extensions/vscode|vscode.png shows the diff. tests.png includes the Extension Development Host log. Isolated fixture only. Workspace trust blocked initial run. Trusted fixture tested with trust disabled for the test profile. Marketplace not used.|
+|10 Missions|Scoped execution in missions.py and web/mission.js|ISO mission PID --action create --goal "add notifications" --recipe notifications --pause|mission.png, python -m pytest -k "mission or inbox or paused". docker.png and docker.json contain actual Docker verification. Bounded recipes, explicit approvals, resume at verification checkpoint. No arbitrary crash replay. The shop benchmark corrected a temporary copy manually to verify the test oracle.|
+
+## Release checks
+
+After installing dev dependencies run python -m pytest -q. See tests312.txt, tests313.txt and linux.txt. install.png documents a fresh wheel environment. The clean smoke test opened 46 help screens, exercised HTTP start/status/restart/logs/stop, both quality gate outcomes, HTML export, patch, apply, rollback, plan, graph, protection and checkpoint resume. sample-report.html is the local run export. guide.png shows the standalone Arabic reference. Browser interaction tests ran offline for the manual and against loopback for the app.
+
+## Outstanding checks and rollback
+
+One live AI mission plus four hosted reviews settled for USD 0.00069374. The generated implementation passed three generated tests and an independent Docker acceptance check. The operator approved a dedicated test account, increased daily quota without resetting consumption and revoked the account. Docker Engine 29.1.3 ran a negative control, a saved and resumed mission with isolated Python tests, and an independent acceptance suite inside Ubuntu WSL. Rerun python tools/verify_notifications.py after installing this wheel and pulling python:3.12-slim. The temporary daemon was shut down. Other language Docker images and macOS remain unverified. Hosted access requires a separately issued token. No automated test proves an arbitrary project safe.
+
+To revert any local experiment, stop the service with islam server stop in the same state directory, close this environment and use the prior installation. Keep a backup of the state directory. Use the run rollback control before leaving if a proposal was applied. Disable the VSIX separately. Nothing changed in the previous release.

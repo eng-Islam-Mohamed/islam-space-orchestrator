@@ -4,7 +4,38 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Install with Python 3.12+ and Git
+## Engineering Studio 0.3.0
+
+This release adds a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
+
+```sh
+python -m pip install .
+islam space orchestrator run --all --dry-run
+islam space orchestrator run --repo ./examples/shop --pipeline examples/focused-review.json
+islam space orchestrator projects
+islam space orchestrator --web
+```
+
+Start the private panel with `islam admin web` only on an authorized operator device. The pairing code expires after 15 minutes. The previous shared database stays in the original directory. Sign in again after upgrading to select your profile. Separate local operating-system accounts are required for confidentiality on shared machines. Hosted access is optional. The notifications recipe is a standalone Python template. Hosted limits include monthly and lifetime quotas, expiry, session disconnect and registered devices. Use `islam admin policy --help` for the CLI equivalent.
+
+### AI planning and implementation
+
+Opt in with a user token. Creating an autonomous mission sends up to five selected files to the hosted service and consumes one planning request. Approving its plan permits additional calls within the same UTC day. Review each proposed output and the reported cost before approving. Use a disposable copy, trusted preloaded Docker images and a working Docker engine for `--full`. A syntax check alone does not verify runtime behavior.
+
+```sh
+islam space orchestrator login
+islam space orchestrator run --repo ./my-project --workflow review
+islam space orchestrator projects
+islam space orchestrator mission PROJECT_ID --action create --recipe autonomous --model --full --goal "Implement a shipping total and add tests/test_shipping.py using unittest"
+islam space orchestrator mission PROJECT_ID --action approve --key MISSION_ID
+islam space orchestrator patch RUN_ID
+islam space orchestrator apply RUN_ID
+islam space orchestrator rollback RUN_ID
+```
+
+In the desktop web dashboard choose Missions, select autonomous and enable Hosted analysis. Review the scope before authorizing the run. Applying the result changes the stored snapshot only. The application never publishes changes on its own.
+
+## Install the published branch with Python 3.12+ and Git
 
 ```sh
 pipx install git+https://github.com/eng-Islam-Mohamed/islam-space-orchestrator.git
@@ -116,7 +147,7 @@ islam admin shutdown
 islam admin resume
 ```
 
-Use a private terminal for invite, create-user and rotate. The create-user command grants access immediately. Copy the token once and share it privately. Rotate replaces an old token. Revocation invalidates it even after unban. Logout removes only the local credential. Admin access requires the separately provisioned operator credential, never a username flag. Online means activity within 120 seconds, including app heartbeats. Shutdown blocks new AI calls. It does not interrupt in-flight work.
+Use a private terminal for invite, create-user and rotate. The create-user command grants access immediately. Copy the token once and share it privately. Rotate replaces an old token. Revocation invalidates it even after unban. Logout closes this device session when online and clears the local credential. Use the operator panel to close orphan sessions. Admin access requires the separately provisioned operator credential, never a username flag. Online means activity within 120 seconds, including app heartbeats. Shutdown blocks new AI calls. It does not interrupt in-flight work.
 
 ### Service design
 

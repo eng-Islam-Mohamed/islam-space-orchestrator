@@ -19,6 +19,7 @@ import typer
 import uvicorn
 
 from .api import web_app
+from . import plans
 from .admin import attach
 from .server import server
 from .quality import evaluate
@@ -111,7 +112,7 @@ def report(run: dict) -> Table:
     table.add_column("Findings", justify="right")
     table.add_column("Changes", justify="right")
     table.add_column("Checks", justify="right")
-    table.add_row(phase(run["status"]), WORKFLOWS[run["workflow"]], str(len(run["findings"])),
+    table.add_row(phase(run["status"]), Text(run["plan"]["name"]) if run.get("plan") and run["plan"]["name"]!=run["workflow"] else WORKFLOWS[run["workflow"]], str(len(run["findings"])),
                   str(len(run["changes"])),
                   f'{metrics.get("passed", 0)} passed, {metrics.get("failed", 0)} failed, {metrics.get("blocked", 0)} blocked')
     return table
@@ -119,6 +120,8 @@ def report(run: dict) -> Table:
 
 def show_report(out: Console, run: dict):
     out.print(report(run))
+    if run.get("nodes"):
+        out.print(Text("  ·  ".join(k+" "+v for k,v in run["nodes"].items())))
     if run.get("quality"):
         gate = run["quality"]
         out.print(f"Quality {gate['after']}/100   Gate {'PASS' if gate['passed'] else 'HOLD'}   " + ", ".join(gate["reasons"]))
@@ -199,7 +202,11 @@ def run_command(
     repo: Annotated[str | None, typer.Option("--repo", "-r", help="Local folder, source file, ZIP, or HTTPS Git URL.")] = None,
     project: Annotated[str | None, typer.Option(help="ID of an existing workspace project.")] = None,
     ref: Annotated[str, typer.Option(help="Branch or tag for an HTTPS Git URL.")] = "",
-    workflow: Annotated[str, typer.Option(help="repair, review, security, performance, tests, or architecture.")] = "repair",
+    workflow: Annotated[str | None, typer.Option(help="repair, review, security, performance, tests, or architecture.")] = None,
+    all_agents: bool = typer.Option(False,"--all",help="Full repair workflow. Hosted AI still requires --model."),
+    agents: str = typer.Option("",help="Comma-separated review,security,performance,architecture,repair,tests,judge."),
+    pipeline: Path | None = typer.Option(None,exists=True,dir_okay=False,help="Versioned JSON plan."),
+    dry_run: bool = typer.Option(False,"--dry-run",help="Validate and print plan without importing or running."),
     goal: Annotated[str, typer.Option(help="Goal passed through to the selected workflow.")] = "",
     full: Annotated[bool, typer.Option("--full", help="Request isolated Docker verification.")] = False,
     model: Annotated[bool, typer.Option("--model", help="Send selected source to hosted AI using your access token.")] = False,
@@ -212,15 +219,25 @@ def run_command(
         raise typer.BadParameter("Choose --repo or --project.")
     if ref and (project or not repo):
         raise typer.BadParameter("--ref requires an HTTPS --repo.")
+    if sum([workflow is not None,all_agents,bool(agents),pipeline is not None])>1:
+        raise typer.BadParameter("Choose only one of --workflow, --all, --agents, --pipeline.")
+    workflow=workflow or 'repair'
     if workflow not in WORKFLOWS:
         raise typer.BadParameter("Workflow must be one of " + ", ".join(WORKFLOWS) + ".")
+    raw=json.loads(pipeline.read_text(encoding="utf-8-sig")) if pipeline else None
+    if pipeline and raw is None:
+        raise ValueError("Expected a plan object")
+    plan=plans.compile_plan(workflow,agents,raw,model)
+    if dry_run:
+        typer.echo(json.dumps(plan,indent=2))
+        return
     out = console()
     with workspace() as engine:
         try:
             record = engine.store.project(project) if project else resolve_source(engine, repo or ".", ref)
         except KeyError:
             raise ValueError(f"Project {project!r} was not found.") from None
-        trace = engine.start(record["id"], workflow, goal, model, full, background=out.is_terminal and not json_output)
+        trace = engine.start(record["id"], workflow, goal, model, full, plan=plan, background=out.is_terminal and not json_output)
         if not trace["finished"]:
             with Live(report(trace), console=out, refresh_per_second=8, transient=True) as live:
                 try:
@@ -236,6 +253,7 @@ def run_command(
                     raise
         trace["quality"] = evaluate(trace, minimum)
         if json_output:
+            trace["schema_version"]=1
             typer.echo(json.dumps(trace, ensure_ascii=False))
         else:
             show_report(out, trace)
@@ -271,7 +289,7 @@ def history(
         return
     table = Table("Run ID", "Project", "Workflow", "Status", "Started (UTC)", box=None)
     for run in records:
-        table.add_row(run["id"], Text(run["project_name"]), WORKFLOWS[run["workflow"]],
+        table.add_row(run["id"], Text(run["project_name"]), Text(run.get("pipeline_name") or WORKFLOWS[run["workflow"]]),
                       phase(run["status"]), run["created"][:19].replace("T", " "))
     console().print(table)
 
@@ -331,6 +349,73 @@ def gate_result(run_id: str | None = None, minimum: int = typer.Option(80,"--min
     if not gate["passed"]:
         raise typer.Exit(2)
 
+
+@orchestrator.command("graph")
+def graph_view(project: str, focus: str="", query: str="", depth: int=2, offset: int=0, graphify: Path|None=None):
+    """Inspect symbols and reverse impact. Optional offline Graphify JSON."""
+    from .knowledge import explore,graph
+    with workspace() as engine:
+        external=json.loads(graphify.read_text(encoding="utf8")) if graphify else None
+        data=graph(engine.store,engine.store.project(project),external)
+        typer.echo(json.dumps(explore(data,focus,query,depth,offset),ensure_ascii=False,indent=2))
+
+@orchestrator.command()
+def memory(project:str, action:str="list", text:str="", key:str="", kind:str="rule", expires:str=""):
+    """Project decisions: list, add, edit, pin, forget. Kinds: rule, protect, note, suggestion."""
+    from .decisions import remember
+    with workspace() as engine:
+        typer.echo(json.dumps(remember(engine.store,project,action,text,key,kind,expires),ensure_ascii=False,indent=2))
+
+@orchestrator.command()
+def plan(project:str, goal:str, model:bool=typer.Option(False,"--model"), output:Path|None=None):
+    """Plan only. Optionally write an editable pipeline JSON."""
+    from .decisions import propose
+    with workspace() as engine:
+        result=propose(engine.store,project,goal,model)
+        if output:
+            with output.open('x',encoding='utf8') as fp:
+                json.dump(result['plan'],fp,indent=2)
+        typer.echo(json.dumps(result,ensure_ascii=False,indent=2))
+
+@orchestrator.command("editor")
+def editor_input():
+    """Local JSON v1 bridge for an editor. Read one snapshot from standard input."""
+    from .sources import checked_files
+    payload=json.loads(sys.stdin.buffer.read(9000000).decode('utf8'))
+    if payload.get('version')!=1 or payload.get('workflow') not in ('review','tests','repair'):
+        raise ValueError('Unsupported editor protocol')
+    files=checked_files(payload['files'])
+    with workspace() as engine:
+        project=engine.store.add_project("Editor","editor",files,"VS Code")
+        run=engine.start(project["id"],payload["workflow"],"",False,False,background=False)
+        typer.echo(json.dumps(dict(version=1,run=run)))
+
+@orchestrator.command()
+def mission(project:str,action:str="list",key:str="",goal:str="",recipe:str="analysis",
+            model:bool=typer.Option(False,"--model"),full:bool=typer.Option(False,"--full"),pause:bool=typer.Option(False,"--pause"),pipeline:Path|None=None,seconds:int=600,calls:int=9):
+    """Create, list, edit, approve, reject, resume, discard or replan. --recipe autonomous --model uses a paid planning call on create. Use --key for mission ID."""
+    from .missions import transact
+    with workspace() as engine:
+        item=transact(engine,project,action,key,goal,model,full,recipe,json.loads(pipeline.read_text(encoding='utf-8-sig')) if pipeline else None,pause,seconds,calls)
+        if action=="approve":
+            engine.executor.shutdown(wait=True)
+            if item.get('pause') and engine.store.run(item['run_id'])['status']=='paused':
+                item['status']='paused'
+            else:
+                item=transact(engine,project,'resume',key)
+        typer.echo(json.dumps(item,ensure_ascii=False,indent=2))
+
+@orchestrator.command("apply")
+def apply_run(run_id:str):
+    """Apply the complete verified diff to the local snapshot only."""
+    with workspace() as engine:
+        typer.echo(json.dumps(engine.store.apply(run_id)['application']))
+
+@orchestrator.command("rollback")
+def rollback_run(run_id:str):
+    """Revert the most recent applied snapshot revision."""
+    with workspace() as engine:
+        typer.echo(json.dumps(engine.store.rollback(run_id)['application']))
 
 def main(argv=None):
     try:

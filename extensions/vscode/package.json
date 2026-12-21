@@ -1,0 +1,90 @@
+{
+  "name": "islam-space-studio",
+  "displayName": "Islam Space Orchestrator",
+  "publisher": "islam-space-local",
+  "description": "Local review, diagnostics and proposed changes for a trusted workspace.",
+  "version": "0.3.0",
+  "engines": {
+    "vscode": "^1.95.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false
+    }
+  },
+  "main": "./out/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "iso.analyzeSelection",
+        "title": "Islam Space: Analyze Selection"
+      },
+      {
+        "command": "iso.analyzeFile",
+        "title": "Islam Space: Analyze File"
+      },
+      {
+        "command": "iso.analyzeWorkspace",
+        "title": "Islam Space: Analyze Workspace"
+      },
+      {
+        "command": "iso.generateTests",
+        "title": "Islam Space: Generate Tests"
+      },
+      {
+        "command": "iso.showDiff",
+        "title": "Islam Space: Show Diff"
+      },
+      {
+        "command": "iso.acceptChange",
+        "title": "Islam Space: Accept Change"
+      },
+      {
+        "command": "iso.openDashboard",
+        "title": "Islam Space: Open Dashboard"
+      },
+      {
+        "command": "iso.cancel",
+        "title": "Islam Space: Cancel"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "iso.analyzeSelection",
+          "when": "isWorkspaceTrusted",
+          "group": "islam"
+        },
+        {
+          "command": "iso.analyzeFile",
+          "when": "isWorkspaceTrusted",
+          "group": "islam"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "Islam Space",
+      "properties": {
+        "islamSpace.executable": {
+          "type": "string",
+          "default": "islam",
+          "scope": "machine",
+          "description": "Trusted absolute path to islam.exe or islam on PATH."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "compile": "tsc --target es2022 --module commonjs --strict --skipLibCheck --outDir out src/extension.ts",
+    "package": "npm run compile && vsce package --no-dependencies --allow-missing-repository --skip-license"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "@types/vscode": "1.95.0",
+    "@vscode/vsce": "^3.3.0",
+    "typescript": "^5.7.0"
+  }
+}

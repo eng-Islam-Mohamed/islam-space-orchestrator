@@ -21,13 +21,24 @@ def new_id() -> str:
     return uuid.uuid4().hex[:12]
 
 
-def state_directory() -> Path:
+def base_directory() -> Path:
     override = os.environ.get("ISLAM_ORCHESTRATOR_HOME")
     if override:
         return Path(override).expanduser()
     base = os.environ.get("LOCALAPPDATA") or os.environ.get("XDG_STATE_HOME")
     return (Path(base) if base else Path.home() / ".local" / "state") / "IslamSpaceOrchestrator"
 
+
+def state_directory():
+    root=base_directory()
+    pointer=root/'.active-profile'
+    if pointer.exists():
+        import re
+        name=pointer.read_text().strip()
+        if not re.fullmatch('[a-z][a-z0-9_-]{1,30}',name):
+            raise ValueError('Invalid workspace identity.')
+        return root/'profiles'/name
+    return root
 
 class Store:
     def __init__(self, root: Path):
@@ -36,6 +47,8 @@ class Store:
         with self.connection() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript("""
+                CREATE TABLE IF NOT EXISTS parsed(project TEXT,k TEXT,v TEXT,PRIMARY KEY(project,k));
+                CREATE TABLE IF NOT EXISTS journal(project TEXT,kind TEXT,id TEXT,data TEXT,PRIMARY KEY(project,kind,id));
                 CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, data TEXT NOT NULL);
                 CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, data TEXT NOT NULL);
             """)
@@ -86,6 +99,8 @@ class Store:
             record = self.read(db, "projects", identifier)
             if record["version"] != version:
                 raise Conflict("The workspace has changed. Reopen it before saving your edits.")
+            from .decisions import protect
+            protect(db,identifier,[p for p in files.keys()|record["files"].keys() if files.get(p)!=record["files"].get(p)])
             record.update(files=files, updated=now(), version=version + 1)
             self.write(db, "projects", record)
         return record
@@ -108,7 +123,7 @@ class Store:
         for run in runs:
             if run.get("model", "local") != "local":
                 run["model"] = "hosted"
-            for key in ("events", "findings", "changes", "checks", "map", "snapshots", "ai_notes"):
+            for key in ("events", "findings", "changes", "checks", "map", "snapshots", "ai_notes", "candidate"):
                 run.pop(key, None)
         return {"projects": sorted(projects, key=lambda item: item["updated"], reverse=True),
                 "runs": sorted(runs, key=lambda item: item["created"], reverse=True)[:100]}
@@ -130,6 +145,8 @@ class Store:
                     raise Conflict("Run a new verification for the selected subset before applying it.")
             if not changes:
                 raise ValueError("This run contains no changes.")
+            from .decisions import protect
+            protect(db,project["id"],[c["path"] for c in changes])
             for change in changes:
                 project["files"][change["path"]] = change["after"]
             project["version"] += 1
@@ -147,6 +164,8 @@ class Store:
             application = run.get("application", {})
             if not application.get("active") or project["version"] != application["version"]:
                 raise Conflict("Rollback requires this change to be the latest workspace revision.")
+            from .decisions import protect
+            protect(db,project["id"],application["paths"])
             for change in run["changes"]:
                 path = change["path"]
                 if path not in application["paths"]:
