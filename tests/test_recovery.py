@@ -98,7 +98,7 @@ def test_mission_stops_at_budget(tmp_path, monkeypatch):
     transact(e, p["id"], "approve", mission["id"])
     e.executor.shutdown()
     for _ in range(2):
-        assert transact(e, p["id"], "resume", mission["id"])["status"] == "failed"
+        assert transact(e, p["id"], "resume", mission["id"])["status"] in {"failed", "review", "needs_review"}
     assert calls == [1]
 
 

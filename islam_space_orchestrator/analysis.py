@@ -14,7 +14,7 @@ RULES = [
      "Review whether external input can reach this call. Use explicit parsing or a fixed dispatch table."),
     ("security", "high", "Shell invocation", r"\bshell\s*=\s*True\b",
      "Pass a list of arguments without a shell when the command or arguments come from input."),
-    ("security", "high", "Potential embedded secret", r"(?i)\b(?:api[_-]?key|password|secret|token)\s*[:=]\s*['\"][^'\"\s]{8,}['\"]",
+    ("security", "high", "Potential embedded secret", r"(?i)\b(?:api[_-]?key|password|secret|token)\s*[:=]\s*['\"](?=[^'\"]*\d)(?=[^'\"]*[a-z])[^'\"\s]{8,}['\"]",
      "Review this assignment, move real secrets to a credential store, and rotate any exposed credential."),
     ("security", "high", "Risky native string operation", r"\b(?:gets|strcpy|sprintf)\s*\(",
      "Review destination capacity and use a bounded operation with explicit error handling."),
@@ -29,6 +29,18 @@ RULES = [
 ]
 
 
+BARE_AMP = re.compile(r"(?<![&\w])&(?![&=#\w])")
+
+
+def first_error(node):
+    while not node.is_error and not node.is_missing:
+        child = next((n for n in node.children if n.has_error), None)
+        if child is None:
+            break
+        node = child
+    return node
+
+
 def syntax_checks(files: dict[str, str]) -> list[dict]:
     result = []
     for path, text in files.items():
@@ -37,6 +49,18 @@ def syntax_checks(files: dict[str, str]) -> list[dict]:
             from .syntax_index import parse_tree
             kind = "TSX" if suffix == ".tsx" else language(path)
             node = parse_tree(kind, text).root_node
+            # The grammar rejects a bare "&" in JSX text ("Review & Submit"), which JSX allows.
+            # Neutralize it only on reported error lines, then parse again.
+            for _ in range(40):
+                if not node.has_error or suffix not in {".jsx", ".tsx", ".js"}:
+                    break
+                lines = text.splitlines(keepends=True)
+                bad = first_error(node).start_point[0]
+                if bad >= len(lines) or not BARE_AMP.search(lines[bad]):
+                    break
+                lines[bad] = BARE_AMP.sub("+", lines[bad])
+                text = "".join(lines)
+                node = parse_tree(kind, text).root_node
             if node.has_error:
                 while not node.is_error and not node.is_missing:
                     child = next((n for n in node.children if n.has_error), None)
@@ -124,6 +148,14 @@ def imports_for(path: str, text: str) -> list[str]:
         return [name.replace(".", "/") for name in re.findall(r"(?m)^\s*import\s+([\w.]+)\s*;", text)]
     if kind == "C":
         return ["./" + name for name in re.findall(r'(?m)^\s*#\s*include\s*"([^"]+)"', text)]
+    if kind == "Dart":
+        result = []
+        for name in re.findall(r"(?m)^\s*(?:import|export|part)\s+['\"]([^'\"]+)['\"]", text):
+            if name.startswith("package:"):
+                result.append("lib/" + name.split("/", 1)[1] if "/" in name else name)
+            elif not name.startswith("dart:"):
+                result.append(name if name.startswith(".") else "./" + name)
+        return result
     return []
 
 

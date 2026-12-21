@@ -4,9 +4,9 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Engineering Studio 0.5.0
+## Engineering Studio 0.6.0
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.5.0/docs/direct-workspace-editing.md).
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.6.0/docs/direct-workspace-editing.md).
 
 Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 
@@ -21,6 +21,10 @@ islam space orchestrator --web
 Start the private panel with `islam admin web` only on an authorized operator device. The pairing code expires after 15 minutes. The previous shared database stays in the original directory. Sign in again after upgrading to select your profile. Separate local operating-system accounts are required for confidentiality on shared machines. Hosted access is optional. The notifications recipe is a standalone Python template. Hosted limits include monthly and lifetime quotas, expiry, session disconnect and registered devices. Use `islam admin policy --help` for the CLI equivalent.
 
 ### AI planning and implementation
+
+Leave the mission duration blank or omit `--seconds` to run without an overall deadline. The client polls a private background job and retries transient poll failures without resubmitting source. Closing the client does not cancel an already submitted job. The gateway temporarily queues the payload and authorization credential until pickup and retains results for about 30–40 minutes. Network, account, sandbox and service availability constraints still apply.
+
+Large projects are reviewed in priority order: files with local warnings, then widely imported files, then entry points. Each review agent sends at most 12 batches by default; set `ISLAM_REVIEW_BATCHES=0` to review every file, or another number to change the cap. Repair, tests and the judge work only on the files the reviews named and the files the repair changed. A review batch that returns an incomplete reply is recorded as a gap and the remaining batches continue.
 
 Opt in with a user token. Hosted runs send eligible source files in paid batches. Large files are split into fragments. Independent reviews can overlap. Each batch and at most one retry per incomplete edit batch count toward the account budget. Set --calls on a mission to add a request ceiling. Approving its plan permits additional calls within the same UTC day. Review each proposed output and the reported cost before approving. Use a disposable copy, trusted preloaded Docker images and a working Docker engine for `--full`. A syntax check alone does not verify runtime behavior.
 
@@ -73,6 +77,8 @@ Alternatively use `docker compose up -d --build` in the repository and `docker c
 ```powershell
 islam space orchestrator
 ```
+
+While a run is active, the **Agent mesh** shows the agents at work and the messages they pass: reviewers report findings through the orchestrator to the fixer, the fixer hands changes to the tester, and the tester reports to the judge. It appears in the console (press **M** to show or hide it), above the plain `run` output in large terminals, and on the web Overview as a live canvas.
 
 The command opens the full-screen console. Press **1** to start a run, **3** to import a local path, **4** for evidence, **5** for history, **6** for execution preferences, and **B** for the web dashboard. Use `islam space orchestrator --web` to start directly in the browser.
 

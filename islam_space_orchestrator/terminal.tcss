@@ -48,6 +48,12 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 #summary-panel { width: 31%; min-width: 23; padding: 0 1; border: round $primary; margin-left: 1;
                  border-title-color: $primary; }
 #summary { height: auto; }
+#mesh-panel { display: none; width: 60%; min-width: 62; margin-left: 1; padding: 0 1; background: #070409;
+              border: round #8b1a24; border-title-color: #ff3b4e; border-title-style: bold; }
+#mesh { height: 1fr; background: #070409; }
+.meshing #mesh-panel { display: block; }
+.meshing #summary-panel { display: none; }
+.narrow #mesh-panel { display: none; }
 #verdict { height: 3; margin-top: 1; background: #061510; content-align: left middle; padding: 0 1; border: round $success; }
 #verdict.attention { border: round $warning; }
 #verdict.active { border: round $primary; }
@@ -88,6 +94,8 @@ CodeEditor { align: center middle; background: #030709 82%; }
 .dialog-actions Button { margin: 0 1 0 0; }
 #dialog Input, #dialog Select { margin-bottom: 1; }
 #dialog Checkbox { width: 1fr; }
+#dialog.disk-dialog { width: 110; }
+#dialog.disk-dialog #disk-log { height: 16; }
 
 .art-fallback { width: 100%; height: 100%; }
 .narrow #progress { height: 2; }

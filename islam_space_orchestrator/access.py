@@ -2,6 +2,7 @@
 import json
 import re
 import threading
+import time
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, HTTPRedirectHandler, build_opener
 
@@ -58,21 +59,41 @@ def request(op, *, admin=False, token=None, **fields):
                 if not device.exists():
                     device.write_text(secrets.token_hex(16),encoding="ascii")
         fields.setdefault("device",device.read_text(encoding="ascii").strip())
+    if op == "infer":
+        fields["background"] = True
     body = json.dumps({"op": op, **fields}, ensure_ascii=False, separators=(",", ":")).encode()
     req = Request(URL, body, {"Content-Type": "application/json", "Authorization": "Bearer " + token})
+    def send():
+        # A connection that fails before any reply is retried twice. Safe for paid calls:
+        # the gateway refuses a repeated stage key, so a request that did arrive is never charged twice.
+        for attempt in range(3):
+            try:
+                with build_opener(NoRedirect).open(req, timeout=30 if op == "infer" else 15) as res:
+                    return json.loads(res.read(600000))
+            except HTTPError:
+                raise
+            except URLError as exc:
+                if attempt == 2 or op not in {"infer", "poll", "me", "heartbeat"} or isinstance(exc.reason, TimeoutError):
+                    raise
+                time.sleep(2 + attempt * 3)
+
     try:
-        with build_opener(NoRedirect).open(req, timeout=140 if op == "infer" else 15) as res:
-            return json.loads(res.read(600000))
+        return send()
     except HTTPError as exc:
+        if op in {"infer","poll"} and exc.code == 546:
+            exc.close()
+            raise InferenceError("worker_limit", {}) from None
         try:
             receipt = json.loads(exc.read(4096))
             message = receipt.get("error", "")
         except (ValueError, AttributeError):
             message = ""
-        if op == "infer" and isinstance(message, str) and re.fullmatch("[a-z0-9_]{1,64}", message):
+        if op in {"infer","poll"} and isinstance(message, str) and re.fullmatch("[a-z0-9_]{1,64}", message):
             raise InferenceError(message, receipt) from None
         raise ValueError(message if re.fullmatch("[a-z0-9_]{1,64}", str(message)) else f"Gateway HTTP {exc.code}") from None
     except (URLError, OSError, ValueError):
+        if op == "poll":
+            raise InferenceError("poll_unavailable", {}) from None
         raise ValueError("Gateway unreachable or invalid response. No automatic retry.") from None
 
 
@@ -89,3 +110,29 @@ def heartbeat():
     threading.Thread(target=pulse, daemon=True).start()
     return stop
 
+
+
+def wait_for_result(result, token, checkpoint):
+    """Only poll a previously accepted request. Never resubmit its inputs."""
+    if not isinstance(result, dict) or "pending" not in result:
+        return result
+    ticket = result["pending"]
+    if not isinstance(ticket, str) or not re.fullmatch("[a-f0-9-]{36}", ticket):
+        raise ValueError("Invalid tracking ticket.")
+    delay = 1
+    while True:
+        checkpoint()
+        time.sleep(delay)
+        checkpoint()
+        try:
+            reply = request("poll", token=token, ticket=ticket)
+        except InferenceError as error:
+            if str(error) not in {"worker_limit", "poll_unavailable", "gateway_unavailable"}:
+                raise
+            delay = min(delay * 2, 10)
+            continue
+        if not isinstance(reply, dict) or "pending" not in reply:
+            return reply
+        if reply["pending"] != ticket:
+            raise ValueError("Tracking ticket changed.")
+        delay = min(delay + 1, 2)

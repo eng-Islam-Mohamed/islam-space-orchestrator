@@ -34,7 +34,7 @@ function diskReason(run) {
 function diskGroup(run) {
   const s=disk.status, reason=diskReason(run);
   const extra=[];
-  if (!s || s.state==="snapshot_only") extra.push(button("disk-link","Link local folder","plus"));
+  extra.push(button("disk-link",!s || s.state==="snapshot_only"?"Link local folder":"Link another folder","plus",!s || s.state==="snapshot_only"?"":"quiet"));
   if (s && ["changed_on_disk","snapshot_edited"].includes(s.state)) extra.push(button("disk-refresh","Refresh link","history"));
   if (s?.state==="recovery_required") extra.push(button("disk-recover","Recover interrupted change","alert","danger"));
   if (s?.transactions?.length) extra.push(button("disk-history","Disk history","history","quiet"));
@@ -115,12 +115,15 @@ async function historyDialog() {
     <div>${badge(item.status)}${item===latest&&item.kind==="write"&&!item.rolled_back?button("disk-rollback-preview","Preview rollback","history","quiet",`data-value="${esc(item.id)}"`):""}</div></div>`).join("")||empty("No disk changes yet.")}</div>`);
 }
 
-function linkDialog() {
-  modal("Link local folder","Confirm the exact folder from a trusted terminal. A browser upload provides file contents only.",`
-    <p>Run this command, check the folder it prints, and confirm. Linking reads files only; it never writes.</p>
-    <pre class="mono disk-command">islam space orchestrator workspace link "D:\\Projects\\my-shop"</pre>
-    <p>Then choose the new linked project with <strong>Switch project</strong>. Single files, ZIPs, Git URLs, uploads and container dashboards stay snapshot only.</p>
-    <div class="dialog-foot">${button("dismiss","Close","")}</div>`);
+function linkDialog(found=null) {
+  const summary=found?`<div class="disk-preview"><p class="disk-destination">Folder <strong class="mono">${esc(found.root)}</strong></p>
+    <p>${found.files} supported files. Linking reads files only; it never writes.</p>
+    ${found.skipped.length?`<details class="patch"><summary>${found.skipped.length} ${found.skipped.length===1?"file":"files"} skipped</summary><pre>${found.skipped.slice(0,40).map(s=>esc(s.path+"  ("+s.reason+")")).join("\n")}</pre></details>`:""}</div>`:"";
+  modal("Link local folder","The local engine reads this folder on this computer. Uploads, ZIPs and Git URLs stay snapshot only.",`
+    <form id="link-form" data-root="${esc(found?.root||"")}"><label class="field">Absolute folder path<input name="path" required spellcheck="false" autocomplete="off"
+      value="${esc(found?.root||"")}" placeholder="D:\\Projects\\my-shop" ${found?"readonly":""}></label>${summary}
+    ${formEnd(found?"Link "+esc(found.name):"Check folder",found?"folder":"search")}</form>`);
+  get("#link-form input")?.focus();
 }
 
 async function afterDisk() {
@@ -130,7 +133,7 @@ async function afterDisk() {
 }
 
 async function diskAction(action, value) {
-  if (action==="disk-link") return linkDialog();
+  if (action==="disk-link") return withSession(async()=>linkDialog());
   if (action==="disk-history") return historyDialog();
   if (action==="disk-preview") return withSession(async()=>{
     toast("Verifying the exact candidate. This can take a moment.");
@@ -158,6 +161,16 @@ async function diskSubmit(form) {
     dialog.close();toast("Disk actions unlocked for 15 minutes.");
     const next=disk.next;disk.next=null;
     if (next) await next();
+    return;
+  }
+  if (form.id==="link-form") {
+    const path=String(new FormData(form).get("path")).trim();
+    if (!form.dataset.root) return linkDialog(await api("/workspace/inspections",{path}));
+    const status=await api("/workspace/links",{path:form.dataset.root});
+    dialog.close();
+    toast(status.existing?"This folder was already linked. Switched to it.":"Linked "+status.name+". Start a run, then preview it on disk.");
+    await refresh(true);
+    await switchProject(status.project_id);
     return;
   }
   const preview=disk.previews[form.dataset.preview];

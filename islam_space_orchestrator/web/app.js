@@ -161,7 +161,7 @@ function proof(run) {
       `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div>${badge(item.severity)}</article>`).join("")}</div>`:empty("No findings in this run.");
     if (run.coverage) {
       for (const [stage, info] of Object.entries(run.coverage)) {
-        body += '<p>' + esc(stage) + ' · ' + Number(info.eligible) + ' eligible files · ' + Number(info.completed) + '/' + Number(info.batches) + ' batches</p>';
+        body += '<p>' + esc(stage) + ' · ' + (info.skipped ? Number(info.reviewed) + ' of ' : '') + Number(info.eligible) + ' eligible files · ' + Number(info.completed) + '/' + Number(info.batches) + ' batches' + (info.gaps?.length ? ' · ' + info.gaps.length + ' skipped' : '') + '</p>';
       }
     }
     if (run.ai_notes) {
@@ -240,6 +240,7 @@ function overview() {
   return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?flowTitle(run):current?.name||"Workspace")}</h1>${run?badge(run.status):""}${diskBadge()}</div>${info}</div>
     <div class="hero-actions">${run?.finished?`<a class="button" href="/api/runs/${esc(run.id)}/report">${icon("download")} Export report</a>`:button("projects","Switch project","folder")}${actions}</div></header>
     ${run?.nodes?`<div class="run-nodes">${Object.entries(run.nodes).map(([k,v])=>`<span>${esc(k)} ${badge(v)}</span>`).join("")}</div>`:""}
+    ${run?meshSection(run):""}
     ${run?`<div class="inspect ${state.focusMap?"expanded":""}">${state.focusMap?pipeline(run):timeline(run)}
     <aside class="panel logbook">${activity(run)}</aside></div>${proof(run)}`:
     `<section class="panel start-here">${icon("branch")}<h2>${current?"Ready for analysis":"Start a workspace"}</h2>
@@ -327,6 +328,7 @@ function render() {
     else link.removeAttribute("aria-current");
   });
   view.innerHTML=pages[state.tab]();
+  meshMount();
   if(get("#lab")) labMount().catch(e=>toast(e.message,true));
   if (get("#code")) {
     syncGutter();
@@ -468,6 +470,7 @@ async function onClick(event) {
     else if (action==="stage") {state.step=state.step===value?null:value;render();}
     else if (action==="clear-stage") {state.step=null;render();}
     else if (action==="focus-map") {state.focusMap=!state.focusMap;render();}
+    else if (action==="toggle-mesh") meshToggle();
     else if (action==="open-file") {await loadEditor(value);await route("studio");}
     else if (action==="file") {state.draft.path=value;render();}
     else if (action==="add-file") modal("Add file","Use a path relative to the workspace.",`
@@ -495,7 +498,7 @@ async function onClick(event) {
 
 async function submitted(event) {
   const form=event.target;
-  if (["pair-form","disk-confirm"].includes(form.id)) {
+  if (["pair-form","disk-confirm","link-form"].includes(form.id)) {
     event.preventDefault();
     const control=form.querySelector('button[type="submit"]');
     control.disabled=true;

@@ -13,7 +13,7 @@ from islam_space_orchestrator.workspace.manifest import scan
 def hosted(monkeypatch, handler, **kwargs):
     monkeypatch.setattr(access, "credential", lambda: "fixture")
     monkeypatch.setattr(access, "request", handler)
-    return Hosted(dict(model_calls=0, findings=[], goal="review", **kwargs))
+    return Hosted({"model_calls": 0, "findings": [], "goal": "review", **kwargs})
 
 
 def response(content):
@@ -21,6 +21,7 @@ def response(content):
 
 
 def test_large_snapshot_and_escaped_unicode(monkeypatch,tmp_path):
+    monkeypatch.setenv("ISLAM_REVIEW_BATCHES", "0")
     root = tmp_path.resolve()
     expected = {f"file{i}.js": "//" + "a"*13000 for i in range(320)}
     expected["last.css"] = "/*" + '\u0646"\\\n'*70000 + "*/"
@@ -38,6 +39,54 @@ def test_large_snapshot_and_escaped_unicode(monkeypatch,tmp_path):
     ai.ask("review",expected)
     assert seen == expected
     assert ai.run["model_calls"] > 99
+
+
+def test_large_review_prioritizes_flagged_files_and_reports_coverage(monkeypatch):
+    monkeypatch.setenv("ISLAM_REVIEW_BATCHES", "2")
+    files = {f"src/f{i:03}.ts": "//" + "a"*9000 for i in range(40)}
+    files["src/zz_flagged.ts"] = "eval(userInput);\n"
+    seen = []
+    def call(op, **kw):
+        seen.extend(json.loads(kw["input"])["source"])
+        return response("No verified issues.")
+    ai = hosted(monkeypatch, call, findings=[dict(path="src/zz_flagged.ts", severity="high", title="t")])
+    ai.ask("security", files)
+    info = ai.run["coverage"]["security"]
+    assert seen[0] == "src/zz_flagged.ts" and info["batches"] == 2 and info["completed"] == 2
+    assert info["skipped"] == 41 - info["reviewed"] > 0
+
+
+def test_review_batch_gap_continues_and_warnings_stay_with_their_file(monkeypatch):
+    monkeypatch.setenv("ISLAM_REVIEW_BATCHES", "0")
+    files = {f"f{i}.js": "//" + "a"*20000 for i in range(3)}
+    sent = []
+    def call(op, **kw):
+        payload = json.loads(kw["input"])
+        sent.append((list(payload["source"]), payload["warnings"]))
+        if kw["batch"] == 2:
+            raise access.InferenceError("output_withheld", {"cost": .0001, "tokens": 5})
+        return response("No verified issues.")
+    ai = hosted(monkeypatch, call, findings=[dict(path="f2.js", severity="low", title="Debug output")])
+    ai.ask("review", files)
+    info = ai.run["coverage"]["review"]
+    assert info["completed"] == 2 and len(info["gaps"]) == 1 and ai.denial is None
+    assert all(not w or all(x[0] in names for x in w) for names, w in sent)
+
+
+def test_repair_sends_cited_regions_and_edits_the_full_file(monkeypatch):
+    big = "".join(f"const v{i} = {i};\n" for i in range(3000)) + "const bug = a-b;\n" + "// tail\n" * 2000
+    files = {"src/calc.js": big, "src/other.js": "const x = 1;\n"}
+    sent = []
+    def call(op, **kw):
+        source = json.loads(kw["input"])["source"]
+        sent.append(source)
+        edits = [{"path": "src/calc.js", "old": "a-b", "new": "a+b"}] if "a-b" in source.get("src/calc.js", "") else []
+        return response(json.dumps({"edits": edits, "files": {}}))
+    ai = hosted(monkeypatch, call)
+    ai.run["ai_notes"] = {"review": "src/calc.js:3001 subtracts instead of adding."}
+    result = ai.ask("repair", files)
+    assert result["src/calc.js"] == big.replace("a-b", "a+b")
+    assert len(sent) == 1 and len(sent[0]["src/calc.js"]) < 6000 and "src/other.js" not in sent[0]
 
 
 def test_exact_fragment_edits(monkeypatch):
@@ -89,3 +138,5 @@ def test_jsx_query_parameters_and_real_syntax_errors():
     checks = syntax_checks({"layout.jsx": 'const css = <link href="https://example.org/?x=1&display=swap" />;',
                             "broken.jsx": "const const v = 3;"})
     assert [c["passed"] for c in checks] == [True, False]
+    text = "const a = <p>Review & Submit</p>;\nconst b = x && y;\ntype T = A & B;\n"
+    assert syntax_checks({"form.tsx": text})[0]["passed"]

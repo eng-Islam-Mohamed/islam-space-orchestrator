@@ -1,0 +1,506 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Islam Space Orchestrator · User Guide</title>
+<style>
+:root{--bg:#f6f7f9;--panel:#fff;--ink:#17202a;--muted:#5b6876;--line:#dfe3e8;--accent:#c2620f;--accent-soft:#fbeee1;--ok:#17834b;--ok-soft:#e4f5ec;--warn:#9a6400;--warn-soft:#fbf1dc;--bad:#b42b3f;--bad-soft:#fbe6ea;--term:#0d1419;--term-ink:#d7e6ee;--radius:12px}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1318;--panel:#151c23;--ink:#e6edf2;--muted:#9aabb8;--line:#26313b;--accent:#ffb062;--accent-soft:#33261a;--ok:#5fd897;--ok-soft:#14291f;--warn:#ffcd6b;--warn-soft:#30281a;--bad:#ff8a9a;--bad-soft:#331b21;--term:#070b0e}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.75 "Segoe UI",Tahoma,"Noto Sans Arabic","Noto Sans",system-ui,sans-serif}
+body[data-lang=ar] .en,body[data-lang=ar] .fr,body[data-lang=en] .ar,body[data-lang=en] .fr,body[data-lang=fr] .ar,body[data-lang=fr] .en{display:none!important}
+header.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 20px;background:var(--panel);border-bottom:1px solid var(--line)}
+.brand{font-weight:700;letter-spacing:.2px}.brand small{color:var(--muted);font-weight:500;margin-inline-start:6px}
+.langs{display:flex;gap:6px}.langs button{border:1px solid var(--line);background:transparent;color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer;font:inherit;font-size:14px}
+.langs button[aria-pressed=true]{background:var(--accent);border-color:var(--accent);color:#fff}
+.layout{display:grid;grid-template-columns:280px minmax(0,1fr);gap:28px;max-width:1240px;margin:0 auto;padding:24px 20px 80px}
+nav.toc{position:sticky;top:72px;align-self:start;max-height:calc(100vh - 90px);overflow:auto;background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:14px 10px}
+nav.toc h2{font-size:13px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:2px 10px 8px}
+nav.toc ol{margin:0;padding:0;list-style:none;counter-reset:t}
+nav.toc li a{display:flex;gap:8px;padding:5px 10px;border-radius:8px;color:var(--ink);text-decoration:none;font-size:14.5px;line-height:1.45}
+nav.toc li a::before{counter-increment:t;content:counter(t);min-width:1.6em;color:var(--accent);font-variant-numeric:tabular-nums}
+nav.toc li a:hover{background:var(--accent-soft)}
+main section{background:var(--panel);border:1px solid var(--line);border-radius:var(--radius);padding:22px 26px;margin-bottom:22px;scroll-margin-top:80px}
+h1{font-size:30px;line-height:1.3;margin:0 0 6px}h2{font-size:22px;margin:0 0 12px}h3{font-size:17px;margin:20px 0 6px}
+.lead{color:var(--muted);font-size:17px}
+pre,code{font-family:Consolas,"Cascadia Mono","SFMono-Regular",monospace;direction:ltr;unicode-bidi:isolate}
+code{background:var(--accent-soft);padding:1px 6px;border-radius:6px;font-size:.92em}
+pre.term{background:var(--term);color:var(--term-ink);padding:14px 16px;border-radius:10px;overflow:auto;text-align:left;font-size:13.5px;line-height:1.55;margin:10px 0}
+pre.term .c{color:#7f95a3}pre.term .p{color:#ffcd62}pre.term .g{color:#61efa1}pre.term .r{color:#ff8a8a}
+.term-title{font-size:12.5px;color:var(--muted);margin-bottom:-6px;direction:ltr;text-align:left}
+figure{margin:14px 0}figure img{width:100%;border-radius:10px;border:1px solid var(--line);display:block}figcaption{color:var(--muted);font-size:14px;margin-top:6px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0}th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:start;vertical-align:top}th{color:var(--muted);font-weight:600}
+td code{white-space:nowrap}
+.note{border-inline-start:4px solid var(--accent);background:var(--accent-soft);padding:10px 14px;border-radius:8px;margin:12px 0}
+.ok{border-color:var(--ok);background:var(--ok-soft)}.warn{border-color:var(--warn);background:var(--warn-soft)}.bad{border-color:var(--bad);background:var(--bad-soft)}
+.steps{counter-reset:s;list-style:none;padding:0}.steps li{counter-increment:s;position:relative;padding-inline-start:40px;margin:10px 0}
+.steps li::before{content:counter(s);position:absolute;inset-inline-start:0;top:2px;width:28px;height:28px;border-radius:50%;background:var(--accent);color:#fff;display:grid;place-items:center;font-size:14px;font-weight:700}
+.kbd{display:inline-block;border:1px solid var(--line);border-bottom-width:2px;border-radius:6px;padding:0 7px;font-family:Consolas,monospace;font-size:13px;direction:ltr}
+.pill{display:inline-block;padding:1px 10px;border-radius:999px;font-size:13px;background:var(--ok-soft);color:var(--ok)}
+a{color:var(--accent)}
+@media (max-width:900px){.layout{grid-template-columns:1fr}nav.toc{position:static;max-height:none}.grid2{grid-template-columns:1fr}main section{padding:18px 16px}h1{font-size:24px}}
+@media print{header.top,nav.toc{display:none}.layout{display:block}main section{break-inside:avoid-page}}
+</style>
+</head>
+<body data-lang="ar">
+<header class="top">
+  <div class="brand">Islam Space Orchestrator<small class="ar">الدليل الشامل</small><small class="en">Complete guide</small><small class="fr">Guide complet</small></div>
+  <div class="langs" role="group" aria-label="Language">
+    <button type="button" data-set="ar" aria-pressed="true">العربية</button>
+    <button type="button" data-set="en" aria-pressed="false">English</button>
+    <button type="button" data-set="fr" aria-pressed="false">Français</button>
+  </div>
+</header>
+
+<div class="layout">
+<nav class="toc" aria-label="Contents">
+  <h2><span class="ar">الفهرس</span><span class="en">Contents</span><span class="fr">Sommaire</span></h2>
+  <ol>
+    <li><a href="#intro"><span class="ar">ما هو البرنامج؟</span><span class="en">What it is</span><span class="fr">Présentation</span></a></li>
+    <li><a href="#install"><span class="ar">التثبيت والتجهيز</span><span class="en">Install and setup</span><span class="fr">Installation</span></a></li>
+    <li><a href="#launch"><span class="ar">التشغيل: الطرفية والويب</span><span class="en">Launch: terminal and web</span><span class="fr">Démarrage : terminal et web</span></a></li>
+    <li><a href="#import"><span class="ar">استيراد مشروع</span><span class="en">Import a project</span><span class="fr">Importer un projet</span></a></li>
+    <li><a href="#run"><span class="ar">تشغيل التحليل والوكلاء</span><span class="en">Run analysis and agents</span><span class="fr">Lancer l'analyse et les agents</span></a></li>
+    <li><a href="#results"><span class="ar">قراءة النتائج والتقارير</span><span class="en">Results and reports</span><span class="fr">Résultats et rapports</span></a></li>
+    <li><a href="#missions"><span class="ar">المهام والذكاء الاصطناعي</span><span class="en">Missions and AI</span><span class="fr">Missions et IA</span></a></li>
+    <li><a href="#pipeline"><span class="ar">محرر الخطط (Pipeline)</span><span class="en">Pipeline editor</span><span class="fr">Éditeur de pipeline</span></a></li>
+    <li><a href="#memory"><span class="ar">الذاكرة وحماية الملفات</span><span class="en">Memory and protection</span><span class="fr">Mémoire et protection</span></a></li>
+    <li><a href="#map"><span class="ar">خريطة المشروع</span><span class="en">Project map</span><span class="fr">Carte du projet</span></a></li>
+    <li><a href="#disk"><span class="ar">الكتابة في مجلدك الحقيقي</span><span class="en">Writing to your real folder</span><span class="fr">Écrire dans votre dossier</span></a></li>
+    <li><a href="#create"><span class="ar">الأمر create</span><span class="en">The create command</span><span class="fr">La commande create</span></a></li>
+    <li><a href="#deps"><span class="ar">صندوق المكتبات (Docker)</span><span class="en">Package sandbox (Docker)</span><span class="fr">Bac à sable des paquets</span></a></li>
+    <li><a href="#studio"><span class="ar">Code Studio وVS Code</span><span class="en">Code Studio and VS Code</span><span class="fr">Code Studio et VS Code</span></a></li>
+    <li><a href="#keys"><span class="ar">مفاتيح الطرفية</span><span class="en">Terminal keys</span><span class="fr">Touches du terminal</span></a></li>
+    <li><a href="#server"><span class="ar">الخدمة الخلفية والإدارة</span><span class="en">Background service and admin</span><span class="fr">Service et administration</span></a></li>
+    <li><a href="#limits"><span class="ar">الحدود والأمان</span><span class="en">Limits and safety</span><span class="fr">Limites et sécurité</span></a></li>
+    <li><a href="#exit"><span class="ar">رموز الخروج</span><span class="en">Exit codes</span><span class="fr">Codes de sortie</span></a></li>
+    <li><a href="#trouble"><span class="ar">حل المشاكل</span><span class="en">Troubleshooting</span><span class="fr">Dépannage</span></a></li>
+    <li><a href="#example"><span class="ar">مثال حقيقي: Math Agent</span><span class="en">Real example: Math Agent</span><span class="fr">Exemple réel : Math Agent</span></a></li>
+    <li><a href="#cheats"><span class="ar">ملخص كل الأوامر</span><span class="en">Command cheat sheet</span><span class="fr">Aide-mémoire</span></a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- 1 -->
+<section id="intro">
+  <h1><span class="ar">Islam Space Orchestrator · الدليل الشامل</span><span class="en">Islam Space Orchestrator · Complete guide</span><span class="fr">Islam Space Orchestrator · Guide complet</span></h1>
+  <p class="lead ar">وكيل برمجي يفحص كودك، ويصلحه أو يضيف ميزات جديدة، ثم يختبر عمله داخل صندوق معزول قبل أن يسلّمك أي شيء.</p>
+  <p class="lead en">A coding agent that reviews your code, repairs it or adds features, and tests its own work in an isolated sandbox before handing anything over.</p>
+  <p class="lead fr">Un agent de développement qui analyse votre code, le corrige ou ajoute des fonctionnalités, puis teste son propre travail dans un bac à sable isolé avant de vous le livrer.</p>
+  <ol class="steps">
+    <li><span class="ar"><b>يقرأ</b> المشروع ويرسم خريطة الملفات والعلاقات بينها.</span><span class="en"><b>Reads</b> the project and maps files and their dependencies.</span><span class="fr"><b>Lit</b> le projet et cartographie les fichiers et leurs dépendances.</span></li>
+    <li><span class="ar"><b>يفحص</b> الأخطاء والأمان والأداء والبنية بوكلاء متخصصين.</span><span class="en"><b>Reviews</b> bugs, security, performance and architecture with specialised agents.</span><span class="fr"><b>Examine</b> bugs, sécurité, performances et architecture avec des agents spécialisés.</span></li>
+    <li><span class="ar"><b>يكتب</b> الإصلاح أو الميزة الجديدة، محلياً أو بالذكاء الاصطناعي.</span><span class="en"><b>Writes</b> the fix or new feature, locally or with hosted AI.</span><span class="fr"><b>Écrit</b> le correctif ou la fonctionnalité, en local ou avec l'IA hébergée.</span></li>
+    <li><span class="ar"><b>يختبر</b> قبل التغيير وبعده داخل Docker بلا إنترنت.</span><span class="en"><b>Tests</b> before and after the change inside Docker, without network.</span><span class="fr"><b>Teste</b> avant et après la modification dans Docker, sans réseau.</span></li>
+    <li><span class="ar"><b>يسلّمك</b> النتيجة: فرق التعديل، والاختبارات، ودرجة الجودة. وتختار أنت تطبيقها في مجلدك أو لا.</span><span class="en"><b>Delivers</b> the diff, test evidence and a quality score. You decide whether to write it to your folder.</span><span class="fr"><b>Livre</b> le diff, les preuves de test et un score qualité. Vous décidez de l'écrire ou non dans votre dossier.</span></li>
+  </ol>
+  <div class="note ok"><span class="ar">تعمل الميزات من 4 واجهات: الطرفية (الأوامر)، والشاشة الملونة (Textual)، ولوحة الويب المحلية، وإضافة VS Code.</span><span class="en">Four interfaces: the command line, the full-screen console (Textual), the local web dashboard, and the VS Code extension.</span><span class="fr">Quatre interfaces : la ligne de commande, la console plein écran (Textual), le tableau de bord web local et l'extension VS Code.</span></div>
+</section>
+
+<!-- 2 -->
+<section id="install">
+  <h2><span class="ar">التثبيت والتجهيز</span><span class="en">Install and setup</span><span class="fr">Installation et préparation</span></h2>
+  <h3><span class="ar">المتطلبات</span><span class="en">Requirements</span><span class="fr">Prérequis</span></h3>
+  <ul>
+    <li><span class="ar">Python 3.12 أو أحدث، وGit.</span><span class="en">Python 3.12 or newer, and Git.</span><span class="fr">Python 3.12 ou plus récent, et Git.</span></li>
+    <li><span class="ar">Docker Desktop لتشغيل الاختبارات المعزولة (اختياري، لكنه ضروري للكتابة في مجلد فيه اختبارات).</span><span class="en">Docker Desktop for isolated tests (optional, but required to write to a folder that has tests).</span><span class="fr">Docker Desktop pour les tests isolés (optionnel, mais requis pour écrire dans un dossier qui contient des tests).</span></li>
+    <li><span class="ar">توكن Islam Space للذكاء الاصطناعي (اختياري).</span><span class="en">An Islam Space token for hosted AI (optional).</span><span class="fr">Un jeton Islam Space pour l'IA hébergée (optionnel).</span></li>
+  </ul>
+  <h3><span class="ar">التثبيت من المصدر (Windows)</span><span class="en">Install from source (Windows)</span><span class="fr">Installation depuis les sources (Windows)</span></h3>
+  <div class="term-title">PowerShell · D:\Codex\2026-11-22\in\delivery\public</div>
+<pre class="term"><span class="c"># create an isolated environment and install</span>
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+.\.venv\Scripts\islam.exe space orchestrator --help</pre>
+  <h3><span class="ar">تسجيل الدخول للذكاء الاصطناعي</span><span class="en">Sign in for hosted AI</span><span class="fr">Connexion pour l'IA hébergée</span></h3>
+<pre class="term">islam space orchestrator login
+islam space orchestrator logout</pre>
+  <p class="ar">يُحفظ التوكن في مخزن كلمات المرور الآمن في Windows، ولا يُكتب في أي ملف.</p>
+  <p class="en">The token is stored in the Windows credential store, never in a file.</p>
+  <p class="fr">Le jeton est enregistré dans le gestionnaire d'identifiants de Windows, jamais dans un fichier.</p>
+  <h3><span class="ar">تخزين البيانات على D:</span><span class="en">Keep data on drive D:</span><span class="fr">Données sur le lecteur D:</span></h3>
+<pre class="term">setx ISLAM_ORCHESTRATOR_HOME D:\IslamSpaceOrchestrator</pre>
+  <p class="ar">هذا المتغير يحدد مكان قاعدة البيانات والنسخ الاحتياطية. على هذا الجهاز هو مضبوط مسبقاً على <code>D:\IslamSpaceOrchestrator</code>، وDocker مثبّت في <code>D:\Docker</code>.</p>
+  <p class="en">This variable sets where the database and restore points live. On this computer it already points to <code>D:\IslamSpaceOrchestrator</code>, and Docker is installed in <code>D:\Docker</code>.</p>
+  <p class="fr">Cette variable définit l'emplacement de la base et des sauvegardes. Sur cet ordinateur, elle pointe déjà vers <code>D:\IslamSpaceOrchestrator</code> et Docker est installé dans <code>D:\Docker</code>.</p>
+</section>
+
+<!-- 3 -->
+<section id="launch">
+  <h2><span class="ar">التشغيل: الطرفية والويب</span><span class="en">Launch: terminal and web</span><span class="fr">Démarrage : terminal et web</span></h2>
+<pre class="term"><span class="c"># full-screen console</span>
+islam space orchestrator
+islam space orchestrator --no-motion --text-art
+<span class="c"># web dashboard (prints the URL and a private disk pairing code)</span>
+islam space orchestrator --web
+<span class="c"># open a saved run, or import a folder at start</span>
+islam space orchestrator --web --result RUN_ID
+islam space orchestrator --import "D:\Projects\shop"</pre>
+  <div class="term-title">Output</div>
+<pre class="term">Islam Space Orchestrator | http://127.0.0.1:8766/?run=3853e1215570
+Disk pairing code (private, single use, 15 minutes): F20CF-045A9</pre>
+  <figure><a href="img/01-overview.jpg"><img src="img/01-overview.jpg" alt="Overview page" loading="lazy"></a>
+    <figcaption><span class="ar">صفحة Overview: حالة التشغيل، والوقت، والفحوصات، والجودة، وشارة «Linked» عندما يكون المشروع مربوطاً بمجلد.</span><span class="en">Overview page: run status, time, checks, quality, and the “Linked” badge for a linked folder.</span><span class="fr">Page Overview : statut, durée, contrôles, qualité et badge « Linked » pour un dossier lié.</span></figcaption></figure>
+  <p class="ar">قائمة الويب الجانبية: Overview، وCode Studio، وProject Map، وPipeline، وMissions، وMemory، وRun History، وSettings. واضغط <span class="kbd">Ctrl K</span> للبحث السريع.</p>
+  <p class="en">Sidebar: Overview, Code Studio, Project Map, Pipeline, Missions, Memory, Run History, Settings. Press <span class="kbd">Ctrl K</span> to jump anywhere.</p>
+  <p class="fr">Barre latérale : Overview, Code Studio, Project Map, Pipeline, Missions, Memory, Run History, Settings. <span class="kbd">Ctrl K</span> pour la recherche rapide.</p>
+</section>
+
+<!-- 4 -->
+<section id="import">
+  <h2><span class="ar">استيراد مشروع</span><span class="en">Import a project</span><span class="fr">Importer un projet</span></h2>
+  <p class="ar">الاستيراد يأخذ <b>نسخة</b> (snapshot) من الكود، ولا يكتب أبداً في الأصل. المصادر الممكنة: مجلد محلي، أو ملفات، أو رابط Git، أو ملف ZIP، أو كتابة الكود مباشرة.</p>
+  <p class="en">Importing takes a <b>snapshot</b> and never writes to the original. Sources: local folder, files, Git URL, ZIP, or code typed directly.</p>
+  <p class="fr">L'import crée un <b>instantané</b> et n'écrit jamais dans l'original. Sources : dossier local, fichiers, URL Git, ZIP ou code saisi directement.</p>
+  <figure><a href="img/02-import.jpg"><img src="img/02-import.jpg" alt="Import dialog" loading="lazy"></a><figcaption><span class="ar">الويب: زر Import project ثم اختر نوع المصدر.</span><span class="en">Web: Import project, then choose a source type.</span><span class="fr">Web : Import project, puis choisissez le type de source.</span></figcaption></figure>
+<pre class="term">islam space orchestrator run --repo "D:\Projects\shop"
+islam space orchestrator run --repo https://github.com/org/app.git --ref main
+islam space orchestrator projects</pre>
+  <div class="note warn"><span class="ar">ملفات الأسرار مثل <code>.env</code> و<code>token.json</code> و<code>client_secret*.json</code> و<code>credentials.json</code> تُستبعد تلقائياً ولا تدخل النسخة أبداً.</span><span class="en">Secret files such as <code>.env</code>, <code>token.json</code>, <code>client_secret*.json</code> and <code>credentials.json</code> are always excluded from snapshots.</span><span class="fr">Les fichiers secrets comme <code>.env</code>, <code>token.json</code>, <code>client_secret*.json</code> et <code>credentials.json</code> sont toujours exclus.</span></div>
+</section>
+
+<!-- 5 -->
+<section id="run">
+  <h2><span class="ar">تشغيل التحليل والوكلاء</span><span class="en">Run analysis and agents</span><span class="fr">Lancer l'analyse et les agents</span></h2>
+  <table>
+    <thead><tr><th><span class="ar">سير العمل</span><span class="en">Workflow</span><span class="fr">Flux</span></th><th><span class="ar">ماذا يفعل</span><span class="en">What it does</span><span class="fr">Rôle</span></th></tr></thead>
+    <tbody>
+      <tr><td><code>repair</code></td><td><span class="ar">كل الوكلاء: تشخيص وإصلاح ثم تحقق.</span><span class="en">All agents: diagnose, repair, verify.</span><span class="fr">Tous les agents : diagnostic, correction, vérification.</span></td></tr>
+      <tr><td><code>review</code></td><td><span class="ar">مراجعة الكود والأخطاء النحوية.</span><span class="en">Code and syntax review.</span><span class="fr">Revue du code et de la syntaxe.</span></td></tr>
+      <tr><td><code>security</code></td><td><span class="ar">فحص الأنماط الخطيرة.</span><span class="en">Risky pattern scan.</span><span class="fr">Recherche de motifs à risque.</span></td></tr>
+      <tr><td><code>performance</code></td><td><span class="ar">نقاط البطء المحتملة.</span><span class="en">Likely hot paths.</span><span class="fr">Points lents probables.</span></td></tr>
+      <tr><td><code>architecture</code></td><td><span class="ar">بنية المشروع والحلقات بين الملفات.</span><span class="en">Structure and dependency cycles.</span><span class="fr">Structure et cycles de dépendances.</span></td></tr>
+      <tr><td><code>tests</code></td><td><span class="ar">توليد اختبارات.</span><span class="en">Generate tests.</span><span class="fr">Générer des tests.</span></td></tr>
+    </tbody>
+  </table>
+<pre class="term">islam space orchestrator run --project PROJECT_ID --workflow security
+islam space orchestrator run --project PROJECT_ID --all --full
+islam space orchestrator run --project PROJECT_ID --agents review,security,repair
+islam space orchestrator run --project PROJECT_ID --model --goal "fix the checkout total"
+islam space orchestrator run --repo . --gate --min-score 80 --json</pre>
+  <table>
+    <tbody>
+      <tr><td><code>--all</code></td><td><span class="ar">كل الوكلاء المحليين.</span><span class="en">Every local agent.</span><span class="fr">Tous les agents locaux.</span></td></tr>
+      <tr><td><code>--full</code></td><td><span class="ar">تشغيل اختبارات المشروع داخل Docker.</span><span class="en">Run the project's tests in Docker.</span><span class="fr">Exécuter les tests du projet dans Docker.</span></td></tr>
+      <tr><td><code>--model</code></td><td><span class="ar">استخدام الذكاء الاصطناعي (يرسل الكود المختار، ويستهلك من الرصيد).</span><span class="en">Use hosted AI (sends selected code, uses budget).</span><span class="fr">Utiliser l'IA hébergée (envoie le code choisi, consomme du budget).</span></td></tr>
+      <tr><td><code>--gate</code></td><td><span class="ar">رمز خروج 2 إذا لم تنجح بوابة الجودة، وهو مفيد في CI.</span><span class="en">Exit code 2 when the quality gate holds; useful in CI.</span><span class="fr">Code 2 si la porte qualité bloque ; utile en CI.</span></td></tr>
+    </tbody>
+  </table>
+  <figure><a href="img/03-new-run.jpg"><img src="img/03-new-run.jpg" alt="New run dialog" loading="lazy"></a><figcaption><span class="ar">الويب: New run. اختر سير العمل، والهدف، وDocker، والذكاء الاصطناعي.</span><span class="en">Web: New run. Choose workflow, goal, Docker tests and hosted AI.</span><span class="fr">Web : New run. Choisissez le flux, l'objectif, Docker et l'IA.</span></figcaption></figure>
+</section>
+
+<!-- 6 -->
+<section id="results">
+  <h2><span class="ar">قراءة النتائج والتقارير</span><span class="en">Results and reports</span><span class="fr">Résultats et rapports</span></h2>
+  <ul>
+    <li><span class="ar"><b>Findings:</b> الملاحظات حسب الخطورة (عالية، متوسطة، منخفضة).</span><span class="en"><b>Findings:</b> notes by severity (high, medium, low).</span><span class="fr"><b>Findings :</b> constats par gravité.</span></li>
+    <li><span class="ar"><b>Proposed changes:</b> الفرق سطراً بسطر.</span><span class="en"><b>Proposed changes:</b> the line-by-line diff.</span><span class="fr"><b>Proposed changes :</b> le diff ligne à ligne.</span></li>
+    <li><span class="ar"><b>Checks:</b> نتائج الفحص قبل التغيير وبعده.</span><span class="en"><b>Checks:</b> results before and after the change.</span><span class="fr"><b>Checks :</b> résultats avant et après.</span></li>
+    <li><span class="ar"><b>الجودة:</b> 100 ناقص 20 لكل ملاحظة عالية، و7 للمتوسطة، و2 للمنخفضة، و15 لكل فحص فاشل. الحد الأدنى للنجاح 80.</span><span class="en"><b>Quality:</b> 100 minus 20/7/2 per high/medium/low finding and 15 per failed check. Pass mark 80.</span><span class="fr"><b>Qualité :</b> 100 moins 20/7/2 par constat élevé/moyen/faible et 15 par échec. Seuil 80.</span></li>
+  </ul>
+<pre class="term">islam space orchestrator status RUN_ID
+islam space orchestrator history --limit 5
+islam space orchestrator patch RUN_ID -o fix.patch
+islam space orchestrator report RUN_ID -o review.html
+islam space orchestrator gate RUN_ID --min-score 80
+<span class="c"># snapshot only: never touches your files</span>
+islam space orchestrator apply RUN_ID
+islam space orchestrator rollback RUN_ID</pre>
+  <figure><a href="img/07-history.jpg"><img src="img/07-history.jpg" alt="Run history" loading="lazy"></a><figcaption><span class="ar">Run History: كل التشغيلات السابقة.</span><span class="en">Run History: every previous run.</span><span class="fr">Run History : toutes les exécutions précédentes.</span></figcaption></figure>
+  <div class="note"><span class="ar">الزر <b>Apply to workspace</b> مكتوب بجانبه «Snapshot only». يغيّر النسخة فقط، ولا يكتب في مجلدك. للكتابة في المجلد الحقيقي انظر القسم 11.</span><span class="en"><b>Apply to workspace</b> is labelled “Snapshot only”: it changes the stored copy, never your folder. To write to the real folder, see section 11.</span><span class="fr"><b>Apply to workspace</b> est marqué « Snapshot only » : il modifie la copie, jamais votre dossier. Pour écrire dans le dossier réel, voir la section 11.</span></div>
+</section>
+
+<!-- 7 -->
+<section id="missions">
+  <h2><span class="ar">المهام والذكاء الاصطناعي</span><span class="en">Missions and AI</span><span class="fr">Missions et IA</span></h2>
+  <p class="ar">المهمة = هدف + خطة + موافقتك. في نوع <code>autonomous</code> يخطط الذكاء الاصطناعي، ثم يراجع، ثم يكتب الكود والاختبارات، ثم يحكم على النتيجة.</p>
+  <p class="en">A mission is a goal, a plan and your approval. With <code>autonomous</code>, hosted AI plans, reviews, writes code and tests, then judges the result.</p>
+  <p class="fr">Une mission = un objectif, un plan et votre accord. En mode <code>autonomous</code>, l'IA planifie, revoit, écrit code et tests, puis juge le résultat.</p>
+  <table><tbody>
+    <tr><td><code>analysis</code></td><td><span class="ar">تحليل محلي مجاني.</span><span class="en">Free local analysis.</span><span class="fr">Analyse locale gratuite.</span></td></tr>
+    <tr><td><code>autonomous</code></td><td><span class="ar">ذكاء اصطناعي يكتب كوداً جديداً واختبارات.</span><span class="en">AI writes new code and tests.</span><span class="fr">L'IA écrit du code et des tests.</span></td></tr>
+    <tr><td><code>inventory</code> / <code>notifications</code></td><td><span class="ar">قوالب محلية جاهزة.</span><span class="en">Built-in local templates.</span><span class="fr">Modèles locaux intégrés.</span></td></tr>
+  </tbody></table>
+<pre class="term">islam space orchestrator mission PROJECT_ID --action create --recipe autonomous --model --goal "add a tax function with tests"
+islam space orchestrator mission PROJECT_ID --action approve --key MISSION_ID
+islam space orchestrator mission PROJECT_ID --action list</pre>
+  <figure><a href="img/04-missions.jpg"><img src="img/04-missions.jpg" alt="Missions page" loading="lazy"></a><figcaption><span class="ar">صفحة Missions: الخطة، والتكلفة، والحدود، والملفات الجديدة، وأزرار الموافقة.</span><span class="en">Missions page: plan, cost, limits, new files and approval buttons.</span><span class="fr">Page Missions : plan, coût, limites, nouveaux fichiers et validation.</span></figcaption></figure>
+  <div class="note"><span class="ar">الذكاء الاصطناعي يمر عبر بوابتك على Supabase، والتي تستخدم حالياً DeepSeek 4.1 Flash عبر OpenRouter. التكلفة الفعلية في تجربة Math Agent كانت 0.0035 دولار.</span><span class="en">AI calls go through your Supabase gateway, currently DeepSeek 4.1 Flash via OpenRouter. The Math Agent run cost USD 0.0035.</span><span class="fr">L'IA passe par votre passerelle Supabase, actuellement DeepSeek 4.1 Flash via OpenRouter. L'essai Math Agent a coûté 0,0035 USD.</span></div>
+</section>
+
+<!-- 8 -->
+<section id="pipeline">
+  <h2><span class="ar">محرر الخطط (Pipeline)</span><span class="en">Pipeline editor</span><span class="fr">Éditeur de pipeline</span></h2>
+  <p class="ar">رتّب الوكلاء بنفسك: ما يعتمد عليه كل وكيل، وشرط التشغيل (always، وfindings، وclean، وtests_failed، وquality_below)، وعدد العمال (2 افتراضياً و4 كحد أقصى)، وعدد المحاولات.</p>
+  <p class="en">Arrange agents yourself: dependencies, run condition (always, findings, clean, tests_failed, quality_below), workers (2 default, 4 max) and attempts.</p>
+  <p class="fr">Organisez les agents : dépendances, condition (always, findings, clean, tests_failed, quality_below), workers (2 par défaut, 4 max) et tentatives.</p>
+  <figure><a href="img/05-pipeline.jpg"><img src="img/05-pipeline.jpg" alt="Pipeline editor" loading="lazy"></a><figcaption><span class="ar">احفظ الخطة بصيغة JSON واستعملها من الطرفية.</span><span class="en">Export the plan as JSON and reuse it from the terminal.</span><span class="fr">Exportez le plan en JSON et réutilisez-le en ligne de commande.</span></figcaption></figure>
+<pre class="term">islam space orchestrator run --project PROJECT_ID --pipeline examples/focused-review.json
+islam space orchestrator run --pipeline plan.json --dry-run</pre>
+</section>
+
+<!-- 9 -->
+<section id="memory">
+  <h2><span class="ar">الذاكرة وحماية الملفات</span><span class="en">Memory and file protection</span><span class="fr">Mémoire et protection des fichiers</span></h2>
+  <p class="ar">قرارات يتذكرها البرنامج لكل مشروع: قاعدة (rule)، أو حماية مسار (protect)، أو ملاحظة (note)، أو اقتراح (suggestion). قاعدة <code>protect</code> تمنع أي تعديل على المسار، حتى الكتابة في المجلد الحقيقي.</p>
+  <p class="en">Per-project decisions: rule, protect, note, suggestion. A <code>protect</code> rule blocks every change to that path, including disk writes.</p>
+  <p class="fr">Décisions par projet : rule, protect, note, suggestion. Une règle <code>protect</code> bloque toute modification du chemin, y compris l'écriture disque.</p>
+<pre class="term">islam space orchestrator memory PROJECT_ID --action add --kind protect --text payments/
+islam space orchestrator memory PROJECT_ID --action list</pre>
+</section>
+
+<!-- 10 -->
+<section id="map">
+  <h2><span class="ar">خريطة المشروع</span><span class="en">Project map</span><span class="fr">Carte du projet</span></h2>
+  <p class="ar">ترى الملفات والرموز، ومن يعتمد على من، وأثر تعديل دالة على بقية المشروع.</p>
+  <p class="en">Browse files and symbols, dependencies, and the impact of changing a function.</p>
+  <p class="fr">Parcourez fichiers et symboles, dépendances, et l'impact d'une modification.</p>
+  <figure><a href="img/06-project-map.jpg"><img src="img/06-project-map.jpg" alt="Project map" loading="lazy"></a><figcaption>Project Map</figcaption></figure>
+<pre class="term">islam space orchestrator graph PROJECT_ID --focus services/step_checker.py --depth 2</pre>
+</section>
+
+<!-- 11 -->
+<section id="disk">
+  <h2><span class="ar">الكتابة في مجلدك الحقيقي</span><span class="en">Writing to your real folder</span><span class="fr">Écrire dans votre dossier réel</span></h2>
+  <p class="ar">ميزة اختيارية: تكتب نتيجة تشغيل <b>مُتحقَّق منها</b> في مجلدك على القرص، مع نسخة احتياطية وإمكانية تراجع كامل.</p>
+  <p class="en">Optional: write a <b>verified</b> run back to your folder, with a backup and full rollback.</p>
+  <p class="fr">Optionnel : écrire un résultat <b>vérifié</b> dans votre dossier, avec sauvegarde et retour arrière complet.</p>
+  <ol class="steps">
+    <li><span class="ar"><b>الربط:</b> يقرأ المجلد ويحفظ بصمة كل ملف. لا يكتب شيئاً.</span><span class="en"><b>Link:</b> reads the folder and fingerprints every file. Writes nothing.</span><span class="fr"><b>Lier :</b> lit le dossier et calcule l'empreinte de chaque fichier. N'écrit rien.</span></li>
+    <li><span class="ar"><b>التشغيل:</b> تحليل عادي أو مهمة ذكاء اصطناعي على المشروع المربوط.</span><span class="en"><b>Run:</b> an analysis or AI mission on the linked project.</span><span class="fr"><b>Exécuter :</b> une analyse ou mission IA sur le projet lié.</span></li>
+    <li><span class="ar"><b>المعاينة:</b> يعيد الاختبارات على الملفات النهائية بالضبط، ويعرض كل ملف سيتغير. صالحة 10 دقائق ولمرة واحدة.</span><span class="en"><b>Preview:</b> re-tests the exact final files and lists every change. Valid 10 minutes, single use.</span><span class="fr"><b>Prévisualiser :</b> reteste les fichiers finaux exacts et liste chaque changement. Valable 10 min, usage unique.</span></li>
+    <li><span class="ar"><b>الكتابة:</b> بعد تأكيد ثانٍ بعبارة مثل <code>Write 2 files to Math Agent</code>. يأخذ نسخة احتياطية من كل ملف ثم يتحقق من بصمته بعد الكتابة.</span><span class="en"><b>Write:</b> after a second confirmation such as <code>Write 2 files to Math Agent</code>. Each target is backed up, then verified by hash.</span><span class="fr"><b>Écrire :</b> après une seconde confirmation comme <code>Write 2 files to Math Agent</code>. Chaque cible est sauvegardée puis vérifiée par empreinte.</span></li>
+    <li><span class="ar"><b>التراجع:</b> يعيد الملفات بايتاً ببايت، ويحذف الملفات الجديدة فقط إذا لم تتغير.</span><span class="en"><b>Rollback:</b> restores files byte for byte; new files are removed only if unchanged.</span><span class="fr"><b>Annuler :</b> restaure octet par octet ; les nouveaux fichiers ne sont supprimés que s'ils sont inchangés.</span></li>
+  </ol>
+  <h3><span class="ar">من الطرفية</span><span class="en">From the terminal</span><span class="fr">Depuis le terminal</span></h3>
+<pre class="term">islam space orchestrator workspace link "E:\Math Agent"
+islam space orchestrator workspace status PROJECT_ID
+islam space orchestrator run --project PROJECT_ID --all --full
+islam space orchestrator workspace preview RUN_ID
+islam space orchestrator workspace apply RUN_ID --preview PREVIEW_ID
+islam space orchestrator workspace history PROJECT_ID
+islam space orchestrator workspace rollback TX_ID --dry-run
+islam space orchestrator workspace rollback TX_ID --preview ROLLBACK_PREVIEW_ID
+islam space orchestrator workspace refresh PROJECT_ID
+islam space orchestrator workspace recover PROJECT_ID
+islam space orchestrator workspace unlink PROJECT_ID</pre>
+  <div class="term-title">Real output · workspace preview (Math Agent)</div>
+<pre class="term">PASSED   maths_ai_agent/services/step_checker.py
+PASSED   maths_ai_agent/tests/test_step_checker.py
+<span class="g">PASSED   Python tests</span>
+Quality 88/100   Gate PASS
+NOTE     Save or close affected files in your editor first.
+Apply with: islam space orchestrator workspace apply 3853e1215570 --preview ccfd3703354f</pre>
+  <h3><span class="ar">من الشاشة الملونة</span><span class="en">From the full-screen console</span><span class="fr">Depuis la console plein écran</span></h3>
+  <p class="ar">اضغط <span class="kbd">8</span> (Disk). اكتب مسار المجلد ثم Check folder ثم Link. بعد التشغيل اضغط Preview changes on disk، ثم الزر الذي يحمل عبارة التأكيد. زر Cancel هو المحدد افتراضياً.</p>
+  <p class="en">Press <span class="kbd">8</span> (Disk). Enter the folder, Check folder, then Link. After a run choose Preview changes on disk, then the button that shows the confirmation phrase. Cancel has focus by default.</p>
+  <p class="fr">Appuyez sur <span class="kbd">8</span> (Disk). Saisissez le dossier, Check folder puis Link. Après une exécution, Preview changes on disk puis le bouton portant la phrase de confirmation. Cancel a le focus par défaut.</p>
+  <h3><span class="ar">من الويب</span><span class="en">From the web</span><span class="fr">Depuis le web</span></h3>
+  <div class="grid2">
+    <figure><a href="img/08-link-folder.jpg"><img src="img/08-link-folder.jpg" alt="Link folder" loading="lazy"></a><figcaption><span class="ar">1. الربط يتم من الطرفية لأسباب أمنية، والويب يعرض الأمر.</span><span class="en">1. Linking is confirmed in a trusted terminal; the web shows the command.</span><span class="fr">1. La liaison se confirme dans un terminal ; le web affiche la commande.</span></figcaption></figure>
+    <figure><a href="img/09-pairing.jpg"><img src="img/09-pairing.jpg" alt="Pairing" loading="lazy"></a><figcaption><span class="ar">2. أدخل رمز الاقتران المطبوع في الطرفية (15 دقيقة، لمرة واحدة).</span><span class="en">2. Enter the pairing code printed in the terminal (15 minutes, single use).</span><span class="fr">2. Saisissez le code d'appairage affiché dans le terminal (15 min, usage unique).</span></figcaption></figure>
+    <figure><a href="img/10-disk-preview.jpg"><img src="img/10-disk-preview.jpg" alt="Disk preview" loading="lazy"></a><figcaption><span class="ar">3. المعاينة: المجلد الهدف والملفات وعدد الأسطر.</span><span class="en">3. Preview: destination, files and line counts.</span><span class="fr">3. Aperçu : destination, fichiers et lignes.</span></figcaption></figure>
+    <figure><a href="img/11-disk-preview-checks.jpg"><img src="img/11-disk-preview-checks.jpg" alt="Checks" loading="lazy"></a><figcaption><span class="ar">4. نتائج الاختبارات على الملفات النهائية: Python tests Passed وGate PASS.</span><span class="en">4. Checks on the exact candidate: Python tests Passed, Gate PASS.</span><span class="fr">4. Contrôles du candidat exact : Python tests Passed, Gate PASS.</span></figcaption></figure>
+    <figure><a href="img/12-written.jpg"><img src="img/12-written.jpg" alt="Written" loading="lazy"></a><figcaption><span class="ar">5. «Written to disk» مع رقم العملية.</span><span class="en">5. “Written to disk” with the transaction ID.</span><span class="fr">5. « Written to disk » avec l'identifiant de transaction.</span></figcaption></figure>
+    <figure><a href="img/13-rollback-preview.jpg"><img src="img/13-rollback-preview.jpg" alt="Rollback preview" loading="lazy"></a><figcaption><span class="ar">6. معاينة التراجع جاهزة دائماً.</span><span class="en">6. The rollback preview is always available.</span><span class="fr">6. L'aperçu du retour arrière reste disponible.</span></figcaption></figure>
+  </div>
+  <table>
+    <thead><tr><th><span class="ar">الحالة</span><span class="en">State</span><span class="fr">État</span></th><th><span class="ar">المعنى</span><span class="en">Meaning</span><span class="fr">Signification</span></th></tr></thead>
+    <tbody>
+      <tr><td>Snapshot only</td><td><span class="ar">نسخة عادية، والكتابة في المجلد غير ممكنة.</span><span class="en">Plain snapshot; disk writes unavailable.</span><span class="fr">Instantané simple ; écriture impossible.</span></td></tr>
+      <tr><td>Linked</td><td><span class="ar">مربوط ومتطابق مع المجلد، فالكتابة ممكنة.</span><span class="en">Linked and in sync; writes available.</span><span class="fr">Lié et synchronisé ; écriture possible.</span></td></tr>
+      <tr><td>Changed on disk</td><td><span class="ar">تغيّرت ملفات من الخارج. استخدم refresh.</span><span class="en">Files changed outside; use refresh.</span><span class="fr">Fichiers modifiés ailleurs ; utilisez refresh.</span></td></tr>
+      <tr><td>Snapshot edited</td><td><span class="ar">النسخة عُدّلت ولم تعد تطابق المجلد.</span><span class="en">The snapshot differs from the folder.</span><span class="fr">L'instantané diffère du dossier.</span></td></tr>
+      <tr><td>Recovery required</td><td><span class="ar">كتابة انقطعت. استخدم recover.</span><span class="en">A write was interrupted; use recover.</span><span class="fr">Écriture interrompue ; utilisez recover.</span></td></tr>
+      <tr><td>Detached</td><td><span class="ar">أُلغي الربط.</span><span class="en">Unlinked.</span><span class="fr">Délié.</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 12 -->
+<section id="create">
+  <h2><span class="ar">الأمر create: من الفكرة إلى الملفات</span><span class="en">The create command: from idea to files</span><span class="fr">La commande create : de l'idée aux fichiers</span></h2>
+<pre class="term">islam space orchestrator create "add a login page in app/login/page.tsx" --folder "D:\Projects\site" --model</pre>
+  <ol class="steps">
+    <li><span class="ar">يربط المجلد إن لم يكن مربوطاً، بعد سؤالك.</span><span class="en">Links the folder if needed, after asking.</span><span class="fr">Lie le dossier si nécessaire, après confirmation.</span></li>
+    <li><span class="ar">«هل أرسل طلب التخطيط؟» فتجيب: نعم.</span><span class="en">“Send the planning request?” Answer yes.</span><span class="fr">« Envoyer la demande de planification ? » Oui.</span></li>
+    <li><span class="ar">يعرض الخطة والملفات. «هل توافق؟» فتجيب: نعم.</span><span class="en">Shows the plan and files. “Approve?” Yes.</span><span class="fr">Affiche le plan et les fichiers. « Approuver ? » Oui.</span></li>
+    <li><span class="ar">يكتب الكود ويختبره ويعرض المعاينة، ثم تكتب عبارة التأكيد فتُكتب الملفات.</span><span class="en">Writes and tests the code, shows the preview, then you type the confirmation phrase.</span><span class="fr">Écrit et teste le code, affiche l'aperçu, puis vous tapez la phrase de confirmation.</span></li>
+  </ol>
+  <p class="ar">اللغات المدعومة: Python، وJavaScript، وTypeScript (بما فيها صفحات Next.js بصيغة <code>.tsx</code>)، وJava، وC. ويستطيع كتابة كود يستعمل أي مكتبة خارجية.</p>
+  <p class="en">Languages: Python, JavaScript, TypeScript (including Next.js <code>.tsx</code> pages), Java and C. Generated code may use any external library.</p>
+  <p class="fr">Langages : Python, JavaScript, TypeScript (dont les pages Next.js <code>.tsx</code>), Java et C. Le code peut utiliser n'importe quelle bibliothèque.</p>
+</section>
+
+<!-- 13 -->
+<section id="deps">
+  <h2><span class="ar">صندوق المكتبات (Docker)</span><span class="en">Package sandbox (Docker)</span><span class="fr">Bac à sable des paquets (Docker)</span></h2>
+  <p class="ar">لاختبار كود يستعمل مكتبات خارجية في Python، يقرأ البرنامج كل ملفات <code>requirements.txt</code>، ويطلب موافقتك، ثم يبني صورة Docker خاصة. <b>لا يُثبَّت شيء على جهازك.</b> الإنترنت مسموح أثناء البناء فقط، أما الاختبارات فتعمل بلا إنترنت. ويُضاف pytest ومتصفح Chromium تلقائياً عند الحاجة.</p>
+  <p class="en">To test Python code that uses external libraries, it reads every <code>requirements.txt</code>, asks for approval, and builds a dedicated Docker image. <b>Nothing is installed on your computer.</b> Network is used only during the build; tests run offline. pytest and Chromium are added when needed.</p>
+  <p class="fr">Pour tester du Python avec bibliothèques externes, il lit chaque <code>requirements.txt</code>, demande votre accord et construit une image Docker dédiée. <b>Rien n'est installé sur votre ordinateur.</b> Réseau seulement pendant la construction ; tests hors ligne. pytest et Chromium sont ajoutés si besoin.</p>
+<pre class="term">islam space orchestrator workspace deps PROJECT_ID
+islam space orchestrator workspace deps PROJECT_ID --build</pre>
+  <div class="term-title">Real output (Math Agent)</div>
+<pre class="term">PACKAGES google-api-python-client, ..., langgraph, markdown, openai, playwright, pydantic, pytest, sympy
+IMAGE islam-env:76e7f31178f778bc building...
+<span class="g">BUILT islam-env:76e7f31178f778bc 142s</span></pre>
+  <div class="note warn"><span class="ar">حالياً تُثبَّت المكتبات تلقائياً لـ Python فقط. أما مشاريع npm وMaven فيكتب لها الكود، لكن اختباراتها التي تحتاج مكتبات لا تعمل بعد، وعندها لا يكتب في المجلد ويقترح تصدير التعديل كـ patch.</span><span class="en">Automatic package images are Python-only today. For npm and Maven projects it writes code, but tests that need packages cannot run yet; the disk write is then blocked and a patch export is offered.</span><span class="fr">Images de paquets automatiques : Python uniquement pour l'instant. Pour npm et Maven, le code est écrit mais les tests nécessitant des paquets ne s'exécutent pas encore ; l'écriture est alors bloquée et un patch est proposé.</span></div>
+</section>
+
+<!-- 14 -->
+<section id="studio">
+  <h2><span class="ar">Code Studio وVS Code</span><span class="en">Code Studio and VS Code</span><span class="fr">Code Studio et VS Code</span></h2>
+  <p class="ar"><b>Code Studio</b> (في الويب، أو بالمفتاح <span class="kbd">7</span> في الطرفية): اكتب كوداً أو عدّله داخل النسخة، ثم احفظ وشغّل تحليلاً. في الطرفية اضغط <span class="kbd">F5</span> للتشغيل.</p>
+  <p class="en"><b>Code Studio</b> (web, or key <span class="kbd">7</span> in the console): write or edit code in the snapshot, save and run. Press <span class="kbd">F5</span> in the console to run.</p>
+  <p class="fr"><b>Code Studio</b> (web, ou touche <span class="kbd">7</span>) : écrivez ou modifiez du code dans l'instantané, enregistrez et lancez. <span class="kbd">F5</span> dans la console.</p>
+  <p class="ar"><b>إضافة VS Code:</b> أوامر Analyze وShow Diff وAccept Change وGenerate Tests. Accept Change يعدّل المحرر فقط بعد معاينة، ولا يكتب على القرص مباشرة.</p>
+  <p class="en"><b>VS Code extension:</b> Analyze, Show Diff, Accept Change, Generate Tests. Accept Change edits the editor buffer after a preview and never writes to disk directly.</p>
+  <p class="fr"><b>Extension VS Code :</b> Analyze, Show Diff, Accept Change, Generate Tests. Accept Change modifie le tampon après aperçu, jamais le disque directement.</p>
+</section>
+
+<!-- 15 -->
+<section id="keys">
+  <h2><span class="ar">مفاتيح الشاشة الملونة (الطرفية)</span><span class="en">Full-screen console keys</span><span class="fr">Touches de la console</span></h2>
+  <table>
+    <tbody>
+      <tr><td><span class="kbd">1</span></td><td><span class="ar">تشغيل تحليل</span><span class="en">Run analysis</span><span class="fr">Lancer une analyse</span></td><td><span class="kbd">5</span></td><td><span class="ar">السجل</span><span class="en">History</span><span class="fr">Historique</span></td></tr>
+      <tr><td><span class="kbd">2</span></td><td><span class="ar">الوكلاء</span><span class="en">Agents</span><span class="fr">Agents</span></td><td><span class="kbd">6</span></td><td><span class="ar">الإعدادات (الذكاء الاصطناعي وDocker)</span><span class="en">Settings (AI, Docker)</span><span class="fr">Réglages (IA, Docker)</span></td></tr>
+      <tr><td><span class="kbd">3</span></td><td><span class="ar">استيراد مشروع</span><span class="en">Import project</span><span class="fr">Importer</span></td><td><span class="kbd">7</span></td><td>Code Studio</td></tr>
+      <tr><td><span class="kbd">4</span></td><td><span class="ar">التقارير والأدلة</span><span class="en">Reports</span><span class="fr">Rapports</span></td><td><span class="kbd">8</span></td><td><span class="ar">الكتابة في المجلد (Disk)</span><span class="en">Disk actions</span><span class="fr">Actions disque</span></td></tr>
+      <tr><td><span class="kbd">B</span></td><td><span class="ar">فتح لوحة الويب</span><span class="en">Open web dashboard</span><span class="fr">Ouvrir le web</span></td><td><span class="kbd">D</span></td><td><span class="ar">عرض التعديلات</span><span class="en">View diff</span><span class="fr">Voir le diff</span></td></tr>
+      <tr><td><span class="kbd">Esc</span></td><td><span class="ar">إلغاء التشغيل أو إغلاق النافذة</span><span class="en">Cancel run or close dialog</span><span class="fr">Annuler ou fermer</span></td><td><span class="kbd">0</span> / <span class="kbd">Q</span></td><td><span class="ar">خروج</span><span class="en">Exit</span><span class="fr">Quitter</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 16 -->
+<section id="server">
+  <h2><span class="ar">الخدمة الخلفية والإدارة</span><span class="en">Background service and admin</span><span class="fr">Service en arrière-plan et administration</span></h2>
+<pre class="term"><span class="c"># background dashboard on http://127.0.0.1:9000</span>
+islam server start --port 9000
+islam server status
+islam server logs
+islam server stop
+<span class="c"># operator (admin token required)</span>
+islam admin users
+islam admin create-user ahmed --limit 3
+islam admin budget ahmed 0.50
+islam admin ban ahmed
+islam admin web</pre>
+  <p class="ar">المدير يتحكم في المستخدمين، والحدود اليومية، والميزانية بالدولار، والحظر، والإيقاف العام.</p>
+  <p class="en">Operators control users, daily limits, USD budgets, bans and a global shutdown.</p>
+  <p class="fr">L'opérateur gère utilisateurs, limites quotidiennes, budgets en USD, bannissements et arrêt global.</p>
+</section>
+
+<!-- 17 -->
+<section id="limits">
+  <h2><span class="ar">الحدود والأمان</span><span class="en">Limits and safety</span><span class="fr">Limites et sécurité</span></h2>
+  <table>
+    <tbody>
+      <tr><td><span class="ar">النسخة المحلية</span><span class="en">Local snapshot</span><span class="fr">Instantané local</span></td><td><span class="ar">300 ملف، و240 KB للملف الواحد، و4 MB إجمالاً، وZIP حتى 8 MB.</span><span class="en">300 files, 240 KB each, 4 MB total, ZIP up to 8 MB.</span><span class="fr">300 fichiers, 240 Ko chacun, 4 Mo au total, ZIP 8 Mo.</span></td></tr>
+      <tr><td><span class="ar">الإرسال للذكاء الاصطناعي</span><span class="en">Sent to AI</span><span class="fr">Envoyé à l'IA</span></td><td><span class="ar">5 ملفات في كل طلب، و12 KB للملف، ونحو 21 KB إجمالاً. ووصف الطلب حتى 1200 حرف.</span><span class="en">5 files per request, 12 KB each, about 21 KB total; goal up to 1,200 characters.</span><span class="fr">5 fichiers par requête, 12 Ko chacun, ~21 Ko ; objectif 1 200 caractères.</span></td></tr>
+      <tr><td><span class="ar">المهمة</span><span class="en">Mission</span><span class="fr">Mission</span></td><td><span class="ar">من 5 إلى 9 طلبات، و6 ملفات جديدة كحد أقصى، وحتى ساعة.</span><span class="en">5–9 requests, up to 6 new files, up to one hour.</span><span class="fr">5 à 9 requêtes, 6 nouveaux fichiers max, une heure max.</span></td></tr>
+      <tr><td><span class="ar">صندوق Docker</span><span class="en">Docker sandbox</span><span class="fr">Bac à sable Docker</span></td><td><span class="ar">بلا إنترنت، وللقراءة فقط، و512 MB، ومعالج واحد، و90 ثانية.</span><span class="en">No network, read-only, 512 MB, 1 CPU, 90 seconds.</span><span class="fr">Sans réseau, lecture seule, 512 Mo, 1 CPU, 90 s.</span></td></tr>
+      <tr><td><span class="ar">ما لا يُكتب أبداً</span><span class="en">Never written</span><span class="fr">Jamais écrit</span></td><td><span class="ar">ملفات الإعدادات، وCSS، وHTML، و<code>.git</code>، و<code>.github</code>، و<code>.env</code>، و<code>node_modules</code>، و<code>setup.py</code>. ولا حذف ولا إعادة تسمية.</span><span class="en">Config, CSS, HTML, <code>.git</code>, <code>.github</code>, <code>.env</code>, <code>node_modules</code>, <code>setup.py</code>; no deletes or renames.</span><span class="fr">Configuration, CSS, HTML, <code>.git</code>, <code>.github</code>, <code>.env</code>, <code>node_modules</code>, <code>setup.py</code> ; ni suppression ni renommage.</span></td></tr>
+      <tr><td><span class="ar">مجلدات ممنوعة للربط</span><span class="en">Folders refused for linking</span><span class="fr">Dossiers refusés</span></td><td><span class="ar">جذر القرص، ومجلد المستخدم كاملاً، ومجلدات النظام، والشبكة، والروابط (junction وsymlink).</span><span class="en">Drive roots, the whole home folder, system folders, network shares, junctions and symlinks.</span><span class="fr">Racines de disque, dossier personnel entier, dossiers système, partages réseau, jonctions et liens.</span></td></tr>
+    </tbody>
+  </table>
+  <div class="note bad"><span class="ar">احفظ ملفاتك المفتوحة في المحرر قبل الكتابة، لأن التعديلات غير المحفوظة لا يراها البرنامج.</span><span class="en">Save files open in your editor before writing: unsaved buffers are invisible to the checks.</span><span class="fr">Enregistrez les fichiers ouverts avant d'écrire : les tampons non enregistrés sont invisibles.</span></div>
+</section>
+
+<!-- 18 -->
+<section id="exit">
+  <h2><span class="ar">رموز الخروج (أوامر workspace)</span><span class="en">Exit codes (workspace commands)</span><span class="fr">Codes de sortie (commandes workspace)</span></h2>
+  <table><tbody>
+    <tr><td>0</td><td><span class="ar">نجاح</span><span class="en">Success</span><span class="fr">Succès</span></td></tr>
+    <tr><td>3</td><td><span class="ar">مدخل غير صالح</span><span class="en">Invalid input</span><span class="fr">Entrée invalide</span></td></tr>
+    <tr><td>4</td><td><span class="ar">تعارض: شيء تغيّر، أو انتهت المعاينة</span><span class="en">Conflict: something changed or the preview expired</span><span class="fr">Conflit : changement ou aperçu expiré</span></td></tr>
+    <tr><td>5</td><td><span class="ar">فشل التحقق، والكتابة ممنوعة</span><span class="en">Verification failed; write blocked</span><span class="fr">Vérification échouée ; écriture bloquée</span></td></tr>
+    <tr><td>6</td><td><span class="ar">إلغاء أو رفض</span><span class="en">Cancelled or denied</span><span class="fr">Annulé ou refusé</span></td></tr>
+    <tr><td>7</td><td><span class="ar">يلزم الاستعادة (recover)</span><span class="en">Recovery required</span><span class="fr">Récupération requise</span></td></tr>
+  </tbody></table>
+</section>
+
+<!-- 19 -->
+<section id="trouble">
+  <h2><span class="ar">حل المشاكل</span><span class="en">Troubleshooting</span><span class="fr">Dépannage</span></h2>
+  <table>
+    <thead><tr><th><span class="ar">الرسالة</span><span class="en">Message</span><span class="fr">Message</span></th><th><span class="ar">الحل</span><span class="en">Fix</span><span class="fr">Solution</span></th></tr></thead>
+    <tbody>
+      <tr><td>Docker is unavailable</td><td><span class="ar">شغّل Docker Desktop وانتظر «Engine running».</span><span class="en">Start Docker Desktop and wait for “Engine running”.</span><span class="fr">Lancez Docker Desktop et attendez « Engine running ».</span></td></tr>
+      <tr><td>ModuleNotFoundError</td><td><span class="ar">أضف المكتبة إلى <code>requirements.txt</code> ثم <code>workspace refresh</code> و<code>deps --build</code>.</span><span class="en">Add the package to <code>requirements.txt</code>, then <code>workspace refresh</code> and <code>deps --build</code>.</span><span class="fr">Ajoutez le paquet à <code>requirements.txt</code>, puis <code>workspace refresh</code> et <code>deps --build</code>.</span></td></tr>
+      <tr><td>Changed on disk</td><td><code>islam space orchestrator workspace refresh PROJECT_ID</code></td></tr>
+      <tr><td>Recovery required</td><td><code>islam space orchestrator workspace recover PROJECT_ID</code></td></tr>
+      <tr><td>Pair this dashboard</td><td><code>islam space orchestrator workspace pair</code></td></tr>
+      <tr><td>Run Islam space orchestrator login first</td><td><code>islam space orchestrator login</code></td></tr>
+      <tr><td>Disk writes need an interactive terminal</td><td><span class="ar">شغّل الأمر بنفسك في PowerShell واكتب عبارة التأكيد.</span><span class="en">Run it yourself in PowerShell and type the confirmation.</span><span class="fr">Lancez-le vous-même dans PowerShell et tapez la confirmation.</span></td></tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- 20 -->
+<section id="example">
+  <h2><span class="ar">مثال حقيقي: Math Agent</span><span class="en">Real example: Math Agent</span><span class="fr">Exemple réel : Math Agent</span></h2>
+  <ol class="steps">
+    <li><span class="ar">ربط <code>E:\Math Agent</code>: قُرئ 166 ملفاً، واستُبعدت ملفات الأسرار.</span><span class="en">Linked <code>E:\Math Agent</code>: 166 files; secrets excluded.</span><span class="fr">Liaison de <code>E:\Math Agent</code> : 166 fichiers ; secrets exclus.</span></li>
+    <li><span class="ar">بناء صندوق المكتبات خلال 142 ثانية، ثم اختبار المشروع قبل أي تغيير. اكتُشف خطأ حقيقي: مكتبة <code>markdown</code> ناقصة من <code>requirements.txt</code>. بعد إصلاحه نجحت <b>10 من 10</b>.</span><span class="en">Package image built in 142 s; baseline tests revealed a real bug (missing <code>markdown</code> requirement). After the fix: <b>10/10</b>.</span><span class="fr">Image construite en 142 s ; les tests initiaux ont révélé un vrai bug (<code>markdown</code> manquant). Après correction : <b>10/10</b>.</span></li>
+    <li><span class="ar">مهمة ذكاء اصطناعي: 6 طلبات بتكلفة 0.0035 دولار. أُنشئ <code>step_checker.py</code> و5 اختبارات.</span><span class="en">AI mission: 6 requests, USD 0.0035; created <code>step_checker.py</code> and 5 tests.</span><span class="fr">Mission IA : 6 requêtes, 0,0035 USD ; création de <code>step_checker.py</code> et 5 tests.</span></li>
+    <li><span class="ar">في الصندوق نجحت <b>15 من 15</b>، وبوابة الجودة 88/100 PASS. ثم الكتابة من الويب.</span><span class="en">Sandbox: <b>15/15</b>, quality 88/100 PASS. Written from the web.</span><span class="fr">Bac à sable : <b>15/15</b>, qualité 88/100 PASS. Écrit depuis le web.</span></li>
+    <li><span class="ar">تحقق مستقل: <b>588 من 588</b> ملفاً لم يتغير، والجديد ملفان فقط، والاختبارات من المجلد الحقيقي 15 من 15.</span><span class="en">Independent check: <b>588/588</b> existing files unchanged, only 2 new files; tests from the real folder 15/15.</span><span class="fr">Vérification indépendante : <b>588/588</b> fichiers inchangés, 2 nouveaux ; tests depuis le dossier réel 15/15.</span></li>
+  </ol>
+  <div class="term-title">step_checker on student work (real output)</div>
+<pre class="term">correct linear          -> valid: true,  answer_correct: true
+sign slip in step 2     -> <span class="r">valid: false, first_error_step: 2</span>
+quadratic by factoring  -> valid: true,  solutions: ["2", "3"]
+lost a root dividing x  -> <span class="r">valid: false, first_error_step: 2</span>, solutions: ["0", "4"]</pre>
+  <figure><a href="img/14-mobile-rollback.jpg"><img src="img/14-mobile-rollback.jpg" alt="Mobile" loading="lazy" style="max-width:300px"></a><figcaption><span class="ar">الواجهة تعمل على شاشة الهاتف أيضاً.</span><span class="en">The dashboard also works at phone width.</span><span class="fr">Le tableau de bord fonctionne aussi sur mobile.</span></figcaption></figure>
+</section>
+
+<!-- 21 -->
+<section id="cheats">
+  <h2><span class="ar">ملخص كل الأوامر</span><span class="en">Command cheat sheet</span><span class="fr">Aide-mémoire des commandes</span></h2>
+<pre class="term"><span class="p">islam space orchestrator</span>                       <span class="c"># console</span>
+<span class="p">islam space orchestrator --web</span>                 <span class="c"># web dashboard</span>
+<span class="p">islam space orchestrator login | logout</span>
+<span class="p">islam space orchestrator projects | history | status [RUN]</span>
+<span class="p">islam space orchestrator run --repo PATH | --project ID [--all] [--full] [--model] [--goal TEXT]</span>
+<span class="p">islam space orchestrator patch | report | gate [RUN]</span>
+<span class="p">islam space orchestrator apply | rollback RUN</span>             <span class="c"># snapshot only</span>
+<span class="p">islam space orchestrator plan ID "goal"</span>
+<span class="p">islam space orchestrator mission ID --action create|approve|list|reject|resume</span>
+<span class="p">islam space orchestrator memory ID --action add|list|forget</span>
+<span class="p">islam space orchestrator graph ID --focus FILE</span>
+<span class="p">islam space orchestrator create "goal" --folder PATH --model</span>
+<span class="p">islam space orchestrator workspace link|status|preview|apply|history|rollback|refresh|recover|unlink|pair|deps</span>
+<span class="p">islam server start|status|logs|restart|stop</span>
+<span class="p">islam admin users|create-user|budget|limit|ban|unban|shutdown|resume|web</span></pre>
+  <p class="ar">لكل أمر شرح مفصّل عبر <code>--help</code>، مثلاً: <code>islam space orchestrator workspace --help</code>.</p>
+  <p class="en">Every command has <code>--help</code>, for example <code>islam space orchestrator workspace --help</code>.</p>
+  <p class="fr">Chaque commande a <code>--help</code>, par exemple <code>islam space orchestrator workspace --help</code>.</p>
+</section>
+
+</main>
+</div>
+
+<script>
+(function () {
+  var dirs = {ar: "rtl", en: "ltr", fr: "ltr"};
+  function set(lang) {
+    document.body.dataset.lang = lang;
+    document.documentElement.lang = lang;
+    document.documentElement.dir = dirs[lang];
+    document.querySelectorAll("[data-set]").forEach(function (b) { b.setAttribute("aria-pressed", String(b.dataset.set === lang)); });
+    try { localStorage.setItem("iso-guide-lang", lang); } catch (e) {}
+  }
+  document.querySelectorAll("[data-set]").forEach(function (b) { b.addEventListener("click", function () { set(b.dataset.set); }); });
+  var saved = null;
+  try { saved = localStorage.getItem("iso-guide-lang"); } catch (e) {}
+  var asked = new URLSearchParams(location.search).get("lang");
+  set(dirs[asked] ? asked : dirs[saved] ? saved : "ar");
+})();
+</script>
+</body>
+</html>

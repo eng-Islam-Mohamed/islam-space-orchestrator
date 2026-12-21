@@ -121,6 +121,17 @@ def report(run: dict) -> Table:
     return table
 
 
+def live_view(out: Console, run: dict):
+    """The agent mesh above the run table while a run is active, when the terminal is large enough."""
+    from rich.console import Group
+    from .mesh_art import render as mesh
+
+    height = min(22, out.height - 8)
+    if not out.is_terminal or out.width < 60 or height < 15:
+        return report(run)
+    return Group(mesh(run, min(out.width, 132), height, time.time()), report(run))
+
+
 def show_report(out: Console, run: dict):
     out.print(report(run))
     if run.get("nodes"):
@@ -246,12 +257,12 @@ def run_command(
             raise ValueError(f"Project {project!r} was not found.") from None
         trace = engine.start(record["id"], workflow, goal, model, full, plan=plan, background=out.is_terminal and not json_output)
         if not trace["finished"]:
-            with Live(report(trace), console=out, refresh_per_second=8, transient=True) as live:
+            with Live(live_view(out, trace), console=out, refresh_per_second=10, transient=True) as live:
                 try:
                     while not trace["finished"]:
-                        time.sleep(0.18)
+                        time.sleep(0.1)
                         trace = engine.store.run(trace["id"])
-                        live.update(report(trace))
+                        live.update(live_view(out, trace))
                 except KeyboardInterrupt:
                     try:
                         engine.cancel(trace["id"])
@@ -399,7 +410,7 @@ def editor_input():
 
 @orchestrator.command()
 def mission(project:str,action:str="list",key:str="",goal:str="",recipe:str="analysis",
-            model:bool=typer.Option(False,"--model"),full:bool=typer.Option(False,"--full"),pause:bool=typer.Option(False,"--pause"),pipeline:Path|None=None,seconds:int=600,calls:int|None=None):
+            model:bool=typer.Option(False,"--model"),full:bool=typer.Option(False,"--full"),pause:bool=typer.Option(False,"--pause"),pipeline:Path|None=None,seconds:int|None=None,calls:int|None=None):
     """Create, list, edit, approve, reject, resume, discard or replan. --recipe autonomous --model uses paid planning batches on create. Use --key for mission ID."""
     from .missions import transact
     with workspace() as engine:
@@ -417,7 +428,7 @@ def create(goal: str,
            folder: str = typer.Option(..., "--folder", help="Existing local project folder to link and write to."),
            model: bool = typer.Option(False, "--model", help="Allow hosted AI. Sends eligible source in paid batches; uses budget."),
            calls: int | None = typer.Option(None, min=5, help="Hosted request ceiling."),
-           seconds: int = typer.Option(900, min=60, max=3600, help="Active time limit.")):
+           seconds: int | None = typer.Option(None, min=1, help="Optional active time limit in seconds.")):
     """Describe a change. Plan, approve, verify, then confirm the disk write. Three separate decisions."""
     from .workspace_cli import create_flow
     create_flow(goal, folder, model, calls, seconds)

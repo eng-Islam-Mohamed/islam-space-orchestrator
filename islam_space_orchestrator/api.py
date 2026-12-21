@@ -31,7 +31,7 @@ class ProjectEdit(BaseModel):
 
 
 class MissionInput(BaseModel):
-    seconds:int=600
+    seconds:int|None=None
     calls:int | None=None
     op:str="list"
     key:str=""
@@ -220,7 +220,7 @@ def attach_disk(app: FastAPI, engine: Engine, container: bool):
     import secrets
     import time
     from .workspace import Workspace
-    from .workspace.models import CommitInput, PairInput, PreviewInput, RefreshInput, RollbackPreviewInput
+    from .workspace.models import CommitInput, LinkInput, PairInput, PreviewInput, RefreshInput, RollbackPreviewInput
 
     disk = Workspace(engine.store)
     sessions: dict[str, float] = {}
@@ -310,5 +310,16 @@ def attach_disk(app: FastAPI, engine: Engine, container: bool):
     def disk_recover(pid: str, request: Request):
         guard(request)
         return disk.recover(pid)
+
+    # The local server reads the folder itself. A paired session is required, and linking only reads.
+    @app.post("/api/workspace/inspections")
+    def disk_inspect(data: LinkInput, request: Request):
+        guard(request)
+        return disk.inspect(data.path)
+
+    @app.post("/api/workspace/links")
+    def disk_link(data: LinkInput, request: Request):
+        guard(request)
+        return disk.link(data.path)
 
 

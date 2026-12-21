@@ -9,7 +9,7 @@ import time
 from . import analysis, quality, plans
 from .runners import verify
 from .access import MODEL
-from .hosted import Hosted, IncompleteResponse
+from .hosted import Hosted, IncompleteResponse, InterruptedStage
 from .sources import checked_files, language
 from .store import Store, new_id, now
 
@@ -173,7 +173,8 @@ class Engine:
         run["status"] = "running"
 
         def checkpoint():
-            if run.get("active_seconds",0)+time.monotonic()-started >= run.get("limits",{}).get("seconds",float("inf")):
+            duration = run.get("limits", {}).get("seconds")
+            if duration is not None and run.get("active_seconds",0)+time.monotonic()-started >= duration:
                 raise ValueError("Mission time limit reached.")
             if cancel.is_set():
                 raise Cancelled()
@@ -199,6 +200,7 @@ class Engine:
         workflow = run["workflow"]
         changes = {}
         issues = []
+        advisories = []  # Partial agent results: reported, but they never discard a verified candidate.
         try:
             if "candidate" in run:
                 changes=run.pop("candidate")
@@ -261,26 +263,47 @@ class Engine:
                             try:
                                 task.result()
                             except IncompleteResponse as error:
-                                issues.append(str(error))
+                                # An interrupted worker leaves an unconfirmed hold at the gateway: stop paid stages.
+                                serious = run.get("planner") or isinstance(error, InterruptedStage)
+                                (issues if serious else advisories).append(str(error))
                                 event(stage,"blocked",str(error))
                             except ValueError as error:
-                                errors.append((stage,error))
+                                # A refused or unavailable agent keeps the other agents' results.
+                                # Only an approved mission plan stops, because its outputs are required.
+                                if run.get("planner"):
+                                    errors.append((stage,error))
+                                else:
+                                    advisories.append(f"{stage}: {error}")
                                 event(stage,"blocked",str(error))
                             else:
                                 stats = run["coverage"][stage]
-                                event(stage,"completed",f"{stats['eligible']} source files in {stats['completed']} batches")
+                                gaps = stats.get("gaps", [])
+                                scope = (f"Reviewed the {stats['reviewed']} highest-priority of {stats['eligible']} source files"
+                                         " (set ISLAM_REVIEW_BATCHES=0 to review all)" if stats.get("skipped")
+                                         else f"{stats['eligible']} source files")
+                                event(stage,"completed",f"{scope} in {stats['completed']} batches"
+                                      + (f", {len(gaps)} skipped: " + "; ".join(gaps)[:600] if gaps else ""))
                                 event(stage,"completed",run["ai_notes"][stage])
                         if errors:
                             current_stage, error = errors[0]
                             raise error
                 fix=plans.enabled(stages.get("repair"),run["findings"])
                 generate=plans.enabled(stages.get("tests"),run["findings"])
+                if issues and (fix or generate):
+                    if fix:
+                        event("repair", "skipped", "Incomplete review. No edits requested.")
+                    if generate:
+                        event("tests", "skipped", "Checking original files without generated tests.")
+                    fix = generate = False
                 if fix or generate:
                     begin("repair","Preparing a candidate in the workspace snapshot")
                     if fix:
                         try:
                             changes=ai.ask("implement" if run.get("planner") else "repair",files) if ai else analysis.local_patch(files)
-                        except IncompleteResponse as error:
+                        except (IncompleteResponse, ValueError) as error:
+                            if run.get("planner") and not isinstance(error, IncompleteResponse):
+                                raise
+                            changes = {}
                             issues.append(str(error))
                             event("repair", "blocked", str(error))
                             generate = False
@@ -292,10 +315,16 @@ class Engine:
                     if generate and (ai or not fix or run["plan"]["name"]!="repair"):
                         checkpoint()
                         current_stage = "tests"
+                        if ai:
+                            ai.changed = [path for path, value in changes.items() if files.get(path) != value]
                         try:
                             tests=ai.ask("tests",{**files,**changes}) if ai else analysis.syntax_test({**files,**changes})
-                        except IncompleteResponse as error:
-                            issues.append(str(error))
+                        except (IncompleteResponse, ValueError) as error:
+                            if run.get("planner"):
+                                if not isinstance(error, IncompleteResponse):
+                                    raise
+                                issues.append(str(error))
+                            # Without a planner, generated tests are optional: keep the repair and continue.
                             tests = {}
                             event("tests", "blocked", str(error))
                         if run.get("planner") and not issues and not tests:raise ValueError("No new approved regression tests generated.")
@@ -337,14 +366,27 @@ class Engine:
             checkpoint()
             combined = checked_files({**files, **changes})
             candidate_checks = verify(combined, run["tests_requested"]) if changes else original_checks
-            while changes and any(item["status"] == "failed" for item in candidate_checks) and run["attempts"] < run["plan"]["max_attempts"]:
+            # Retry only regressions: checks the candidate fails that the original passed or did not have.
+            # A suite that already failed before any change is reported, not "repaired" by rewriting code.
+            # Syntax checks are per file and always worth retrying; only test suites can fail for outside reasons.
+            failed_before = {item["name"] for item in original_checks
+                             if item["status"] == "failed" and item["name"] not in files}
+            def regressions(checks):
+                return [item for item in checks if item["status"] == "failed" and item["name"] not in failed_before]
+            while changes and regressions(candidate_checks) and run["attempts"] < run["plan"]["max_attempts"]:
                 checkpoint()
-                feedback = "\n".join(f"{item['name']}: {item['output']}" for item in candidate_checks
-                                     if item["status"] == "failed")
+                if ai:
+                    ai.changed = [path for path, value in changes.items() if files.get(path) != value]
+                feedback = "\n".join(f"{item['name']}: {item['output']}" for item in regressions(candidate_checks))
                 if run["model"] == "local" and fix:
                     correction = analysis.local_patch(combined)
                 elif run["model"] != "local":
-                    correction = ai.ask(f"retry{run['attempts']}", combined, feedback)
+                    try:
+                        correction = ai.ask(f"retry{run['attempts']}", combined, feedback)
+                    except (IncompleteResponse, ValueError) as error:
+                        # Keep the reviewed candidate for the user. A failed correction never discards it.
+                        event("repair", "blocked", f"Correction attempt incomplete ({error}). Kept the previous candidate.")
+                        break
                 else:
                     break
                 correction = {path: value for path, value in correction.items() if combined.get(path) != value}
@@ -376,18 +418,29 @@ class Engine:
                 event("verify", "running", "Reviewing candidate and local checks")
                 current_stage = "judge"
                 context = "Repair incomplete. Evaluate original source only. " if issues else ""
-                ai.ask("judge", combined, context + str(run["metrics"]))
-                event("judge", "completed", run["ai_notes"]["judge"])
+                try:
+                    ai.ask("judge", combined, context + str(run["metrics"]))
+                except (IncompleteResponse, ValueError) as error:
+                    # The judge is advisory. Keep the verified candidate instead of discarding it.
+                    (issues if run.get("planner") else advisories).append(f"judge: {error}")
+                    event("judge", "blocked", str(error))
+                else:
+                    event("judge", "completed", run["ai_notes"]["judge"])
             elif "judge" in stages:
                 event("judge","skipped","Hosted judge disabled or condition not met")
             missing_suite=run.get("planner") and run["tests_requested"] and any(item["status"]=="skipped" for item in candidate_checks)
-            run["status"] = "needs_review" if failed or blocked or missing_suite or issues else "completed"
+            # An agent that could not finish never reports "completed", but its partial results are kept.
+            run["status"] = "needs_review" if failed or blocked or missing_suite or issues or advisories else "completed"
             run["quality"] = quality.evaluate(run)
-            run["quality"]["reasons"][:0] = issues
+            run["quality"]["reasons"][:0] = issues + advisories
+            already = failed - len(regressions(candidate_checks))
             event("verify", "failed" if failed else "blocked" if blocked else "completed",
-                  f"{passed} passed, {failed} failed, {blocked} blocked")
+                  f"{passed} passed, {failed} failed, {blocked} blocked"
+                  + (f". {already} of the failures already failed before any change." if already else ""))
             if issues:
-                event("summary","blocked",issues[0]+" Original files checked. No changes applied.")
+                event("summary","blocked",issues[0]+" Local checks recorded. No changes applied.")
+            elif advisories:
+                event("summary","completed","All results kept. Notes: " + "; ".join(advisories)[:600])
         except IncompleteResponse as error:
             run["status"] = "needs_review"
             run["changes"] = []

@@ -68,7 +68,7 @@ def transact(
     recipe="analysis",
     plan=None,
     pause=False,
-    seconds=600,
+    seconds=None,
     calls=None,
 ):
     store = engine.store
@@ -83,11 +83,10 @@ def transact(
         )
 
     if (
-        type(seconds) != int
-        or not 1 <= seconds <= 3600
+        (seconds is not None and (type(seconds) != int or seconds < 1))
         or (calls is not None and (type(calls) != int or calls < 0))
     ):
-        raise ValueError("Use 1–3600 seconds and a nonnegative optional call budget.")
+        raise ValueError("Use an optional positive duration and a nonnegative optional call budget.")
     if op == "create":
         if recipe not in ("analysis", "notifications", "inventory", "autonomous"):
             raise ValueError("Unknown mission type")

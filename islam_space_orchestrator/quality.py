@@ -38,9 +38,12 @@ def evaluate(run, minimum=80):
         reasons.append("Failed or blocked verification")
     if not any(c["status"]=="passed" for c in after):
         reasons.append("No successful checks")
-    if run["tests_requested"] and not any(c["status"]=="passed" and c["name"] in
-            {"Python tests","JavaScript tests","Java Maven tests","C make test"} for c in after):
-        reasons.append("Requested isolated suite did not pass")
+    suites = {"Python tests","JavaScript tests","Java Maven tests","C make test"}
+    if run["tests_requested"] and not any(c["status"]=="passed" and c["name"] in suites for c in after):
+        if any(c["name"] in suites for c in after):
+            reasons.append("Requested isolated suite did not pass")
+        else:
+            reasons.append("This project has no supported test suite. Only syntax checks ran")
     return {"before":score(first,run["checks"]["before"]), "after":value,
             "minimum":minimum,"passed":not reasons,"reasons":reasons}
 

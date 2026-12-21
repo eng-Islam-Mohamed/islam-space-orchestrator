@@ -5,6 +5,7 @@ from datetime import datetime
 import os
 from pathlib import Path
 import sys
+import time
 from time import monotonic
 import webbrowser
 
@@ -122,6 +123,18 @@ class StageTile(Static):
         return result
 
 
+class AgentMesh(Static):
+    """Live drawing of the agents and the messages between them. Redrawn from the run on each tick."""
+
+    def __init__(self, **kwargs):
+        super().__init__("", **kwargs)
+        self.run = None
+
+    def render(self) -> Text:
+        from .mesh_art import render as draw
+        return draw(self.run, self.size.width, self.size.height, time.time(), motion=self.app.motion)
+
+
 class ConsoleDialog(ModalScreen):
     BINDINGS = [("escape", "dismiss_console", "Close")]
 
@@ -222,7 +235,7 @@ class Terminal(App):
         ("5", "section('history')", "History"), ("6", "section('settings')", "Settings"),
         ("7", "section('code')", "Code Studio"), ("8", "section('disk')", "Disk"),
         ("0,q", "section('exit')", "Exit"), ("b", "browser", "Open dashboard"),
-        ("d", "diff", "View diff"), ("escape", "cancel_run", "Cancel run"),
+        ("d", "diff", "View diff"), ("m", "toggle_mesh", "Agent mesh"), ("escape", "cancel_run", "Cancel run"),
     ]
     CSS_PATH = "terminal.tcss"
 
@@ -253,6 +266,7 @@ class Terminal(App):
         self.pipeline_frame = None
         self.progress_from = 0.0
         self.progress_started = 0.0
+        self.mesh_choice: bool | None = None  # None: show the mesh while a run is active.
 
     def artwork(self, identifier: str, filename: str, fallback) -> Widget:
         if self.image_widget is None:
@@ -309,6 +323,8 @@ class Terminal(App):
                 with Horizontal(id="evidence"):
                     with panel("log-panel", "▤ Live Logs"):
                         yield RichLog(id="stream", wrap=True, markup=False, highlight=False)
+                    with panel("mesh-panel", "◈ Agent Mesh  [M]"):
+                        yield AgentMesh(id="mesh")
                     with panel("summary-panel", "≡ Project Summary"):
                         yield Static("", id="summary")
         yield Static("", id="verdict")
@@ -321,6 +337,7 @@ class Terminal(App):
         self.query_one("#menu-run", Button).focus()
         if self.motion:
             self.set_interval(PIPELINE_FRAME_INTERVAL, self.paint_pipeline)
+            self.set_interval(0.1, self.tick_mesh)
             self.push_screen(LaunchScreen(), lambda _: self.refresh_state())
 
     def on_resize(self, event):
@@ -382,6 +399,17 @@ class Terminal(App):
                 self.action_section("repository")
             else:
                 self.push_screen(ConsoleDialog("run", workflow), lambda _: self.refresh_state())
+
+    def action_toggle_mesh(self):
+        if isinstance(self.screen, ModalScreen):
+            return
+        self.mesh_choice = not self.screen.has_class("meshing")
+        self.state_key = None
+        self.refresh_state()
+
+    def tick_mesh(self):
+        if self.screen_stack and not isinstance(self.screen, ModalScreen) and self.screen.has_class("meshing"):
+            self.query_one("#mesh", AgentMesh).refresh()
 
     def action_browser(self):
         webbrowser.open(f"{self.url}/?run={self.run_id}" if self.run_id else self.url)
@@ -450,6 +478,12 @@ class Terminal(App):
         self.pipeline_key = pipeline
         self.pipeline_run_id = self.run_id
         self.paint_pipeline()
+        mesh = self.query_one("#mesh", AgentMesh)
+        mesh.run = run
+        visible = self.mesh_choice if self.mesh_choice is not None else bool(run and not run["finished"])
+        self.screen.set_class(visible, "meshing")
+        if not self.motion:
+            mesh.refresh()
         signature = (self.run_id, self.project_id, self.mode, self.size.width, self.size.height < 30,
                      self.query_one("#progress", Static).size.width, self.query_one("#pipeline-title", Static).size.width,
                      len(run["events"]) if run else 0,
@@ -477,7 +511,7 @@ class Terminal(App):
         banner.set_class(status in {"needs_review", "failed", "cancelled"}, "attention")
         banner.set_class(status in {"ready", "running", "queued"}, "active")
         banner.update(Text.assemble((f"✓  {finish}" if status == "completed" else f"●  {finish}", f"bold {color}"),
-                                   ("  │  ", DIM), ("[B] Web dashboard   [D] Changes", CYAN),
+                                   ("  │  ", DIM), ("[B] Web dashboard   [D] Changes   [M] Agent mesh", CYAN),
                                    ("   │   ", DIM), (f"Total time: {elapsed:.2f}s", CYAN)))
 
     def progress_fill(self, now: float) -> float:
@@ -563,7 +597,8 @@ class Terminal(App):
             if "ai_cost" in run:
                 stream.write(Text(f"Hosted AI  {run['model_calls']} calls  USD {run['ai_cost']:.8f}", CYAN))
                 for stage, stats in run.get("coverage", {}).items():
-                    stream.write(Text(f"{stage}: {stats['eligible']} eligible files | {stats['completed']}/{stats['batches']} batches", CYAN))
+                    reviewed = f"{stats['reviewed']} of " if stats.get("skipped") else ""
+                    stream.write(Text(f"{stage}: {reviewed}{stats['eligible']} eligible files | {stats['completed']}/{stats['batches']} batches", CYAN))
                 for stage, note in run["ai_notes"].items():
                     stream.write(Text.assemble((stage.title() + "  ", GOLD), note))
             for finding in run["findings"]:

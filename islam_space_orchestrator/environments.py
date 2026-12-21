@@ -104,7 +104,7 @@ def build(files: dict[str, str]) -> dict:
                        "&& rm -rf /var/lib/apt/lists/*\n")
     try:
         result = subprocess.run(["docker", "build", "--tag", name, "-"], input=dockerfile.encode(),
-                                capture_output=True, timeout=900, creationflags=HIDE_WINDOW)
+                                capture_output=True, timeout=3600, creationflags=HIDE_WINDOW)  # Slow links need time.
     except subprocess.TimeoutExpired:
         raise ValueError("The environment build timed out.") from None
     if result.returncode:

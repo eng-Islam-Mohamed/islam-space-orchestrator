@@ -62,10 +62,12 @@ class DiskDialog(ModalScreen):
         tone = GREEN if status["state"] == "linked" else RED if status["state"] == "recovery_required" else GOLD
         label.update(Text.assemble(("State  ", DIM), (status["label"], f"bold {tone}"), "   ",
                                    (status.get("root", ""), CYAN), "\n", (status.get("detail", ""), DIM)))
+        # Linking stays available so another folder can be linked as a new project at any time.
         linked = status["state"] != "snapshot_only"
-        self.query_one("#disk-path", Input).display = not linked
-        self.query_one("#disk-inspect", Button).display = not linked
-        self.query_one("#disk-link", Button).display = not linked
+        self.query_one("#disk-path", Input).placeholder = ("Link another folder: absolute path, e.g. D:\\Projects\\shop" if linked
+                                                           else "Absolute folder path to link, e.g. D:\\Projects\\shop")
+        self.query_one("#disk-link", Button).disabled = not self.found
+        self.query_one("#disk-preview", Button).display = linked
         self.query_one("#disk-preview", Button).disabled = not (status["eligible"] and app.run_id)
         self.query_one("#disk-refresh", Button).display = status["state"] in {"changed_on_disk", "snapshot_edited"}
         self.query_one("#disk-recover", Button).display = status["state"] == "recovery_required"
@@ -116,7 +118,13 @@ class DiskDialog(ModalScreen):
             elif key == "disk-link" and self.found:
                 status = await asyncio.to_thread(self.space.link, self.found["root"])
                 app.project_id, app.run_id = status["project_id"], None
-                self.say("Linked. Run an analysis, then preview it on disk.", GREEN)
+                self.found = None
+                self.query_one("#disk-path", Input).value = ""
+                link = self.query_one("#disk-link", Button)
+                link.label, link.disabled = "Link this folder", True
+                verb = "Already linked. Selected" if status.get("existing") else "Linked"
+                self.say(f"{verb} {status.get('name') or status.get('root', '')} as project {status['project_id']}. "
+                         "Press 1 to run an analysis, then preview it on disk.", GREEN)
             elif key == "disk-preview" and app.run_id:
                 self.say("Verifying the exact candidate…", DIM)
                 self.show(await asyncio.to_thread(self.space.preview, app.run_id))

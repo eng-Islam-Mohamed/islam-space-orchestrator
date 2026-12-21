@@ -288,7 +288,7 @@ def pair():
 
 
 @guarded
-def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds: int):
+def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds: int | None):
     """Plan, approve, run, preview and write: three explicit decisions, never one."""
     from .cli import show_report
     from .missions import transact
@@ -321,7 +321,7 @@ def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds:
         console.print(Text("Stages   " + " → ".join(n["stage"] for n in mission["plan"]["nodes"])))
         console.print(Text("Reads    " + ", ".join(mission["focus"])))
         console.print(Text("Creates  " + (", ".join(mission["outputs"]) or "none")))
-        console.print(Text(f'Limits   {mission["limits"]["calls"] if mission["limits"]["calls"] is not None else "account-limited"} requests · {mission["limits"]["seconds"]}s · '
+        console.print(Text(f'Limits   {mission["limits"]["calls"] if mission["limits"]["calls"] is not None else "account-limited"} requests · {str(mission["limits"]["seconds"]) + "s" if mission["limits"]["seconds"] else "no deadline"} · '
                            f'planning cost USD {mission.get("actual_cost", 0):.6f}'))
         if not docker:
             console.print(Text("Docker is unavailable. New tests cannot run, so the final disk write will be "

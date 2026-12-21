@@ -60,7 +60,8 @@ def parse_tree(kind, text):
 
 def index(path, text):
     kind = "TSX" if path.lower().endswith(".tsx") else language(path)
-    if kind in {"CSS", "HTML"}:
+    if kind not in {"C", "Java", "JavaScript", "TypeScript", "TSX"}:
+        # Languages without a bundled grammar are reviewed by the agents but not indexed symbol by symbol.
         return dict(symbols=[], calls=[], imports=[], incomplete=True)
     tree = parse_tree(kind, text)
     symbols, calls, imports = [], [], []

@@ -156,12 +156,18 @@ class Workspace:
         with self.store.connection(write=True) as db:
             for item in journal.bindings(db):
                 other = Path(item["root"])
+                if item["state"] == "linked" and item["identity"] == ident and os.path.normcase(str(other)) == os.path.normcase(str(root)):
+                    existing = item["project"]
+                    break
                 if item["state"] == "linked" and (item["identity"] == ident or policy.inside(root, other)
                                                   or policy.inside(other, root)):
                     raise Conflict(f"This folder overlaps linked project {item['project']}. Unlink it first.")
-            Store.write(db, "projects", record)
-            journal.put(db, "ws_bindings", binding, project=record["id"])
-        return self.status(record["id"])
+            else:
+                existing = None
+                Store.write(db, "projects", record)
+                journal.put(db, "ws_bindings", binding, project=record["id"])
+        # The same folder linked again selects its existing project instead of failing.
+        return {**self.status(existing or record["id"]), "existing": bool(existing)}
 
     def status(self, project: str) -> dict:
         record = self.store.project(project)

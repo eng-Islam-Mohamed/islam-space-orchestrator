@@ -31,8 +31,7 @@ def test_seven_roles_share_one_job(tmp_path, monkeypatch):
     assert r["status"] == "completed" and r["model_calls"] == 7
     assert r["ai_cost"] == pytest.approx(.0007)
     assert len({j for j,s in trace}) == 1
-    assert {s for j,s in trace[:2]} == {"review", "security"}
-    assert {s for j,s in trace[2:4]} == {"performance", "architecture"}
+    assert {s for j,s in trace[:4]} == {"review", "security", "performance", "architecture"}
     assert [s for j,s in trace[4:]] == ["repair","tests","judge"]
     assert {c["path"]:c["after"] for c in r["changes"]} == {"sum.py":"n=2","tests/test_sum.py":"assert True"}
     assert "test-token" not in json.dumps(r)
@@ -51,8 +50,9 @@ def test_budget_denial_stops_run(tmp_path, monkeypatch):
     monkeypatch.setattr(access, "credential", lambda: "test-token")
     monkeypatch.setattr(access, "request", deny)
     r = run_job(tmp_path)
-    assert r["status"] == "failed" and r["model_calls"] == 1
-    assert r["events"][-1]["message"] == "budget_limit"
+    # One refused call stops further paid calls; the run keeps local results and names the reason.
+    assert r["status"] == "needs_review" and r["model_calls"] == 1
+    assert any("budget_limit" in event["message"] for event in r["events"])
 
 
 def test_create_user_arguments(monkeypatch):
@@ -90,3 +90,63 @@ def test_incomplete_fixer_holds_writes_and_preserves_reviews(tmp_path, monkeypat
     assert r["checks"]["after"] == r["checks"]["before"] != []
     assert r["coverage"]["repair"]["retries"] == 1
     assert len(r["ai_notes"]) == 5 and r["events"][-1]["status"] == "blocked"
+
+
+@pytest.mark.parametrize("stop", ["review", "repair", "judge"])
+def test_worker_limit_preserves_independent_work(tmp_path, monkeypatch, stop):
+    from io import BytesIO
+    from urllib.error import HTTPError
+
+    trace = []
+    class Gateway:
+        def open(self, req, **kwargs):
+            stage = json.loads(req.data)["stage"]
+            trace.append(stage)
+            if stage == stop:
+                raise HTTPError(req.full_url, 546, "worker limit", {}, BytesIO(b"{}"))
+            if stop == "review" and stage == "judge":
+                raise HTTPError(req.full_url, 403, "busy", {}, BytesIO(b'{"error":"busy"}'))
+            return BytesIO(json.dumps(dict(content='{"files":{}}', cost=.0001, tokens=1)).encode())
+
+    monkeypatch.setenv("ISLAM_ORCHESTRATOR_HOME", str(tmp_path / "home"))
+    monkeypatch.setattr(access, "credential", lambda: "iso_usr_" + "0"*64)
+    monkeypatch.setattr(access, "build_opener", lambda *a: Gateway())
+    r = run_job(tmp_path)
+    assert r["status"] == "needs_review" and not r["quality"]["passed"]
+    assert r["usage_unconfirmed"] and not r["changes"] and trace.count(stop)==1
+    assert r["nodes"][stop] == "blocked" and "546" in r["events"][-1]["message"]
+    assert {"performance","architecture","security"} <= r["ai_notes"].keys()
+    assert r["checks"]["after"] and "judge" in trace
+    if stop == "review":
+        assert "repair" not in trace and "tests" not in trace
+
+
+def test_long_wait_recovers_only_by_polling(monkeypatch):
+    from islam_space_orchestrator.hosted import Hosted
+    elapsed, calls = [], []
+    ticket = "a"*36
+    def gateway(op, **kwargs):
+        calls.append(op)
+        if op == "infer":
+            return {"pending":ticket}
+        assert kwargs == {"token":"fixture", "ticket":ticket}
+        if len(calls) in (3, 8):
+            raise access.InferenceError("worker_limit", {})
+        if sum(elapsed) < 1000:
+            return {"pending":ticket}
+        return {"content":"review ok", "tokens":10, "cost":.0001}
+    monkeypatch.setattr(access, "credential", lambda: "fixture")
+    monkeypatch.setattr(access, "request", gateway)
+    monkeypatch.setattr(access.time, "sleep", elapsed.append)
+    ai = Hosted(dict(model_calls=0,findings=[],goal="review"))
+    ai.ask("review", {"main.py":"x=1"})
+    assert calls.count("infer")==1 and set(calls[1:])=={"poll"}
+    assert ai.run["model_calls"]==1 and ai.run["ai_notes"]["review"]=="review ok"
+
+
+def test_poll_respects_explicit_cancel(monkeypatch):
+    def cancel():
+        raise RuntimeError("cancelled")
+    monkeypatch.setattr(access, "request", lambda *a,**kw: pytest.fail("unexpected request"))
+    with pytest.raises(RuntimeError, match="cancelled"):
+        access.wait_for_result({"pending":"b"*36}, "fixture", cancel)

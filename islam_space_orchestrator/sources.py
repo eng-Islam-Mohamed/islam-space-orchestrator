@@ -27,14 +27,32 @@ LANGUAGES = {
     ".tsx": "TypeScript",
     ".c": "C",
     ".h": "C",
+    ".dart": "Dart",
+    ".go": "Go",
+    ".rs": "Rust",
+    ".php": "PHP",
+    ".kt": "Kotlin",
+    ".kts": "Kotlin",
+    ".swift": "Swift",
+    ".rb": "Ruby",
+    ".cpp": "C++",
+    ".cc": "C++",
+    ".cxx": "C++",
+    ".hpp": "C++",
+    ".cs": "C#",
+    ".vue": "Vue",
+    ".svelte": "Svelte",
+    ".scala": "Scala",
 }
 SUPPORT = {".json", ".toml", ".yaml", ".yml", ".md", ".txt", ".xml", ".gradle", ".lock"}
 BUILD_FILES = {"makefile", "dockerfile", "cmakelists.txt", "pytest.ini", "setup.cfg", "tox.ini"}
 SKIP_DIRS = {
     ".git", ".hg", ".svn", ".venv", "venv", "node_modules", "__pycache__",
     ".pytest_cache", ".orchestrator", "graphify-out", "dist", "build", "target",
-    "vendor", ".gradle", ".idea", ".next",
+    "vendor", ".gradle", ".idea", ".next", ".dart_tool",
 }
+# Minified bundles are third-party output, not reviewable source.
+MINIFIED = re.compile(r"\.min\.(?:js|mjs|cjs|css)$", re.I)
 DEVICE = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)", re.I)
 # OAuth tokens, client secrets and service-account keys never enter a snapshot.
 SECRET_FILE = re.compile(r"^(?:client_secret.*|credentials.*|token(?:\..*)?|.*service[-_]?account.*)\.json$", re.I)
@@ -74,7 +92,7 @@ def allowed(path: str) -> bool:
     if name.startswith(".env") or name in {
         "credentials.json", "secrets.json", "secrets.yaml", "secrets.yml",
         "id_rsa", "id_ed25519",
-    } or SECRET_FILE.match(name):
+    } or SECRET_FILE.match(name) or MINIFIED.search(name):
         return False
     return bool(language(path) or PurePosixPath(path).suffix.lower() in SUPPORT or name in BUILD_FILES)
 

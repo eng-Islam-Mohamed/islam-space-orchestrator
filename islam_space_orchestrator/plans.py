@@ -27,7 +27,7 @@ class Plan(Strict):
     schema_version: Literal[1]
     name: str = Field(min_length=1, max_length=70)
     mode: Literal["local", "hosted"] = "local"
-    max_parallel: int = Field(2, ge=1, le=4)
+    max_parallel: int = Field(4, ge=1, le=4)
     max_attempts: int = Field(3, ge=1, le=3)
     nodes: list[Node] = Field(min_length=2, max_length=9)
 

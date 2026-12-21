@@ -24,5 +24,9 @@ class CommitInput(Strict):
     confirm: str = Field(max_length=200)
 
 
+class LinkInput(Strict):
+    path: str = Field(min_length=3, max_length=400)
+
+
 class RefreshInput(Strict):
     replace_snapshot: bool = False

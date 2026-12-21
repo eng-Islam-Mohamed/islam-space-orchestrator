@@ -1,5 +1,6 @@
 """One job per run. The server owns the allowed stages, prices and model."""
 import json
+import os
 import re
 from threading import Lock
 from .packets import apply_edits, assemble, batches, encode, wire_size
@@ -17,6 +18,57 @@ class IncompleteResponse(ValueError):
     """Stop dependent stages and retain prior evidence for human review."""
 
 
+class InterruptedStage(IncompleteResponse):
+    """The gateway did not confirm completion. Never replay the paid request."""
+
+
+DENIALS = {
+    "budget_limit": "Daily AI budget reached (budget_limit). Ask the operator to raise it with islam admin budget, or try again tomorrow (UTC).",
+    "daily_limit": "Daily run quota reached (daily_limit). Ask the operator to raise it with islam admin limit.",
+    "monthly_limit": "Monthly run quota reached (monthly_limit).",
+    "lifetime_limit": "Lifetime run quota reached (lifetime_limit).",
+    "paused": "Hosted AI is paused by the operator (paused).",
+    "busy": "Another AI request from this account is still running (busy). Wait about two minutes and retry.",
+    "expired": "This access token has expired (expired).",
+    "login_required": "Sign in again on this device (login_required).",
+}
+CRITICAL = {"planner", "implement", "repair", "retry1", "retry2", "security"}
+
+
+def effort(stage, size):
+    """Reasoning depth per agent. Critical agents think at max on batches small enough to leave room for the reply.
+    The gateway lowers the level by one on the automatic retry, so a truncated reply still completes."""
+    if stage in CRITICAL:
+        return "max" if size < 12000 else "high"
+    return "high" if stage == "review" else "medium"
+
+
+def review_limit():
+    """Batches per review agent. Large projects review their most informative files first. 0 means no limit."""
+    try:
+        return max(0, int(os.environ.get("ISLAM_REVIEW_BATCHES", "12")))
+    except ValueError:
+        return 12
+
+
+MENTION = re.compile(r"[\w./\[\]-]+\.(?:py|jsx?|tsx?|mjs|cjs|java|c|h|dart|go|rs|php|kts?|swift|rb|cpp|cc|cxx|hpp|cs|vue|svelte|scala)\b")
+
+
+CITE = re.compile(r"(" + MENTION.pattern + r")(?::(\d+)(?:[-–](\d+))?)?")
+
+
+def relevant(notes, selected):
+    """Keep note paragraphs about this batch's files, or about no file at all."""
+    names = {p for p in selected} | {Path(p).name for p in selected}
+    kept = {}
+    for stage, text in notes.items():
+        parts = [part for part in str(text).split("\n\n")
+                 if not (found := MENTION.findall(part)) or any(m in names or Path(m).name in names for m in found)]
+        if parts:
+            kept[stage] = "\n\n".join(parts)[:400]
+    return kept
+
+
 class Hosted:
     def __init__(self, run):
         self.job = run.get("planner",{}).get("job") or uuid4().hex
@@ -31,32 +83,129 @@ class Hosted:
         self.checkpoint = lambda: None
         self.progress = lambda *args: None
         self.sent = set()
+        self.changed = []
         self.denial = None
         run.update(sent=[], coverage={})
 
+    def targets(self, files):
+        """Files the reviews named, plus files with high-severity local findings."""
+        names = {}
+        for path in files:
+            names.setdefault(Path(path).name, []).append(path)
+        found = [x["path"] for x in self.run["findings"] if x["severity"] == "high" and x["path"] in files]
+        clean = re.compile(r"\W*(?:no (?:other )?verified|cannot verify|can't verify|unverified|no issues)", re.I)
+        for text in self.run["ai_notes"].values():
+            reported = "\n\n".join(p for p in str(text).split("\n\n") if not clean.match(p))
+            for mention in MENTION.findall(reported):
+                mention = mention.lstrip("./")
+                if mention in files:
+                    found.append(mention)
+                elif len(names.get(Path(mention).name, [])) == 1:
+                    found.append(names[Path(mention).name][0])
+        return list(dict.fromkeys(found))
+
+    def prioritize(self, items):
+        """Most informative files first: local findings, then widely imported files, then entry points."""
+        rank = {"high": 0, "medium": 1, "low": 2}
+        flagged = {}
+        for x in self.run["findings"]:
+            flagged[x["path"]] = min(flagged.get(x["path"], 3), rank.get(x["severity"], 2))
+        imported = {}
+        for edge in self.run.get("map", {}).get("edges", []):
+            imported[edge["target"]] = imported.get(edge["target"], 0) + 1
+        entry = re.compile(r"(?:^|/)(?:main|index|app|page|layout|route|server|api|auth|middleware)\.\w+$", re.I)
+
+        def key(item):
+            path, text = item
+            return (flagged.get(path, 3), -imported.get(path, 0), not entry.search(path), test_file(path), len(text))
+        return sorted(items, key=key)
+
+    def citations(self, files):
+        """Line ranges the reviews cited per file. None means the file was named without a line."""
+        names = {}
+        for path in files:
+            names.setdefault(Path(path).name, []).append(path)
+        cited = {}
+        for text in self.run["ai_notes"].values():
+            for raw, start, end in CITE.findall(str(text)):
+                raw = raw.lstrip("./")
+                path = raw if raw in files else (names[Path(raw).name][0] if len(names.get(Path(raw).name, [])) == 1 else None)
+                if path:
+                    cited.setdefault(path, []).append((int(start), int(end or start)) if start else None)
+        return cited
+
+    @staticmethod
+    def excerpt(text, spans, margin=60):
+        """The cited regions with surrounding context. Whole file when any mention has no line."""
+        if not spans or None in spans:
+            return text
+        lines = text.splitlines(keepends=True)
+        windows = sorted((max(0, a - margin - 1), min(len(lines), b + margin)) for a, b in spans)
+        merged = [list(windows[0])]
+        for a, b in windows[1:]:
+            if a <= merged[-1][1]:
+                merged[-1][1] = max(merged[-1][1], b)
+            else:
+                merged.append([a, b])
+        if merged == [[0, len(lines)]]:
+            return text
+        return "\n…\n".join("".join(lines[a:b]) for a, b in merged)
+
     def ask(self, stage, files, feedback="", *, notes=None):
         scope = self.run.get("focus") or files
-        paths = dict.fromkeys([*(x["path"] for x in self.run["findings"] if x["path"] in scope), *scope])
-        items = [(p, files[p]) for p in paths if files.get(p) and language(p) and allowed(p)
-                 and not SECRET.search(files[p]) and not SENSITIVE.search(files[p])]
+        if (stage == "tests" or stage.startswith("retry")) and self.changed and not self.run.get("focus"):
+            # Tests and corrections cover the files the repair changed, plus files a failing check names.
+            failing = [m.lstrip("./") for m in MENTION.findall(feedback) if m.lstrip("./") in files]
+            scope = list(dict.fromkeys([*self.changed, *failing]))
+            scope = [p for p in scope if p in files] or files
+        elif (stage in {"repair", "tests"} or stage.startswith("retry")) and not self.run.get("focus"):
+            # Repair only what the reviews and failing checks name. Sending every file wastes calls and time.
+            failing = [m.lstrip("./") for m in MENTION.findall(feedback) if m.lstrip("./") in files]
+            scope = list(dict.fromkeys([*failing, *self.targets(files)])) or files
+        elif stage == "judge" and not self.run.get("focus"):
+            # The judge reviews the proposed changes and what the reviews named, not the whole project again.
+            changed = [c["path"] for c in self.run.get("changes", []) if c["path"] in files]
+            scope = list(dict.fromkeys([*changed, *self.targets(files)])) or files
+        def eligible(scope):
+            paths = dict.fromkeys([*(x["path"] for x in self.run["findings"] if x["path"] in scope), *scope])
+            return [(p, files[p]) for p in paths if files.get(p) and language(p) and allowed(p)
+                    and not SECRET.search(files[p]) and not SENSITIVE.search(files[p])]
+        items = eligible(scope) or (eligible(files) if scope is not files and not self.run.get("focus") else [])
+        if stage == "repair" and not self.run.get("focus"):
+            # Send the cited regions, not whole files. Edits still match against the full original.
+            cited = self.citations(files)
+            items = [(p, self.excerpt(t, cited.get(p))) for p, t in items]
         if not items:
             raise ValueError("No eligible source in the approved scope.")
         reviews = stage in {"review","security","performance","architecture","judge"}
+        prior = self.run["ai_notes"] if notes is None else notes
         context = dict(approved_outputs=self.run.get("outputs",[]), criteria=self.run.get("criteria",""),
                        goal=self.run["goal"][:1200], feedback=feedback[:1200],
-                       notes={k:v[:400] for k,v in (self.run["ai_notes"] if notes is None else notes).items()})
+                       notes={k:v[:400] for k,v in prior.items()})
         warnings = [(x["path"],x["title"]) for x in self.run["findings"][:12]]
         context["warnings"] = warnings if wire_size(warnings) < 3500 else []
         if SECRET.search(encode(context)) or SENSITIVE.search(encode(context)):
             raise ValueError("Hosted input contains a potential secret.")
         edit = not reviews and stage != "planner"
-        total = sum(1 for _ in batches(items, context, edit))
-        info = dict(eligible=len(items), batches=total, completed=0, retries=0)
+        tolerant = reviews or stage in {"repair", "tests"} or stage.startswith("retry")
+        if reviews and stage != "judge" and not self.run.get("focus"):
+            items = self.prioritize(items)
+        groups = list(batches(items, context, edit))
+        limit = review_limit()
+        if reviews and limit and len(groups) > limit:
+            groups = groups[:limit]
+        covered = {path for group in groups for path in group}
+        total = len(groups)
+        info = dict(eligible=len(items), batches=total, completed=0, retries=0, gaps=[],
+                    reviewed=len(covered), skipped=len(items) - len(covered))
         with self.lock:
             self.run["coverage"][stage] = info
         proposals, ranges, advice, reports = {}, {}, [], []
-        for number, selected in enumerate(batches(items, context, edit), 1):
-            payload = dict(context, source=selected, batch=number, batches=total)
+        for number, selected in enumerate(groups, 1):
+            # Only send warnings and notes about files in this batch. Others make the model discuss absent files.
+            local = dict(context, warnings=[w for w in context["warnings"] if w[0] in selected],
+                         notes=relevant(prior, selected))
+            payload = dict(local, source=selected, batch=number, batches=total)
             data = encode(payload)
             if len(data.encode()) > 32000 or wire_size(payload)>35000:
                 raise ValueError("Gateway envelope too large.")
@@ -64,22 +213,35 @@ class Hosted:
                 raise ValueError("Hosted input contains a potential secret.")
             if total > 1:
                 self.progress(stage, number, total)
-            for attempt in range(2):
-                try:
-                    content = self.request(stage, data, selected, number, total, bool(attempt))
-                    if not reviews:
-                        try:
-                            obj = json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$","",content))
-                            if not isinstance(obj,dict) or (edit and not {"files","edits"}.intersection(obj)):
-                                raise ValueError
-                        except ValueError:
-                            raise IncompleteResponse(f"{stage}: invalid JSON response.") from None
-                    break
-                except IncompleteResponse:
-                    if attempt or not edit:
+            try:
+                for attempt in range(2):
+                    try:
+                        content = self.request(stage, data, selected, number, total, bool(attempt))
+                        if not reviews:
+                            try:
+                                obj = json.loads(re.sub(r"^\x60{3}(?:json)?\s*|\s*\x60{3}$","",content))
+                                if not isinstance(obj,dict) or (edit and not {"files","edits"}.intersection(obj)):
+                                    raise ValueError
+                            except ValueError:
+                                raise IncompleteResponse(f"{stage}: invalid JSON response.") from None
+                        break
+                    except InterruptedStage:
                         raise
-                    info["retries"] += 1
-                    data = encode(dict(payload, notes={}, warnings=[], feedback="Return one minimal exact change. Keep JSON short."))
+                    except IncompleteResponse:
+                        # Every batch gets one more try with a shorter request before it is skipped.
+                        if attempt:
+                            raise
+                        info["retries"] += 1
+                        data = encode(dict(payload, notes={}, warnings=[],
+                                           feedback="Return one minimal exact change. Keep JSON short." if edit
+                                           else "Reply briefly: list only verified issues in the supplied files."))
+            except IncompleteResponse as error:
+                # Review batches are advisory and repair batches are independent fragments:
+                # record the gap and keep working on the remaining files.
+                if not tolerant or isinstance(error, InterruptedStage):
+                    raise
+                info["gaps"].append(f"batch {number}/{total} ({', '.join(selected)[:160]}): {error}")
+                continue
             if reviews:
                 reports.append(content)
                 with self.lock:
@@ -87,24 +249,19 @@ class Hosted:
             elif stage == "planner":
                 advice.append(obj)
             else:
-                edits = obj.get("edits", [])
+                saved = ({k: list(v) for k, v in ranges.items()}, dict(proposals))
                 try:
-                    if edits and stage == "tests":
-                        raise ValueError("Test generation may only create files.")
-                    apply_edits(edits, files, selected, ranges)
-                except ValueError as exc:
-                    raise IncompleteResponse(str(exc)) from None
-                whole = obj.get("files", {})
-                if not isinstance(whole,dict):
-                    raise IncompleteResponse("Invalid patch format.")
-                for path,text in whole.items():
-                    if path in selected and selected[path] != files[path]:
-                        raise IncompleteResponse("Cannot replace a file from a fragment.")
-                    if path in proposals and proposals[path] != text:
-                        raise IncompleteResponse("Conflicting proposals from different batches.")
-                    if path not in files or path in selected:
-                        proposals[path] = text
+                    self.collect(stage, obj, files, selected, ranges, proposals)
+                except IncompleteResponse as error:
+                    if not tolerant:
+                        raise
+                    # Drop only this batch's edits. Edits from other batches stay.
+                    ranges.clear(); ranges.update(saved[0]); proposals.clear(); proposals.update(saved[1])
+                    info["gaps"].append(f"batch {number}/{total} ({', '.join(selected)[:160]}): {error}")
+                    continue
             info["completed"] += 1
+        if tolerant and not info["completed"]:
+            raise IncompleteResponse(info["gaps"][0] if info["gaps"] else f"{stage}: no batch completed.")
         if reviews:
             return {}
         if stage == "planner":
@@ -119,6 +276,28 @@ class Hosted:
                 raise IncompleteResponse("Conflicting edit formats.")
             proposals[path] = assemble(files[path], spans)
         return self.validate_patch(stage, files, dict(items), proposals)
+
+    @staticmethod
+    def collect(stage, obj, files, selected, ranges, proposals):
+        """Validate one batch's edits and new files, adding them to the shared proposal."""
+        # Test generation may only create files. Edits to existing files are dropped, not fatal.
+        edits = [] if stage == "tests" else obj.get("edits", [])
+        try:
+            apply_edits(edits, files, selected, ranges)
+        except ValueError as exc:
+            raise IncompleteResponse(str(exc)) from None
+        whole = obj.get("files", {})
+        if not isinstance(whole, dict):
+            raise IncompleteResponse("Invalid patch format.")
+        for path, text in whole.items():
+            if stage == "tests" and path in files:
+                continue  # Test generation may only create files. Ignore rewrites of existing ones.
+            if path in selected and selected[path] != files[path]:
+                raise IncompleteResponse("Cannot replace a file from a fragment.")
+            if path in proposals and proposals[path] != text:
+                raise IncompleteResponse("Conflicting proposals from different batches.")
+            if path not in files or path in selected:
+                proposals[path] = text
 
     def request(self, stage, data, selected, number, total, again):
         self.checkpoint()
@@ -135,16 +314,30 @@ class Hosted:
                     self.run["sent"].append(path)
         try:
             result = access.request("infer", token=self.token, stage=stage, job=self.job, input=data,
-                                    batch=number, batches=total, again=again, compact=True)
+                                    batch=number, batches=total, again=again, compact=True,
+                                    effort=effort(stage, len(data.encode())))
+            result = access.wait_for_result(result, self.token, self.checkpoint)
         except access.InferenceError as exc:
             with self.lock:
                 self.run["ai_cost"] += exc.cost
                 self.run["ai_tokens"] += exc.tokens
-            if str(exc) in {"empty_response","response_truncated","response_unavailable","empty_or_unexpected_response"}:
+            if str(exc) == "upstream_unavailable" or str(exc).startswith("upstream_http_"):
+                # The gateway released the hold at zero cost. Skip this batch; later batches can continue.
+                raise IncompleteResponse(f"{stage}: AI provider temporarily unavailable ({exc}).") from None
+            if str(exc) in {"worker_limit","worker_interrupted","unknown_ticket"}:
+                with self.lock:
+                    self.run["usage_unconfirmed"] = True
+                raise InterruptedStage(
+                    f"{stage} batch {number}/{total}: {('gateway worker stopped (HTTP 546)' if str(exc) == 'worker_limit' else 'worker result unavailable')}. "
+                    "Unconfirmed cost. No automatic replay."
+                ) from None
+            if str(exc) == "busy" and self.run.get("usage_unconfirmed"):
+                raise InterruptedStage(f"{stage}: prior request still pending at gateway.") from None
+            if str(exc) in {"empty_response","response_truncated","response_unavailable","empty_or_unexpected_response","output_withheld"}:
                 raise IncompleteResponse(f"{stage}: {exc}. Review saved results.") from None
             with self.lock:
-                self.denial = str(exc)
-            raise
+                self.denial = DENIALS.get(str(exc), str(exc))
+            raise ValueError(self.denial) from None
         except ValueError as exc:
             with self.lock:
                 self.denial = str(exc)

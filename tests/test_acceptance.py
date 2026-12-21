@@ -166,5 +166,7 @@ def test_block_and_ceiling(tmp_path, monkeypatch):
     k = transact(e, p, "create", goal="performance", model=True, calls=0)["id"]
     r = transact(e, p, "approve", k)["run_id"]
     e.executor.shutdown()
-    assert e.store.run(r)["status"] == "failed"
+    # The ceiling stops paid calls; local results are kept for review instead of a bare failure.
+    assert e.store.run(r)["status"] == "needs_review"
+    assert any("ceiling" in reason for reason in e.store.run(r)["quality"]["reasons"])
     assert e.store.run(r)["model_calls"] == 0

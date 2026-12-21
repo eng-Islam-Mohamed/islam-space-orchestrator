@@ -1,0 +1,13 @@
+/* Agent mesh scene. Always dark: it is a stage, not a surface, in both themes. */
+.mesh-panel { padding: 0; overflow: hidden; margin-bottom: var(--size-18, 18px); }
+.mesh-panel .panel-head { border-bottom: 1px solid var(--border); }
+.mesh-stage { position: relative; height: clamp(560px, 68vh, 720px); background: #050307; isolation: isolate; }
+.mesh-stage canvas { display: block; width: 100%; height: 100%; cursor: crosshair; }
+.mesh-stage::before, .mesh-stage::after { content: ""; position: absolute; inset: 0; pointer-events: none; }
+.mesh-stage::before {
+  background: repeating-linear-gradient(0deg, rgba(0, 0, 0, .28) 0 1px, transparent 1px 3px);
+  mix-blend-mode: multiply; z-index: 1;
+}
+.mesh-stage::after { background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 0, 0, .78) 100%); z-index: 2; }
+@media (max-width: 759px) { .mesh-stage { height: 560px; } }
+@media (prefers-reduced-motion: reduce) { .mesh-stage canvas { cursor: default; } }
