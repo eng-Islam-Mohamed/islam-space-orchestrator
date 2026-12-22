@@ -53,6 +53,17 @@ class Goal(BaseModel):
     goal:str
     model:bool=False
 
+class SignInInput(BaseModel):
+    token: str = Field(max_length=200)
+    project_id: str | None = Field(None, max_length=24)
+
+
+class ChoiceInput(BaseModel):
+    ai: bool | None = None
+    docker: bool | None = None
+    notice: bool | None = None
+
+
 class RunInput(BaseModel):
     project_id: str = Field(max_length=24)
     workflow: str = Field("repair", max_length=40)
@@ -106,11 +117,10 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
     from .knowledge import graph,explore
     from .decisions import propose,remember
     from .store import state_directory
-    initial_root=state_directory()
 
     @app.middleware("http")
     async def profile(request:Request,call_next):
-        if initial_root!=state_directory():
+        if not engine.switching and engine.profile_root!=state_directory():
             return JSONResponse({"detail":"Account changed. Restart the workspace."},409)
         return await call_next(request)
 
@@ -141,6 +151,39 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
     @app.get("/api/overview")
     def overview():
         return engine.overview()
+
+    from . import account
+
+    @app.get("/api/session")
+    def session():
+        if container:
+            return {"signed_in": False, "ai": False, "ai_choice": False, "docker_choice": False,
+                    "notice": False, "name": "", "container": True}
+        return {**account.status(engine), "container": False}
+
+    @app.get("/api/session/usage")
+    def session_usage():
+        return {} if container else account.usage(engine)
+
+    @app.post("/api/session/sign-in")
+    def sign_in(data: SignInInput):
+        if container:
+            raise ValueError("Sign in from the desktop installation.")
+        result = account.sign_in(engine, data.token, data.project_id)
+        return {**account.status(engine), "container": False, "project_id": result["project_id"]}
+
+    @app.post("/api/session/choices")
+    def choices(data: ChoiceInput):
+        account.remember(engine, **data.model_dump(exclude_unset=True))
+        return {**account.status(engine), "container": container}
+
+    @app.get("/api/projects/{identifier}/tests")
+    def project_tests(identifier: str):
+        from .runners import tests_ready
+        if container:
+            return {"ready": False, "detail": "Docker tests require the desktop installation."}
+        ready, detail = tests_ready(engine.store.project(identifier)["files"], identifier)
+        return {"ready": ready, "detail": detail}
 
     @app.post("/api/projects", status_code=201)
     def import_project(data: ProjectInput):
@@ -180,7 +223,9 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
 
     @app.get("/api/runs/{identifier}")
     def run_details(identifier: str):
-        return engine.store.run(identifier)
+        from .quality import explain
+        run = engine.store.run(identifier)
+        return {**run, "explained": explain(run)} if run["status"] == "needs_review" else run
 
     @app.post("/api/runs/{identifier}/cancel")
     def cancel(identifier: str):
@@ -223,7 +268,7 @@ def attach_disk(app: FastAPI, engine: Engine, container: bool):
     from .workspace.models import CommitInput, LinkInput, PairInput, PreviewInput, RefreshInput, RollbackPreviewInput
 
     disk = Workspace(engine.store)
-    sessions: dict[str, float] = {}
+    sessions: dict[str, tuple[float, Path]] = {}  # Each session belongs to the workspace it was paired in.
     failures = {"count": 0, "until": 0.0}
 
     @app.exception_handler(SessionRequired)
@@ -240,8 +285,8 @@ def attach_disk(app: FastAPI, engine: Engine, container: bool):
             raise SessionRequired("Disk actions accept JSON only.")
         token = request.headers.get("x-disk-session", "")
         now = time.monotonic()
-        for key, expiry in list(sessions.items()):
-            if expiry <= now:
+        for key, (expiry, root) in list(sessions.items()):
+            if expiry <= now or root != disk.state:
                 sessions.pop(key)
         if not token or not any(secrets.compare_digest(token, key) for key in sessions):
             raise SessionRequired("Pair this dashboard for disk actions. Run: islam space orchestrator workspace pair")
@@ -249,7 +294,7 @@ def attach_disk(app: FastAPI, engine: Engine, container: bool):
     @app.get("/api/workspace/projects/{pid}")
     def disk_status(pid: str):
         if container:
-            return {"project_id": pid, "state": "snapshot_only", "label": "Snapshot only", "eligible": False,
+            return {"project_id": pid, "state": "snapshot_only", "label": "Copy only", "eligible": False,
                     "detail": "Disk actions are unavailable in the container dashboard."}
         return disk.status(pid)
 
@@ -272,7 +317,7 @@ def attach_disk(app: FastAPI, engine: Engine, container: bool):
             raise SessionRequired("That pairing code is invalid, used or expired.")
         failures["count"] = 0
         token = secrets.token_urlsafe(32)
-        sessions[token] = time.monotonic() + 900
+        sessions[token] = (time.monotonic() + 900, disk.state)
         return {"token": token, "expires_in": 900}
 
     @app.post("/api/workspace/session/end")

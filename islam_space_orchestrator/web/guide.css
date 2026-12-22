@@ -1,0 +1,53 @@
+/* Guided start, AI badge, switches and next steps. */
+.ai-badge { font: 700 var(--s3) var(--sans); letter-spacing: .04em; border-radius: var(--round); }
+.ai-badge.ai-on { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+.ai-badge.ai-off { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
+
+.guide-panel { margin-bottom: var(--s5); }
+.guide-steps { list-style: none; margin: 0; padding: 0 var(--s5); }
+.guide-steps li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s4); align-items: center; padding: var(--s4) 0; border-top: 1px solid var(--border); }
+.guide-steps li:first-child { border-top: 0; }
+.guide-steps h3 { font-size: 15px; margin: 0; overflow-wrap: anywhere; }
+.guide-steps p { color: var(--muted); margin: 2px 0 0; }
+.guide-value { color: var(--accent); margin-inline-start: var(--s2); }
+.guide-steps .done .guide-value { color: var(--success); }
+.guide-number { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--accent); color: var(--accent); font-weight: 700; }
+.guide-steps .done .guide-number { border-color: var(--success); color: var(--success); background: var(--success-soft); }
+.guide-number .icon { width: 16px; height: 16px; }
+
+.guide-note { display: flex; gap: var(--s3); align-items: center; margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--warning); border-radius: var(--r3); background: var(--warning-soft); }
+.guide-note .icon { flex: none; width: 18px; height: 18px; color: var(--warning); }
+
+.next-step { display: flex; flex-wrap: wrap; gap: var(--s4); align-items: center; justify-content: space-between; padding: var(--s4) var(--s5); margin-bottom: var(--s5); border-inline-start: 4px solid var(--success); }
+.next-step h2 { font-size: 18px; margin: 0; }
+.next-step p { color: var(--muted); margin: var(--s1) 0 0; overflow-wrap: anywhere; }
+.next-step.warn { border-inline-start-color: var(--warning); }
+.next-step.bad { border-inline-start-color: var(--error); }
+
+.guide-choice { align-items: flex-start; }
+.guide-choice strong, .switch strong { display: block; font-weight: 600; }
+.guide-choice small, .switch small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.switches { display: grid; gap: var(--s3); margin: var(--s4) 0; }
+.switches .button { justify-self: start; }
+.switch { display: flex; gap: var(--s3); align-items: flex-start; }
+.switch small.warn { color: var(--warning); }
+input[role="switch"] { appearance: none; flex: none; width: 38px; height: 22px; margin: 1px 0 0; border-radius: var(--round); border: 1px solid var(--border-strong); background: var(--control); position: relative; cursor: pointer; }
+input[role="switch"]::after { content: ""; position: absolute; inset-block-start: 2px; inset-inline-start: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--muted); transition: transform var(--time); }
+input[role="switch"]:checked { background: var(--success-soft); border-color: var(--success); }
+input[role="switch"]:checked::after { background: var(--success); transform: translateX(16px); }
+input[role="switch"]:disabled { opacity: .5; cursor: not-allowed; }
+input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.advanced { margin-bottom: var(--s3); color: var(--muted); }
+.advanced summary { cursor: pointer; }
+.advanced .field { margin: var(--s3) 0 0; }
+
+@media (prefers-reduced-motion: reduce) { input[role="switch"]::after { transition: none; } }
+@media (max-width: 620px) {
+  .guide-steps li { grid-template-columns: auto minmax(0, 1fr); }
+  .guide-steps li > .button { grid-column: 2; justify-self: start; }
+}
+dialog .note { color: var(--muted); margin: 0 0 var(--s4); }
+.settings select { max-width: 100%; padding: var(--s2) var(--s3); color: var(--text); background: var(--control); border: 1px solid var(--border-strong); border-radius: var(--r2); font: inherit; }
+.settings select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* Keeps the hidden file box inside its button, so the page never grows wider. */
+label.button { position: relative; }

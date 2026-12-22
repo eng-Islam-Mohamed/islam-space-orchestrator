@@ -30,23 +30,27 @@ class DiskDialog(ModalScreen):
 
     def compose(self) -> ComposeResult:
         with Vertical(id="dialog", classes="disk-dialog"):
-            yield Static("LINKED FOLDER  ·  DISK ACTIONS", classes="dialog-title")
+            yield Static("SAVE FIXES TO YOUR FOLDER", classes="dialog-title")
             yield Static("", id="disk-state")
             yield Input(placeholder="Absolute folder path to link, e.g. D:\\Projects\\shop", id="disk-path")
             with Horizontal(classes="dialog-actions"):
                 yield Button("Check folder", id="disk-inspect")
                 yield Button("Link this folder", id="disk-link", disabled=True)
-                yield Button("Preview changes on disk", id="disk-preview")
+                yield Button("Preview changes", id="disk-preview")
                 yield Button("Refresh link", id="disk-refresh")
                 yield Button("Recover", id="disk-recover")
             yield RichLog(id="disk-log", wrap=True, markup=False, highlight=False)
             with Horizontal(classes="dialog-actions"):
                 yield Button("Cancel", id="disk-cancel", variant="primary")
-                yield Button("Write to disk", id="disk-write", variant="warning", disabled=True)
-                yield Button("Preview disk rollback", id="disk-rollback-preview", disabled=True)
+                yield Button("Save to folder", id="disk-write", variant="warning", disabled=True)
+                yield Button("Undo last save", id="disk-rollback-preview", disabled=True)
 
     def on_mount(self):
         self.paint_status()
+        if self.app.project_id and self.app.run_id:
+            self.say("1. Preview changes shows every file that would change, and tests it again.\n"
+                     "2. The save button then names your folder. Nothing is written before you press it.\n"
+                     "3. Undo last save puts the files back.", DIM)
         self.query_one("#disk-cancel", Button).focus()
 
     def say(self, value, style=""):
@@ -56,7 +60,7 @@ class DiskDialog(ModalScreen):
         app = self.app
         label = self.query_one("#disk-state", Static)
         if not app.project_id:
-            label.update(Text("No project selected. Link a folder below to create one.", style=DIM))
+            label.update(Text("No project yet. Type its folder below, press Check folder, then Link.", style=DIM))
             return
         status = self.space.status(app.project_id)
         tone = GREEN if status["state"] == "linked" else RED if status["state"] == "recovery_required" else GOLD
@@ -134,7 +138,7 @@ class DiskDialog(ModalScreen):
                 action = self.space.commit if self.preview["op"] == "write" else self.space.rollback
                 tx = await asyncio.to_thread(action, self.preview["id"], self.preview["confirmation"])
                 self.preview = None
-                self.query_one("#disk-write", Button).label = "Write to disk"
+                self.query_one("#disk-write", Button).label = "Save to folder"
                 self.say(f"{tx['kind'].title()} {tx['status']}  ·  transaction {tx['id']}", f"bold {GREEN}")
                 for op in tx["operations"]:
                     self.say(f"  {op['kind']:<8} {op['path']}")

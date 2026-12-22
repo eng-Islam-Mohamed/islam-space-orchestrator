@@ -23,8 +23,8 @@ STAGES = [
     ("verify", "Verification", "Check baseline and candidate"),
 ]
 WORKFLOWS = {
-    "repair": "Diagnose and repair", "review": "Code review", "security": "Security scan",
-    "performance": "Performance review", "tests": "Generate tests", "architecture": "Architecture review",
+    "repair": "Find and fix problems", "review": "Review the code", "security": "Check security",
+    "performance": "Check performance", "tests": "Write tests", "architecture": "Check structure",
 }
 EXAMPLE = {
     "README.md": "# Signal Lab\n\nAn example workspace with Python, JavaScript, Java, and C.\n",
@@ -88,14 +88,40 @@ class Cancelled(Exception):
 class Engine:
     def __init__(self, root: Path, seed: bool = True):
         from .store import state_directory
-        self.local_root = state_directory() if root.resolve()==state_directory().resolve() else None
+        self.profile_root = state_directory()
+        self.local_root = self.profile_root if root.resolve()==self.profile_root.resolve() else None
+        self.switching = False
         self.store = Store(root)
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="islam-run")
         self.cancellations: dict[str, Event] = {}
         self.lock = Lock()
-        if seed and not self.store.overview()["projects"]:
+        if seed:
+            self.seed()
+
+    def seed(self):
+        """A finished sample for an empty workspace."""
+        if not self.store.overview()["projects"]:
             demo = self.store.add_project("Signal Lab", "example", EXAMPLE, "Built-in example", identifier="signal-lab")
             self.start(demo["id"], "repair", "Repair the Python syntax error", False, False, background=False)
+
+    def recent_project(self) -> str | None:
+        """The user's last project. The sample never counts as a choice."""
+        data = self.store.overview()
+        own = {item["id"] for item in data["projects"] if item["source"] != "example"}
+        used = [run["project_id"] for run in data["runs"]] + [item["id"] for item in data["projects"]]
+        return next((item for item in used if item in own), None)
+
+    def busy(self) -> bool:
+        with self.lock:
+            return bool(self.cancellations)
+
+    def switch(self, root: Path):
+        """Point this running session at another account's workspace. Everything shares this store."""
+        from .workspace import Workspace
+        self.store.open(root)
+        Workspace(self.store)  # Creates the disk journal in the new workspace.
+        self.profile_root = self.local_root = root
+        self.seed()
 
     def overview(self) -> dict:
         data = self.store.overview()

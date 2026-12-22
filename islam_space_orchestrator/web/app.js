@@ -32,11 +32,11 @@ const drawings = {
   archive:'<path d="M4 4h16v4H4zM6 8v12h12V8m-8 5h4"/>',
 };
 const steps = {intake:"folder",review:"search",security:"shield",performance:"pulse",architecture:"layers",repair:"bolt",verify:"test"};
-const titles = {pipeline:"Pipeline",mission:"Missions",memory:"Memory",overview:"Overview",studio:"Code Studio",map:"Project Map",history:"Run History",settings:"Settings"};
+const titles = {pipeline:"Agent plan",mission:"Build a feature",memory:"Project rules",overview:"Overview",studio:"Write code",map:"Project map",history:"Past runs",settings:"Settings"};
 const views = {findings:"Findings",changes:"Proposed changes",checks:"Checks"};
-const modes = {local:"Local path",upload:"Files",repository:"Git repository",archive:"ZIP archive",editor:"Write code"};
+const modes = {local:"Folder",upload:"Files",repository:"Git link",archive:"ZIP",editor:"Write code"};
 const state = {data:null, projectId:null, run:null, tab:"overview", evidence:"auto", step:null, draft:null,
-  stamp:"", refreshing:false, focusMap:false, preferences:{model:false,tests:false}};
+  stamp:"", refreshing:false, focusMap:false, session:null};
 const get = selector => document.querySelector(selector);
 const view = get("#view");
 const dialog = get("#modal");
@@ -170,14 +170,14 @@ function proof(run) {
         '<details class="patch"><summary>'+esc(role === "judge" ? "Final review" : role[0].toUpperCase()+role.slice(1))+'</summary><pre>'+esc(note)+'</pre></details>').join("");
     }
   } else if (selected==="changes") {
-    body=run.changes.length?`<div class="section-actions"><a class="button" href="/api/runs/${esc(run.id)}/changes">${icon("download")} Download patch</a>
-      <div class="action-group" role="group" aria-labelledby="snapshot-label"><span class="group-label" id="snapshot-label">${icon("box")}Snapshot only · never writes to disk</span>
-      ${run.application?.active ? button("rollback","Rollback workspace change","history","danger")
-        : button("apply","Apply to workspace","check","",run.status==="completed"?"":"disabled")}
-        <span class="note">Workspace revision ${run.base_version}</span></div>${diskGroup(run)}</div>
+    body=run.changes.length?`<div class="section-actions"><a class="button" href="/api/runs/${esc(run.id)}/changes">${icon("download")} Download changes</a>
+      ${diskGroup(run)}<div class="action-group" role="group" aria-labelledby="snapshot-label"><span class="group-label" id="snapshot-label">${icon("box")}Only inside Islam Space · your folder stays the same</span>
+      ${run.application?.active ? button("rollback","Undo in workspace","history","danger")
+        : button("apply","Keep in workspace","check","",run.status==="completed"?"":"disabled")}
+        <span class="note">Version ${run.base_version}</span></div></div>
       ${run.changes.map(change=>`<details class="patch" open><summary class="mono">${esc(change.path)}</summary>
         <pre aria-label="Unified diff">${change.diff.trimEnd().split("\n").map(line=>`<span class="${line.startsWith("+")?"add":line.startsWith("-")?"del":line.startsWith("@")?"hunk":""}">${esc(line)}</span>`).join("")}</pre></details>`).join("")}`:
-        empty("This run has no proposed changes.");
+        empty("Nothing had to be changed.");
   } else {
     body=`<div class="checks">${[["Before changes",run.checks.before],["After changes",run.checks.after]].map(([title,items])=>
       `<section class="check-group"><h3>${title}</h3>${items.length?items.map(item=>`<details><summary>${esc(item.name)}${badge(item.status)}</summary><pre>${esc(item.output)}</pre></details>`).join(""):
@@ -225,7 +225,8 @@ function flowTitle(run){
 }
 function overview() {
   const run=state.run, current=project();
-  const actions=active(run)?button("cancel","Cancel run","stop","danger"):button("run","New run","play","primary");
+  const sample=isSample(project());
+  const actions=active(run)?button("cancel","Stop","stop","danger"):button("run",sample?"Try it on the sample":"Start analysis","play",sample||run?.finished?"":"primary");
   const metrics=run?.metrics||{};
   const checks=run?.checks.after.filter(c=>["passed","failed"].includes(c.status)).length||0;
   const files=metrics.files??current?.file_count??0;
@@ -239,13 +240,11 @@ function overview() {
   const info=run?`<div class="subtitle">${details.map(([i,v])=>`<span>${i}${esc(v)}</span>`).join("")}</div>`:"";
   return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?flowTitle(run):current?.name||"Workspace")}</h1>${run?badge(run.status):""}${diskBadge()}</div>${info}</div>
     <div class="hero-actions">${run?.finished?`<a class="button" href="/api/runs/${esc(run.id)}/report">${icon("download")} Export report</a>`:button("projects","Switch project","folder")}${actions}</div></header>
-    ${run?.nodes?`<div class="run-nodes">${Object.entries(run.nodes).map(([k,v])=>`<span>${esc(k)} ${badge(v)}</span>`).join("")}</div>`:""}
+    ${sampleNote(run)}${!run||!ownProjects().length?startGuide():""}${nextStep(run)}
+    ${run?.nodes?`<div class="run-nodes">${Object.entries(run.nodes).map(([k,v])=>`<span>${esc(AGENT_NAMES[k]||k)} ${badge(v)}</span>`).join("")}</div>`:""}
     ${run?meshSection(run):""}
     ${run?`<div class="inspect ${state.focusMap?"expanded":""}">${state.focusMap?pipeline(run):timeline(run)}
-    <aside class="panel logbook">${activity(run)}</aside></div>${proof(run)}`:
-    `<section class="panel start-here">${icon("branch")}<h2>${current?"Ready for analysis":"Start a workspace"}</h2>
-     <p>${current?"Choose a workflow to inspect this snapshot.":"Import a project or write a file to begin."}</p>
-     <div>${button(current?"run":"import",current?"Choose workflow":"Import project","plus","primary")}${button("new-editor","Write code","code")}</div></section>`}`;
+    <aside class="panel logbook">${activity(run)}</aside></div>${proof(run)}`:""}`;
 }
 
 function searchWorkspace() {
@@ -273,9 +272,9 @@ document.addEventListener("keydown",e=>{
 function studio() {
   const draft=state.draft;
   const newWorkspace=button("new-editor","New workspace","plus");
-  if (!draft) return head("Code Studio","Write and analyze multiple source files.",newWorkspace)+`<section class="panel">${panelHead("Editor")}${empty("Open or create a workspace.")}</section>`;
+  if (!draft) return head("Write code","Write and analyze multiple source files.",newWorkspace)+`<section class="panel">${panelHead("Editor")}${empty("Open or create a workspace.")}</section>`;
   const source=draft.files[draft.path]??"";
-  return head("Code Studio","Edit the workspace snapshot before starting a new run.",newWorkspace+button("run","New run","play")+button("save","Save revision","check","primary"))
+  return head("Write code","Edit the copy kept here, then start an analysis.",newWorkspace+button("run","Start analysis","play")+button("save","Save revision","check","primary"))
     +`<section class="panel studio" aria-label="Code editor"><aside class="files"><h2>Source files</h2><div class="file-list">${Object.keys(draft.files).sort().map(path=>
       `<button type="button" class="file-button" data-action="file" data-value="${esc(path)}" aria-pressed="${path===draft.path}">${icon("file")}<span>${esc(path)}</span></button>`).join("")}</div>
       <div class="dialog-foot">${button("add-file","Add file","plus")}</div></aside><div class="editor">
@@ -287,7 +286,7 @@ function studio() {
 
 function mapPage() {
   const map=state.run?.map||{nodes:[],edges:[]};
-  return head("Project Map","Inspect the dependencies indexed for the selected run.",button("run","Run analysis","play","primary"))
+  return head("Project map","How the files in the selected run depend on each other.",button("run","Start analysis","play","primary"))
     +`<div class="map-grid"><section class="panel">${panelHead("Indexed files",map.nodes.length+" files")}
       ${map.nodes.length?`<div class="row-list">${map.nodes.map(node=>`<div class="row">${fileLink(node.id)}<span class="badge">${esc(node.language)}</span></div>`).join("")}</div>`:empty("Run an analysis to index files.")}</section>
       <section class="panel">${panelHead("Project dependencies",map.edges.length+" resolved imports")}
@@ -296,17 +295,16 @@ function mapPage() {
 }
 
 function historyPage() {
-  return head("Run History","Open an earlier run to review its evidence.",button("run","New run","plus","primary"))
+  return head("Past runs","Open an earlier analysis to see its results.",button("run","Start analysis","play","primary"))
     +`<section class="panel page-list">${panelHead("Workspace runs",state.data.runs.length+" recorded runs")}
     ${state.data.runs.length?`<div class="row-list">${state.data.runs.map(run=>`<div class="row"><div><h3><button type="button" class="link" data-action="select-run" data-value="${esc(run.id)}">${esc(run.project_name)} · ${esc(flowTitle(run))}</button></h3>
-    <p><span class="mono">#${esc(run.id.slice(0,8))}</span> · ${esc(new Date(run.created).toLocaleString())} · ${esc(run.metrics.files??0)} files · ${run.metrics.elapsed_ms==null?"In progress":duration(run.metrics.elapsed_ms)}</p></div>${badge(run.status)}</div>`).join("")}</div>`:empty("Runs will appear here after they start.")}</section>`;
+    <p><span class="mono">#${esc(run.id.slice(0,8))}</span> · ${esc(new Date(run.created).toLocaleString())} · ${esc(run.metrics.files??0)} file${run.metrics.files===1?"":"s"} · ${run.metrics.elapsed_ms==null?"In progress":duration(run.metrics.elapsed_ms)}</p></div>${badge(run.status)}</div>`).join("")}</div>`:empty("Runs will appear here after they start.")}</section>`;
 }
 
 function settings() {
-  return head("Settings","Choose defaults for new runs on this device.")
-    +`<section class="panel settings">${panelHead("Execution preferences","Local analysis is the default.")}
-    <div class="row"><div><h3>Hosted AI</h3><p>All eligible source is sent to external AI services in paid batches. Sign in with the CLI first.</p></div><input type="checkbox" id="default-model" aria-label="Use hosted AI by default" ${state.preferences.model?"checked":""}></div>
-    <div class="row"><div><h3>Isolated project tests</h3><p>Run recognized tests in Docker using preloaded images.</p></div><input type="checkbox" id="default-tests" aria-label="Run Docker tests by default" ${state.preferences.tests?"checked":""}></div>
+  return head("Settings","AI, tests and appearance.")
+    +`<section class="panel settings">${panelHead("How it works","Your choices are saved on this computer.")}
+    ${sessionSettings()}
     <div class="row"><div><h3>Appearance</h3><p>Choose a light or dark workspace.</p></div>${button("theme","Toggle theme","sun")}</div></section>`;
 }
 
@@ -342,7 +340,7 @@ async function refresh(force=false) {
   state.refreshing=true;
   try {
     state.data=await api("/overview");
-    if (!state.projectId) state.projectId=state.data.projects[0]?.id;
+    if (!state.projectId) state.projectId=(ownProjects()[0]||state.data.projects[0])?.id;
     const id=state.run && state.run.project_id===state.projectId ? state.run.id : state.data.runs.find(run=>run.project_id===state.projectId)?.id;
     const selected=state.projectId;
     const latest=state.data.runs.find(r=>r.id===id);
@@ -373,7 +371,7 @@ async function route(tab) {
 }
 
 function canLeave(next) {
-  return !state.draft?.dirty || state.draft.id===next || window.confirm("Discard unsaved Code Studio edits?");
+  return !state.draft?.dirty || state.draft.id===next || window.confirm("Discard your unsaved edits?");
 }
 
 async function loadEditor(path) {
@@ -411,30 +409,16 @@ function formEnd(label,art="check") {
 
 function importDialog(mode="local") {
   const fields={
-    local:'<label class="field">Local file or folder<input name="location" placeholder="D:\\Projects\\my-app" required></label>',
+    local:'<label class="field">Folder or file on this computer<input name="location" placeholder="D:\\Projects\\my-app" required></label><p class="note">This opens a copy to check. To save fixes back into the folder, <button type="button" class="link" data-action="disk-link">open it with saving</button>.</p>',
     repository:'<label class="field">HTTPS Git repository<input name="location" type="url" placeholder="https://github.com/org/project.git" required></label><label class="field">Branch or tag<input name="branch" placeholder="Default branch"></label>',
     upload:'<label class="field">Select source files<input type="file" name="files" multiple required></label>',
     archive:'<label class="field">Select a ZIP archive<input type="file" name="archive" accept=".zip,application/zip" required></label>',
     editor:'<label class="field">First file name<input name="path" value="main.py" required></label><label class="field">Source code<textarea name="code" rows="5" spellcheck="false" placeholder="Write or paste your code here"></textarea></label>',
   };
-  modal("Import project","Create a local workspace snapshot.",`
+  modal("Open project","Opening only reads your code. Nothing is changed.",`
     <div class="tabs" role="group" aria-label="Source type">${Object.entries(modes).map(([key,value])=>`<button type="button" class="tab" data-action="mode" data-value="${key}" aria-pressed="${mode===key}">${value}</button>`).join("")}</div>
-    <form id="import-form" data-mode="${mode}"><label class="field">Workspace name<input name="name" maxlength="80" placeholder="Optional"></label>
-    ${fields[mode]}${formEnd(mode==="editor"?"Create workspace":"Import workspace")}</form>`);
-}
-
-function runDialog() {
-  if (!project()) {importDialog();return;}
-  if (state.draft?.dirty) {toast("Save your changes before starting a run.",true);return;}
-  const choices=Object.entries(state.data.workflows).map(([key,title])=>`<label class="choice">
-    <input type="radio" name="workflow" value="${key}" ${key==="repair"?"checked":""}>${esc(key==="repair"?"Run All Agents · Repair":title)}</label>`).join("");
-  modal("New run","Choose a workflow for "+project().name+".",`<form id="run-form">
-    <fieldset class="workflow-choices"><legend class="sr-only">Workflow</legend><div class="choice-grid">${choices}</div></fieldset>
-    <label class="field">Custom agents (overrides selection)<input name="agents" placeholder="architecture,performance"></label>
-    <label class="field">Goal<textarea name="goal" rows="2" maxlength="1800" placeholder="Describe a bug, review target, or test to add"></textarea></label>
-    <label class="check-option"><input type="checkbox" name="tests" ${state.preferences.tests?"checked":""}>Run isolated Docker tests</label>
-    <label class="check-option"><input type="checkbox" name="model" ${state.preferences.model?"checked":""}>Send eligible code to external AI services</label>
-    ${formEnd("Start run","play")}</form>`);
+    <form id="import-form" data-mode="${mode}">${fields[mode]}<label class="field">Name<input name="name" maxlength="80" placeholder="Optional"></label>
+    ${formEnd(mode==="editor"?"Create":"Open project")}</form>`);
 }
 
 function setTheme(value) {
@@ -456,9 +440,10 @@ async function onClick(event) {
     else if (action==="mode") importDialog(value);
     else if (action==="new-editor") importDialog("editor");
     else if (action==="run") runDialog();
-    else if (action==="projects") modal("Switch workspace","Choose an imported project.",`<div class="row-list">
-      ${(state.data?.projects||[]).map(item=>`<div class="row"><button class="link" type="button" data-action="project" data-value="${esc(item.id)}">${esc(item.name)}</button><span class="badge">${item.file_count} files</span></div>`).join("")}</div>
-      <div class="dialog-foot">${button("disk-link","Link local folder","folder")}${button("import","Import project","plus","primary")}</div>`);
+    else if (["session","stay-local","see-changes","see-findings","see-checks"].includes(action)) await guideAction(action);
+    else if (action==="projects") modal("Switch project","Choose a project you opened before.",`<div class="row-list">
+      ${(state.data?.projects||[]).map(item=>`<div class="row"><button class="link" type="button" data-action="project" data-value="${esc(item.id)}">${esc(item.name)}</button><span class="badge">${isSample(item)?"Sample":item.file_count+" files"}</span></div>`).join("")}</div>
+      <div class="dialog-foot">${button("import","Open another project","folder","primary")}</div>`);
     else if (action==="project") {dialog.close();await switchProject(value);}
     else if (action==="select-run") {
       dialog.close();const run=await api("/runs/"+value);
@@ -509,7 +494,7 @@ async function submitted(event) {
     } finally {control.disabled=false;}
     return;
   }
-  if (!["import-form","run-form","file-form"].includes(form.id)) return;
+  if (!["import-form","run-form","file-form","signin-form"].includes(form.id)) return;
   event.preventDefault();
   const data=new FormData(form);
   const control=form.querySelector('button[type="submit"]');
@@ -517,8 +502,10 @@ async function submitted(event) {
   errorBox.textContent="";
   control.disabled=true;
   try {
-    if (form.id==="run-form") {
-      if (state.draft?.dirty) throw new Error("Save your Code Studio edits before starting a run.");
+    if (form.id==="signin-form") await signInSubmit(form);
+    else if (form.id==="run-form") {
+      if (state.draft?.dirty) throw new Error("Save your edits before starting.");
+      if (!await confirmRun(form)) return;
       state.run=await api("/runs",{project_id:state.projectId,workflow:data.get("workflow"),agents:data.get("agents").trim(),
         goal:String(data.get("goal")).trim(),tests:data.has("tests"),model:data.has("model")});
       state.step=null;state.evidence="auto";dialog.close();await route("overview");await refresh(true);
@@ -553,7 +540,7 @@ async function submitted(event) {
         payload.location=file.name;
       }
       const item=await api("/projects",payload);
-      state.draft=null;dialog.close();await switchProject(item.id,mode==="editor"?"studio":"overview");toast("Workspace created.");
+      state.draft=null;dialog.close();await switchProject(item.id,mode==="editor"?"studio":"overview");toast("Opened "+item.name+".");
     }
   } catch (error) {errorBox.textContent=error.message;}
   finally {control.disabled=false;}
@@ -567,8 +554,8 @@ function currentTab() {
 async function boot() {
   document.querySelectorAll("[data-icon]").forEach(element=>{element.innerHTML=icon(element.dataset.icon);});
   setTheme(localStorage.getItem("islam-theme")==="light"?"light":"dark");
-  try {Object.assign(state.preferences,JSON.parse(localStorage.getItem("islam-preferences"))||{});} catch {}
   state.tab=currentTab();
+  await loadSession();
   await refresh(true);
   const id=new URLSearchParams(location.search).get("run");
   if (id&&/^[a-f0-9]{12}$/.test(id)) {
@@ -577,6 +564,7 @@ async function boot() {
   }
   if (state.tab==="studio") await loadEditor();
   render();
+  if (!state.session.signed_in&&state.session.ai_choice==null&&!state.session.container) signInDialog(true);
   document.addEventListener("visibilitychange",()=>{if (!document.hidden) refresh();});
   setInterval(()=>{if (active(state.run)&&!document.hidden) refresh();},900);
   setInterval(()=>{if (!active(state.run)&&!document.hidden) refresh();},12000);
@@ -598,12 +586,6 @@ document.addEventListener("input",event=>{
   state.draft.files[state.draft.path]=event.target.value;
   state.draft.dirty=true;
   get("#editor-meta").textContent=event.target.value.split("\n").length+" lines · Unsaved edits";
-});
-document.addEventListener("change",event=>{
-  if (event.target.id==="default-model") state.preferences.model=event.target.checked;
-  else if (event.target.id==="default-tests") state.preferences.tests=event.target.checked;
-  else return;
-  localStorage.setItem("islam-preferences",JSON.stringify(state.preferences));
 });
 window.addEventListener("hashchange",()=>route(currentTab()).catch(error=>toast(error.message,true)));
 window.addEventListener("beforeunload",event=>{

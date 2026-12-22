@@ -19,7 +19,7 @@ from . import filesystem as fs, journal, manifest, policy
 
 PREVIEW_SECONDS = 600
 PAIRING_SECONDS = 900
-LABELS = {"snapshot_only": "Snapshot only", "linked": "Linked", "changed_on_disk": "Changed on disk",
+LABELS = {"snapshot_only": "Copy only", "linked": "Linked", "changed_on_disk": "Changed on disk",
           "snapshot_edited": "Snapshot edited", "detached": "Detached", "recovery_required": "Recovery required"}
 UNSAVED = ("Save or close affected files in your editor first. Unsaved editor buffers are invisible to "
            "this check, and other programs can still edit the folder.")
@@ -63,13 +63,22 @@ def counts(diff: str) -> tuple[int, int]:
 class Workspace:
     def __init__(self, store: Store, verifier=None):
         self.store = store
-        self.state = store.database.parent
-        shared = self.state.parent.parent if self.state.parent.name == "profiles" else self.state
-        self.locks = shared / "locks"
-        self.backups = self.state / "workspace-backups"
         self.verifier = verifier or runners.verify
         self.fault = None
         journal.migrate(store)
+
+    # Read from the store each time: signing in moves a running session to another workspace.
+    @property
+    def state(self) -> Path:
+        return self.store.database.parent
+
+    @property
+    def locks(self) -> Path:
+        return (self.state.parent.parent if self.state.parent.name == "profiles" else self.state) / "locks"
+
+    @property
+    def backups(self) -> Path:
+        return self.state / "workspace-backups"
 
     # ----- shared helpers -------------------------------------------------
 
@@ -177,7 +186,7 @@ class Workspace:
         if not binding:
             return {"project_id": project, "state": "snapshot_only", "label": LABELS["snapshot_only"],
                     "eligible": False, "disabled": disabled(),
-                    "detail": "Imported snapshots never write to disk. Link a local folder to enable disk actions."}
+                    "detail": "Opened as a copy, so your folder stays untouched. Open its folder to save fixes back to it."}
         result = {"project_id": project, "binding_id": binding["id"], "root": binding["root"],
                   "name": binding["name"], "revision": binding["revision"], "files": len(binding["manifest"]),
                   "skipped": binding["skipped"], "disabled": disabled(), "changed": [],
@@ -189,7 +198,7 @@ class Workspace:
             return result
 
         if binding["state"] == "detached":
-            return done("detached", "The folder was unlinked. This project is now a snapshot only.")
+            return done("detached", "The folder was disconnected. Only the copy kept here is used now.")
         if any(t["status"] in journal.PENDING for t in history):
             return done("recovery_required", "An interrupted disk change needs recovery before any new write.")
         try:
@@ -198,17 +207,17 @@ class Workspace:
         except (Conflict, ValueError, OSError) as error:
             return done("changed_on_disk", str(error))
         if record["version"] != binding["revision"]:
-            return done("snapshot_edited", "The snapshot has edits that are not on disk. Refresh before writing.")
+            return done("snapshot_edited", "The copy kept here has edits your folder does not have. Read the folder again before saving.")
         if manifest.manifest_digest(entries) != binding["digest"]:
             old = binding["manifest"]
             result["changed"] = sorted({p for p in entries.keys() | old.keys()
                                         if entries.get(p, {}).get("sha") != old.get(p, {}).get("sha")})
-            return done("changed_on_disk", "Files changed outside the orchestrator. Refresh the link.")
-        return done("linked", "Disk actions are available for verified runs of this revision.")
+            return done("changed_on_disk", "Files in your folder changed since it was read. Read it again before saving.")
+        return done("linked", "Ready. Fixes from a completed analysis can be saved here.")
 
     @staticmethod
     def summary(record: dict) -> dict:
-        return {key: record.get(key) for key in ("id", "kind", "status", "created", "finished", "parent",
+        return {key: record.get(key) for key in ("id", "run_id", "kind", "status", "created", "finished", "parent",
                                                  "rolled_back", "problems", "error")} | {
             "files": [{"path": op["path"], "kind": op["kind"]} for op in record["operations"]]}
 
@@ -237,6 +246,13 @@ class Workspace:
             binding.update(state="detached", updated=now())
             journal.put(db, "ws_bindings", binding, project=project)
         return self.status(project)
+
+    def saved(self, run: dict) -> bool:
+        """Whether this run's fixes are in the linked folder now."""
+        with self.store.connection() as db:
+            binding = journal.binding_for(db, run["project_id"])
+            return any(t["run_id"] == run["id"] and t["kind"] == "write" and t["status"] == "committed"
+                       and not t.get("rolled_back") for t in journal.transactions(db, binding["id"])) if binding else False
 
     def history(self, project: str) -> list[dict]:
         with self.store.connection() as db:

@@ -1,11 +1,11 @@
 "use strict";
 function labPage(){
- const subtitle={map:"Follow dependencies from the current revision.",pipeline:"Arrange agents, define conditions and inspect the execution plan.",mission:"Plan a goal, review the scope and approve a separate workspace run.",memory:"Local project decisions. Protected paths are enforced when writing changes."};
+ const subtitle={map:"How your files depend on each other.",pipeline:"Choose which agents run, and in what order. The normal plan is already set for you.",mission:"Describe something new. You approve the plan before anything is built.",memory:"Rules the agents follow, and files they must never change."};
  return head(titles[state.tab],subtitle[state.tab],button("projects","Switch project","box"))+
  (project()?'<section id="lab" aria-live="polite"></section>':empty('Import a project to begin.'));
 }
 const labButton=(key,text,primary=false)=>`<button type="button" class="button ${primary?'primary':''}" data-lab="${esc(key)}">${esc(text)}</button>`;
-const labSelect=(id,options,current)=>`<select id="${id}" aria-label="${id}">${options.map(x=>`<option ${current===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+const labSelect=(id,options,current)=>`<select id="${id}" aria-label="${id}">${options.map(x=>[].concat(x)).map(([value,label=value])=>`<option value="${esc(value)}" ${current===value?'selected':''}>${esc(label)}</option>`).join('')}</select>`;
 function labSave(data,name){
  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));a.download=name+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 }
@@ -71,9 +71,9 @@ async function labMount(){
  if(state.tab==='memory'){
    let items=await api(base+'/memory',{}),key='';
    function paint(){
-    el.innerHTML=`<div class="labgrid"><div class="stack"><div class="tools">${btn('export','Export decisions')}<small>${items.length} RECORDS</small></div>
-    ${items.map(i=>`<article><small>${esc(i.kind)} / ${i.approved?'PINNED':'PENDING'} · ${esc(i.updated)}</small><h3>${esc(i.text)}</h3>${esc(i.expires)}<div class="tools">${i.approved?'':btn('pin:'+i.id,'Pin')}${btn('edit:'+i.id,'Edit')}${btn('forget:'+i.id,'Forget')}</div></article>`).join('')||empty('No decisions yet.')}</div>
-    <aside><h2>New decision</h2>${labSelect('kind',['rule','protect','note','suggestion'])}<textarea id="decision" placeholder="A short decision, or a relative path for protect"></textarea><input id="expiry" placeholder="Optional UTC expiry (ISO 8601)">${btn('add','Save decision',true)}<p>Rules are local guidance. Only protect prevents changes to a relative path.</p></aside></div>`;
+    el.innerHTML=`<div class="labgrid"><div class="stack"><div class="tools">${btn('export','Export rules')}<small>${items.length} RECORDS</small></div>
+    ${items.map(i=>`<article><small>${esc(i.kind)} / ${i.approved?'PINNED':'PENDING'} · ${esc(i.updated)}</small><h3>${esc(i.text)}</h3>${esc(i.expires)}<div class="tools">${i.approved?'':btn('pin:'+i.id,'Pin')}${btn('edit:'+i.id,'Edit')}${btn('forget:'+i.id,'Forget')}</div></article>`).join('')||empty('No rules yet.')}</div>
+    <aside><h2>New rule</h2>${labSelect('kind',[['rule','Rule to follow'],['protect','File to protect'],['note','Note'],['suggestion','Suggestion']])}<textarea id="decision" placeholder="e.g. Keep prices in EUR. To protect a file, type its path."></textarea><input id="expiry" placeholder="Optional UTC expiry (ISO 8601)">${btn('add','Save rule',true)}<p>Agents are told to follow your rules. A protected file cannot be changed at all.</p></aside></div>`;
    } paint();bind(async a=>{
     if(a==='export')return labSave(items,'project-decisions');
     const [op,id]=a.split(':');

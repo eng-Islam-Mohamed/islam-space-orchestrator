@@ -9,11 +9,13 @@
   <link rel="stylesheet" href="/assets/lab.css">
   <link rel="stylesheet" href="/assets/disk.css">
   <link rel="stylesheet" href="/assets/mesh.css">
+  <link rel="stylesheet" href="/assets/guide.css">
   <script src="/assets/workflow.js" defer></script>
   <script src="/assets/disk.js" defer></script>
   <script src="/assets/mission.js" defer></script>
   <script src="/assets/lab.js" defer></script>
   <script src="/assets/mesh.js" defer></script>
+  <script src="/assets/guide.js" defer></script>
   <script src="/assets/app.js" defer></script>
 </head>
 <body>
@@ -27,17 +29,17 @@
         <button class="workspace-link" type="button" data-action="projects"><span data-icon="box"></span><span id="rail-project">Select workspace</span><span data-icon="chevron"></span></button>
       </div>
       <nav class="nav" aria-label="Primary">
-        <a href="#overview" data-tab="overview"><span data-icon="grid"></span><span>Overview</span></a>
-        <a href="#studio" data-tab="studio"><span data-icon="code"></span><span>Code Studio</span></a>
-        <a href="#map" data-tab="map"><span data-icon="branch"></span><span>Project Map</span></a>
-        <a href="#pipeline" data-tab="pipeline"><span data-icon="branch"></span><span>Pipeline</span></a>
-        <a href="#mission" data-tab="mission"><span data-icon="play"></span><span>Missions</span></a>
-        <a href="#memory" data-tab="memory"><span data-icon="box"></span><span>Memory</span></a>
-        <a href="#history" data-tab="history"><span data-icon="history"></span><span>Run History</span></a>
+        <a href="#overview" data-tab="overview" title="Results of your project"><span data-icon="grid"></span><span>Overview</span></a>
+        <a href="#studio" data-tab="studio" title="Read or edit the code"><span data-icon="code"></span><span>Write code</span></a>
+        <a href="#map" data-tab="map" title="How your files depend on each other"><span data-icon="branch"></span><span>Project map</span></a>
+        <a href="#pipeline" data-tab="pipeline" title="Choose which agents run, and in what order"><span data-icon="layers"></span><span>Agent plan</span></a>
+        <a href="#mission" data-tab="mission" title="Describe something new and let the agents build it"><span data-icon="bolt"></span><span>Build a feature</span></a>
+        <a href="#memory" data-tab="memory" title="Rules the agents must follow, and files they must not touch"><span data-icon="shield"></span><span>Project rules</span></a>
+        <a href="#history" data-tab="history" title="Every analysis you have run"><span data-icon="history"></span><span>Past runs</span></a>
         <a href="#settings" data-tab="settings"><span data-icon="settings"></span><span>Settings</span></a>
       </nav>
       <section class="recent-section"><h2 class="rail-label">Recent runs</h2><div id="recent"></div></section>
-      <div class="rail-bottom"><span class="local-dot" aria-hidden="true"></span><div><strong>Local engine</strong><small>Hosted AI optional</small></div></div>
+      <div class="rail-bottom"><span class="local-dot" aria-hidden="true"></span><div><strong id="rail-account">Local engine</strong><small id="rail-ai">Connecting…</small></div></div>
     </aside>
 
     <div class="workspace">
@@ -45,8 +47,9 @@
         <div class="crumb"><span data-icon="box"></span><span id="crumb-project">Workspace</span><span class="slash">/</span><strong id="crumb-view">Overview</strong></div>
         <div class="top-actions">
           <button type="button" class="jump" data-action="jump" aria-label="Jump to… Ctrl K"><span data-icon="search"></span><span>Jump to…</span><kbd>Ctrl K</kbd></button>
+          <button class="button ai-badge" id="ai-badge" type="button" data-action="session">AI</button>
           <button class="button quiet icon-button" id="theme-toggle" type="button" data-action="theme" aria-label="Switch to light theme" title="Toggle theme"><span data-icon="sun"></span></button>
-          <button class="button" type="button" data-action="import"><span data-icon="plus"></span> Import project</button>
+          <button class="button" type="button" data-action="import"><span data-icon="folder"></span> Open project</button>
         </div>
       </header>
       <main id="view" tabindex="-1"><div class="placeholder">Connecting to the local engine…</div></main>

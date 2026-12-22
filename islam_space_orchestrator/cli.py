@@ -19,7 +19,7 @@ import typer
 import uvicorn
 
 from .api import web_app
-from . import plans
+from . import account, plans
 from .admin import attach
 from .server import server
 from .quality import evaluate
@@ -209,7 +209,7 @@ def launch(
                 from .terminal import Terminal, terminal_image_widget
 
                 image_widget = None if text_art else terminal_image_widget()
-                terminal = Terminal(engine, url, project_id, image_widget=image_widget, motion=not no_motion)
+                terminal = Terminal(engine, url, project_id or engine.recent_project(), image_widget=image_widget, motion=not no_motion)
                 if selected:
                     terminal.run_id = selected["id"]
                 terminal.run()
@@ -270,6 +270,8 @@ def run_command(
                         pass
                     raise
         trace["quality"] = evaluate(trace, minimum)
+        if out.is_terminal and not json_output and not model and account.status(engine)["ai"]:
+            out.print("Free local check. Add --model to run this with your AI agents.", style="bright_yellow")
         if json_output:
             trace["schema_version"]=1
             typer.echo(json.dumps(trace, ensure_ascii=False))

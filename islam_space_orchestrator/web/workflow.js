@@ -3,7 +3,7 @@ function pipelineStudio(el,base,bind){
  const presets={full:stages,quick:['intake','review','architecture','verify'],tests:['intake','tests','verify']};
  function make(name){
   let last=['intake'],reviews=[];
-  return {name,schema_version:1,mode:'local',max_parallel:2,max_attempts:3,nodes:presets[name].map(stage=>{
+  return {name,schema_version:1,mode:state.session?.ai?'hosted':'local',max_parallel:4,max_attempts:3,nodes:presets[name].map(stage=>{
    const needs=stage==='intake'?[]:last;
    if(stages.indexOf(stage)>0&&stages.indexOf(stage)<5){reviews.push(stage);return {stage,id:stage,needs:['intake']}}
    if(stage!=='intake')last=[stage];
@@ -22,11 +22,11 @@ function pipelineStudio(el,base,bind){
   const nodes=plan.nodes;
   index=Math.min(index,nodes.length-1);
   const n=nodes[index];
-  el.innerHTML=`<div class="tools">${Object.keys(presets).map(k=>btn('preset:'+k,k)).join('')}${btn('undo','Undo')}${btn('redo','Redo')}${btn('save','Save version')}${btn('export','Export JSON')}<label class="button">Import JSON<input type="file" class="sr-only" id="upload" accept=".json"></label></div>
+  el.innerHTML=`<div class="tools">${Object.keys(presets).map(k=>btn('preset:'+k,{full:'All agents',quick:'Quick check',tests:'Tests only'}[k])).join('')}${btn('undo','Undo')}${btn('redo','Redo')}${btn('save','Save version')}${btn('export','Export JSON')}<label class="button">Import JSON<input type="file" class="sr-only" id="upload" accept=".json"></label></div>
   <div class="labgrid"><div class="fieldboard"><div class="legend">FLOW / ${esc(plan.name)} &nbsp; · &nbsp; ${nodes.length} NODES &nbsp; · &nbsp; ${plan.max_parallel} LOCAL WORKERS</div>
-  <div class="tracks">${nodes.map((s,i)=>`<button draggable="true" data-lab="pick:${i}" class="track ${i===index?'selected':''}"><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(s.stage)}</strong><small>${esc(s.needs.join(' + ')||'START')} → ${esc(s.id)}</small><span>${esc(s.when||'always')}</span></button>`).join('')}</div>
+  <div class="tracks">${nodes.map((s,i)=>`<button draggable="true" data-lab="pick:${i}" class="track ${i===index?'selected':''}"><span>${String(i+1).padStart(2,'0')}</span><strong>${esc(AGENT_NAMES[s.stage]||s.stage)}</strong><small>${esc(s.needs.join(' + ')||'START')} → ${esc(s.id)}</small><span>${esc(s.when||'always')}</span></button>`).join('')}</div>
   <div class="tools">${btn('up','↑ Move')}${btn('down','↓ Move')}${btn('delete','Remove')}${labSelect('new-stage',stages.filter(s=>!nodes.some(n=>n.stage===s)))}${btn('add','Add stage')}</div></div>
-  <aside><small>NODE / ${esc(n.id)}</small><h2>${esc(n.stage)}</h2><h3>Depends on</h3><div class="links">${nodes.filter(s=>s!==n).map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${n.needs.includes(s.id)?'checked':''}> ${esc(s.id)}</label>`).join('')}</div>
+  <aside><small>NODE / ${esc(n.id)}</small><h2>${esc(AGENT_NAMES[n.stage]||n.stage)}</h2><h3>Depends on</h3><div class="links">${nodes.filter(s=>s!==n).map(s=>`<label><input type="checkbox" value="${esc(s.id)}" ${n.needs.includes(s.id)?'checked':''}> ${esc(s.id)}</label>`).join('')}</div>
   <h3>Run condition</h3>${labSelect('condition',['always','findings','clean','tests_failed','quality_below'],n.when||'always')}
   <h3>Plan name</h3><input id="plan-name" value="${esc(plan.name)}"><div class="tools">Workers ${labSelect('workers',['1','2','3','4'],String(plan.max_parallel))} Attempts ${labSelect('attempts',['1','2','3'],String(plan.max_attempts||3))}</div>
   <label><input id="remote" type="checkbox" ${plan.mode==='hosted'?'checked':''}> Hosted AI · sends eligible code</label>

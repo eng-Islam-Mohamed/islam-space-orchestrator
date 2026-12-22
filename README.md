@@ -4,9 +4,9 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Engineering Studio 0.6.0
+## Engineering Studio 0.7.0
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.6.0/docs/direct-workspace-editing.md).
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.0/docs/direct-workspace-editing.md).
 
 Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 
@@ -39,7 +39,7 @@ islam space orchestrator apply RUN_ID
 islam space orchestrator rollback RUN_ID
 ```
 
-In the desktop web dashboard choose Missions, select autonomous and enable Hosted analysis. Review the scope before authorizing the run. Applying the result changes the stored snapshot only. The application never publishes changes on its own.
+In the desktop web dashboard choose **Build a feature**, describe it and press **Make a plan**. Review the plan before approving the run. Applying the result changes the stored snapshot only. The application never publishes changes on its own.
 
 ## Install the published branch with Python 3.12+ and Git
 
@@ -80,7 +80,9 @@ islam space orchestrator
 
 While a run is active, the **Agent mesh** shows the agents at work and the messages they pass: reviewers report findings through the orchestrator to the fixer, the fixer hands changes to the tester, and the tester reports to the judge. It appears in the console (press **M** to show or hide it), above the plain `run` output in large terminals, and on the web Overview as a live canvas.
 
-The command opens the full-screen console. Press **1** to start a run, **3** to import a local path, **4** for evidence, **5** for history, **6** for execution preferences, and **B** for the web dashboard. Use `islam space orchestrator --web` to start directly in the browser.
+The command opens the full-screen console. The first screen shows three steps: choose your project, check that AI is on, start. Press **1** to start an analysis, **3** to open a project, **4** for results, **5** for past runs, **6** for settings, **8** to save fixes to your folder, and **B** for the web dashboard. Use `islam space orchestrator --web` to start directly in the browser. The layout adapts from 80×24 up to full screen, and pictures keep their shape.
+
+AI is on for everyone who is signed in. A badge always shows **AI ON** or **AI OFF**. The first AI run explains what is sent and asks once. Your choice is saved for the console and the web. The `run` command stays explicit for scripts: it uses AI only with `--model`.
 
 For a fresh clone on Windows:
 
@@ -109,8 +111,8 @@ The console uses [Textual](https://github.com/Textualize/textual), CLI reports u
 
 ## Workflows and evidence
 
-- Import a local file or directory, several uploaded files, a ZIP, or an HTTPS Git repository with an optional branch or tag. Code Studio creates and edits multi-file workspace snapshots.
-- Static review recognizes Python, Java, JavaScript, TypeScript, and C. Reported security and performance findings are heuristic review leads. Project Map resolves supported local imports and includes dependency-cycle checks.
+- Import a local file or directory, several uploaded files, a ZIP, or an HTTPS Git repository with an optional branch or tag. Write code creates and edits multi-file workspace snapshots.
+- Static review recognizes Python, Java, JavaScript, TypeScript, and C. Reported security and performance findings are heuristic review leads. Project map resolves supported local imports and includes dependency-cycle checks.
 - Local repair can iterate on a narrow, mechanically identifiable Python missing-colon syntax error. The offline test generator creates a Python syntax smoke suite. The optional hosted model can propose broader code and test changes.
 - The engine records before/after syntax and isolated suite results. Review, export a unified patch, apply it to the workspace snapshot, or roll back the latest applied revision. Imported originals are read-only.
 - Browser and terminal views share a local SQLite ledger. The app binds to loopback.
@@ -128,15 +130,15 @@ islam space orchestrator workspace rollback TRANSACTION_ID --dry-run
 islam space orchestrator create "add an invoice function with tests" --folder "D:\My Shop" --model
 ```
 
-Each write backs up every target, verifies every final hash, and can be undone byte-for-byte while the files are unchanged. In the terminal press `8`; in the web dashboard use **Preview changes on disk** after pairing with `workspace pair`. `workspace deps PROJECT_ID --build` builds an approved Docker test image from `requirements.txt` without installing anything on the host. See [docs/direct-workspace-editing.md](docs/direct-workspace-editing.md) and [examples/disk-edit](examples/disk-edit/README.md).
+Each write backs up every target, verifies every final hash, and can be undone byte-for-byte while the files are unchanged. In the terminal press `8`; in the web dashboard use **Save to my folder** after pairing with `workspace pair`. `workspace deps PROJECT_ID --build` builds an approved Docker test image from `requirements.txt` without installing anything on the host. See [docs/direct-workspace-editing.md](docs/direct-workspace-editing.md) and [examples/disk-edit](examples/disk-edit/README.md).
 
 ## Optional isolated verification
 
-Select **Run isolated Docker tests** and preload trusted base images for the relevant language. Example defaults are `python:3.12-slim`, `node:22-slim`, `gcc:14`, and `maven:3-eclipse-temurin-21`. A custom preloaded image can be selected with `ISLAM_PYTHON_TEST_IMAGE`, `ISLAM_NODE_TEST_IMAGE`, `ISLAM_C_TEST_IMAGE`, or `ISLAM_JAVA_TEST_IMAGE`. Package dependencies required by tests must already be in that image. The runner disables networking and automatic pulls, limits resources, and marks unavailable runners as blocked.
+**Run the project's own tests** turns on by itself when Docker and the needed image are ready, and says what is missing when they are not. Preload trusted base images for the relevant language. Example defaults are `python:3.12-slim`, `node:22-slim`, `gcc:14`, and `maven:3-eclipse-temurin-21`. A custom preloaded image can be selected with `ISLAM_PYTHON_TEST_IMAGE`, `ISLAM_NODE_TEST_IMAGE`, `ISLAM_C_TEST_IMAGE`, or `ISLAM_JAVA_TEST_IMAGE`. Package dependencies required by tests must already be in that image. The runner disables networking and automatic pulls, limits resources, and marks unavailable runners as blocked.
 
 ## Token access
 
-Local analysis runs without credentials. Hosted AI requires a personal access token issued by the operator. Use a terminal with an OS credential store.
+Local analysis runs without credentials. Hosted AI requires a personal access token issued by the operator. Paste it in the welcome window of the console or the web dashboard, or use `login`. It is kept in the OS credential store. **Continue free without AI** skips it.
 
 ```powershell
 islam space orchestrator login
@@ -145,7 +147,7 @@ islam space orchestrator run --repo ./example --model
 islam space orchestrator logout
 ```
 
-Press 6 in the terminal to opt into hosted AI. Selected source, file names, goals, review notes and verification feedback are sent through the Supabase gateway to external AI services. Review inputs for secrets first. Automatic filters are incomplete. Local run history includes model output. Treat patches as untrusted and review before applying.
+Turn AI off or on in Settings (press 6 in the terminal). When it is on, selected source, file names, goals, review notes and verification feedback are sent through the Supabase gateway to external AI services. Review inputs for secrets first. Automatic filters are incomplete. Local run history includes model output. Treat patches as untrusted and review before applying.
 
 ## Operator controls
 

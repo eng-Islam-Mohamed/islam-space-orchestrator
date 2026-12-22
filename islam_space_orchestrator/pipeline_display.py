@@ -25,7 +25,7 @@ GREEN = "#40f899"
 RED = "#ff777c"
 QUIET = "#789db6"
 STATUS_COLORS = {"failed": RED, "cancelled": RED, "blocked": GOLD, "running": GOLD}
-STAGE_CENTERS = (89, 223, 361, 500, 639, 779, 921)
+MIN_WIDTH, MAX_WIDTH = 820, 2600
 
 
 @dataclass(frozen=True)
@@ -42,7 +42,7 @@ class PipelineReadout:
 
 def readout(run: dict | None, stages: tuple[str, ...]) -> PipelineReadout:
     if not run:
-        return PipelineReadout(stages, "ready", "Ready to analyze a project", 0, 0, 0, 0, 0)
+        return PipelineReadout(stages, "ready", "Follow the steps below to start", 0, 0, 0, 0, 0)
 
     metrics = run["metrics"]
     if "elapsed_ms" in metrics:
@@ -82,9 +82,21 @@ def scaled(values):
     return tuple(round(value * SCALE) for value in values)
 
 
+def width_for(columns: int, rows: int, cell: tuple[int, int]) -> int:
+    """Drawing width whose shape matches a pane of terminal cells, so nothing is stretched."""
+    return max(MIN_WIDTH, min(MAX_WIDTH, round(HEIGHT * columns * cell[0] / max(1, rows * cell[1]))))
+
+
+def fit(ratio: float, columns: int, rows: int, cell: tuple[int, int]) -> tuple[int, int]:
+    """Largest cell box within columns x rows that keeps an image's width-to-height ratio."""
+    per_row = ratio * cell[1] / cell[0]
+    rows = max(1, min(rows, round(columns / per_row)))
+    return max(1, min(columns, round(rows * per_row))), rows
+
+
 class Plate:
-    def __init__(self, image=None):
-        self.image = image if image is not None else Image.new("RGB", scaled((WIDTH, HEIGHT)), BACKGROUND)
+    def __init__(self, image=None, width=WIDTH):
+        self.image = image if image is not None else Image.new("RGB", scaled((width, HEIGHT)), BACKGROUND)
         self.draw = ImageDraw.Draw(self.image)
 
     def path(self, points, color, width=1):
@@ -205,8 +217,8 @@ def stage(plate: Plate, key: str, title: str, phase: str, x: int):
             plate.path([(x + 2.5, 105.5), (x - 2.5, 110.5)], edge, 1.3)
 
 
-def striped_progress(plate: Plate, percent: float, stripe_offset: int):
-    left, top, right, bottom = 22, 164, 503, 181
+def striped_progress(plate: Plate, percent: float, stripe_offset: int, right: int):
+    left, top, bottom = 22, 164, 181
     plate.rounded((left, top, right, bottom), 8, outline=RIM, fill="#07121a")
     end = left + round((right - left) * max(0, min(percent, 100)) / 100)
     if end <= left:
@@ -226,39 +238,42 @@ def striped_progress(plate: Plate, percent: float, stripe_offset: int):
 
 
 def render(labels: tuple[tuple[str, str], ...], data: PipelineReadout,
-           *, fill: float | None = None, stripe_offset: int = 0) -> Image.Image:
-    plate = Plate()
-    plate.rounded((1, 1, WIDTH - 2, HEIGHT - 2), 13, outline="#365666", width=2)
-    plate.rounded((2, 2, WIDTH - 3, HEIGHT - 3), 12, outline=RIM, fill=SURFACE)
-    plate.path([(WIDTH - 3, 15), (WIDTH - 3, HEIGHT - 16)], "#80c9d8")
-    plate.path([(15, 32), (995, 32)], RULE)
-    plate.path([(15, 133), (995, 133)], RULE)
+           *, fill: float | None = None, stripe_offset: int = 0, width: int = WIDTH) -> Image.Image:
+    plate = Plate(width=width)
+    right = width - 507  # The progress bar takes the room left by the fixed readouts beside it.
+    plate.rounded((1, 1, width - 2, HEIGHT - 2), 13, outline="#365666", width=2)
+    plate.rounded((2, 2, width - 3, HEIGHT - 3), 12, outline=RIM, fill=SURFACE)
+    plate.path([(width - 3, 15), (width - 3, HEIGHT - 16)], "#80c9d8")
+    plate.path([(15, 32), (width - 15, 32)], RULE)
+    plate.path([(15, 133), (width - 15, 133)], RULE)
     icon(plate, "path", 27, 16, GOLD)
     plate.label(47, 16, "Pipeline Execution", GOLD_LIGHT, size=17, bold=True)
     word = {"running": "Running...", "needs_review": "Needs review"}.get(data.status, data.status.title())
     status_color = GREEN if data.status in {"completed", "running"} else STATUS_COLORS.get(data.status, MUTED)
-    plate.label(990, 16, f"[ {word} ]", status_color, size=16, anchor="rm")
-    for index, (x, (key, description), phase) in enumerate(zip(STAGE_CENTERS, labels, data.stages)):
+    plate.label(width - 20, 16, f"[ {word} ]", status_color, size=16, anchor="rm")
+    step = (width - 178) / max(1, len(labels) - 1)
+    centers = [round(89 + step * index) for index in range(len(labels))]
+    for index, (x, (key, description), phase) in enumerate(zip(centers, labels, data.stages)):
         stage(plate, key, description, phase, x)
-        if index + 1 < len(STAGE_CENTERS):
-            icon(plate, "arrow", (x + STAGE_CENTERS[index + 1]) // 2, 81, TEXT)
+        if index + 1 < len(centers):
+            icon(plate, "arrow", (x + centers[index + 1]) // 2, 81, TEXT)
 
     icon(plate, "repair", 31, 149, MUTED)
-    plate.label(49, 150, data.message, size=14, limit=500)
-    striped_progress(plate, data.percent if fill is None else fill, stripe_offset)
-    plate.label(520, 172, f"{data.percent}%", size=16, bold=True)
-    plate.path([(581, 142), (581, 180)], RIM)
-    plate.path([(812, 142), (812, 180)], RIM)
-    icon(plate, "files", 612, 151, MUTED)
-    plate.label(631, 151, f"Files:  {data.files}")
-    icon(plate, "diff", 612, 174, MUTED)
-    plate.label(631, 173, "Changes:")
-    plate.label(745, 173, f"+{data.added}", GREEN, anchor="rm")
-    plate.label(789, 173, f"−{data.removed}", RED, anchor="rm")
-    icon(plate, "clock", 851, 156, MUTED)
+    plate.label(49, 150, data.message, size=14, limit=right - 3)
+    striped_progress(plate, data.percent if fill is None else fill, stripe_offset, right)
+    plate.label(right + 17, 172, f"{data.percent}%", size=16, bold=True)
+    plate.path([(right + 78, 142), (right + 78, 180)], RIM)
+    plate.path([(right + 309, 142), (right + 309, 180)], RIM)
+    icon(plate, "files", right + 109, 151, MUTED)
+    plate.label(right + 128, 151, f"Files:  {data.files}")
+    icon(plate, "diff", right + 109, 174, MUTED)
+    plate.label(right + 128, 173, "Changes:")
+    plate.label(right + 242, 173, f"+{data.added}", GREEN, anchor="rm")
+    plate.label(right + 286, 173, f"−{data.removed}", RED, anchor="rm")
+    icon(plate, "clock", right + 348, 156, MUTED)
     hours, seconds = divmod(data.elapsed, 3600)
     minutes, seconds = divmod(seconds, 60)
-    plate.label(870, 156, "Elapsed:", MUTED, size=13)
-    plate.label(986, 156, f"{hours:02d}:{minutes:02d}:{seconds:02d}", size=13, anchor="rm")
+    plate.label(right + 367, 156, "Elapsed:", MUTED, size=13)
+    plate.label(right + 483, 156, f"{hours:02d}:{minutes:02d}:{seconds:02d}", size=13, anchor="rm")
     return plate.image
 

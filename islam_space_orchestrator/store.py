@@ -42,6 +42,9 @@ def state_directory():
 
 class Store:
     def __init__(self, root: Path):
+        self.open(root)
+
+    def open(self, root: Path):
         root.mkdir(parents=True, exist_ok=True)
         self.database = root / "workspace.sqlite3"
         with self.connection() as db:

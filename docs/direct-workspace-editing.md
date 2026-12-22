@@ -52,9 +52,9 @@ When `requirements.txt` lists packages, the default `python:3.12-slim` test imag
 
 ## Terminal and web
 
-- **Terminal**: press `8` (Disk). Check and link a folder, preview the selected run, then press the button labelled with the exact confirmation, for example `Write 1 file to shop`. Cancel has focus by default. The folder field stays available, so you can link another folder at any time. Linking a folder that is already linked selects its project.
-- **Web**: Overview → Proposed changes keeps **Apply to workspace** in a group labelled *Snapshot only*. The *Linked folder* group holds **Preview changes on disk**, **Link another folder**, **Refresh link**, **Recover** and **Disk history**. Disabled buttons show why.
-- **Link local folder** in the web dashboard asks for a paired session, then the local engine reads the typed path on this computer: **Check folder** shows what will be read, and **Link** creates the project and switches to it. Uploads, ZIPs and Git URLs stay snapshot only.
+- **Terminal**: press `8` (Save to folder). Check and link a folder, press **Preview changes**, then press the button labelled with the exact confirmation, for example `Write 1 file to shop`. Cancel has focus by default. The folder field stays available, so you can link another folder at any time. Linking a folder that is already linked selects its project.
+- **Web**: after a run, the card at the top of Overview offers **Save to my folder**, and after saving **Undo this save**. Overview → Proposed changes has the same actions in the *Your folder* group, with **Open another folder**, **Read the folder again**, **Recover** and **Past saves**. **Keep in workspace** changes only the stored copy. Disabled buttons show why.
+- **Open project → Folder → open it with saving** in the web dashboard asks for a paired session, then the local engine reads the typed path on this computer: **Check folder** shows what will be read, and **Open** creates the project and switches to it. Uploads, ZIPs and Git URLs are always opened as copies.
 - Disk routes live under `/api/workspace/`. They need a pairing code from `workspace pair` (also printed by `--web`), exchanged for a 15-minute in-memory session sent in the `X-Disk-Session` header. They also require the dashboard `Origin` and JSON bodies, and they are disabled in the container dashboard. A hosted-AI token grants no disk permission. Five wrong codes lock pairing for five minutes.
 
 ## What is protected

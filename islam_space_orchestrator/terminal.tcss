@@ -1,20 +1,18 @@
 Screen { background: $background; color: $foreground; layout: vertical; padding: 0 1 1 1; }
 #command { height: 1; }
 #hero { height: 10; align-vertical: middle; }
-#art { width: 21%; min-width: 26; height: 8; margin-right: 2; }
+#art { height: 8; margin-right: 2; }
 #hero-copy { width: 1fr; height: 8; }
 #lettering { height: 4; width: 100%; }
-#hero-small { display: none; color: $warning; text-style: bold; height: 2; }
-#tagline { color: $primary; height: 1; }
+#tagline { color: $primary; height: 1; text-wrap: nowrap; }
 #quick-tools { height: 3; padding: 0; align-vertical: middle; }
 #quick-tools Button { height: 3; min-width: 0; width: 1fr; max-width: 15; padding: 0; text-wrap: nowrap;
                       margin-right: 1; border: round #284551; color: $primary; background: #071218; }
 #quick-tools Button.-active { color: $warning; }
 #quick-tools Button:hover, #quick-tools Button:focus { color: $warning; background: $panel; }
-.short #quick-tools, .narrow #quick-tools { display: none; }
-#capabilities { width: 27; height: 8; border: round $warning; padding: 1 1 0 1; border-title-color: $warning; }
+#status-card { width: 31; height: 8; margin-left: 1; border: round $warning; padding: 1 1 0 1; border-title-color: $warning; }
 #body { height: 1fr; }
-#menu { width: 19%; min-width: 21; border: round $warning; padding: 0 1; margin-right: 1;
+#menu { width: 19%; min-width: 27; max-width: 34; border: round $warning; padding: 0 1; margin-right: 1;
         border-title-color: $warning; }
 #menu Button { width: 1fr; min-width: 0; height: 2; margin: 0 0 0 0; text-align: left; text-wrap: nowrap;
                content-align: left middle; padding: 0 0; background: $background; color: $foreground; border: none; }
@@ -24,23 +22,17 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 #menu #exit { color: $error; margin-top: 1; }
 #menu-divider { height: 1; color: #577280; }
 #menu .current:focus { background: #39290c; }
-.low-pipeline #menu Button { height: 1; }
-.low-pipeline #menu Button.current { height: 3; border: round $warning; }
-.low-pipeline #menu-divider { display: none; }
-.low-pipeline #menu #exit { margin-top: 0; }
 #work { width: 1fr; }
 #pipeline { height: 12; border: round $primary; padding: 0 1; margin-bottom: 1;
             border-title-color: $warning; }
-#pipeline-art { display: none; width: 1fr; height: 12; margin-bottom: 1; }
+#pipeline-art { display: none; width: 1fr; height: 10; margin-bottom: 1; }
+.tall #pipeline-art { height: 12; }
 .graphic-pipeline #pipeline-art { display: block; }
 .graphic-pipeline #pipeline { display: none; }
-.compact-pipeline #pipeline-art { height: 10; }
-.low-pipeline #pipeline-art { height: 9; margin-bottom: 0; }
 #pipeline-title { height: 1; color: $primary; }
 #stages { height: 6; align-vertical: middle; padding: 0 2; }
 .stage { width: 1fr; min-width: 6; height: 5; content-align: left top; }
-.arrow { width: 3; height: 1; color: $foreground; text-align: center; margin-top: 2; }
-.compact-pipeline .arrow { width: 2; }
+.flow { width: 3; height: 1; color: $foreground; text-align: center; margin-top: 2; }
 #progress { height: 2; }
 #evidence { height: 1fr; }
 #log-panel { width: 1fr; border: round $primary; padding: 0 1; border-title-color: $warning; }
@@ -54,27 +46,57 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 .meshing #mesh-panel { display: block; }
 .meshing #summary-panel { display: none; }
 .narrow #mesh-panel { display: none; }
-#verdict { height: 3; margin-top: 1; background: #061510; content-align: left middle; padding: 0 1; border: round $success; }
+#verdict { text-wrap: nowrap; text-overflow: ellipsis; height: 3; margin-top: 1; background: #061510; content-align: left middle; padding: 0 1; border: round $success; }
 #verdict.attention { border: round $warning; }
 #verdict.active { border: round $primary; }
-.compact #art, .compact #capabilities, .compact #lettering { display: none; }
-.compact #quick-tools Button { margin-right: 1; padding: 0; }
-.compact .arrow { width: 2; }
-.compact #hero-small { display: block; }
-.compact #hero { height: 5; }
-.compact #menu { width: 22; }
-.compact #summary-panel { width: 23; }
-.narrow #menu, .narrow #summary-panel, .narrow .arrow { display: none; }
+/* Guided start */
+#home { height: 1fr; padding: 0 1; background: $background; scrollbar-size: 1 1; }
+.home-step { height: 3; max-width: 110; }
+.tall #home { padding: 1 1 0 1; }
+.tall #home-intro, .tall .home-step { margin-bottom: 1; }
+.guiding #summary-panel { display: none; }
+.home-number { width: 3; height: 3; }
+.home-text { width: 1fr; height: 3; }
+.home-step Button { min-width: 18; }
+#home-more { height: auto; }
+#keybar { display: none; height: 1; padding: 0 1; }
+
+/* Narrower than 113 columns: no pictures. Narrower than 91: one key line replaces the menu. */
+.compact #hero { display: none; }
+.compact .flow { width: 2; }
+.compact #summary-panel { width: 26; }
+.narrow #menu, .narrow #summary-panel, .narrow .flow { display: none; }
+.narrow #keybar { display: block; }
 .narrow #stages { padding: 0; }
 .narrow .stage { min-width: 6; }
-.short #hero { height: 3; }
-.short #art, .short #capabilities, .short #lettering, .short #tagline { display: none; }
-.short #hero-small { display: block; }
+.narrow.meshing #mesh-panel { display: block; width: 1fr; min-width: 0; margin-left: 0; }
+.narrow.meshing #log-panel { display: none; }
+
+/* Shorter than 40 rows: a slim banner. Shorter than 28: a one-line pipeline and no banner. */
+.short #hero { height: 6; }
+.short #hero-copy { height: 5; }
+.short #quick-tools, .short #status-card { display: none; }
+.short #menu Button { height: 1; }
+.short #menu Button.current { height: 1; border: none; }
+.short #menu-divider { display: none; }
+.short #menu #exit { margin-top: 0; }
+.short #pipeline-art { height: 9; margin-bottom: 0; }
 .short #pipeline { height: 9; margin-bottom: 0; }
 .short #stages, .short .stage { height: 4; }
-.short .arrow { margin-top: 1; }
+.short .flow { margin-top: 1; }
 .short #verdict { margin-top: 0; }
-ConsoleDialog { align: center middle; background: #030709 82%; }
+.short .home-step { height: 2; }
+.short .home-number, .short .home-text { height: 2; }
+.short .home-step Button { height: 1; border: none; min-width: 16; }
+.short.meshing #mesh-panel { width: 48; min-width: 0; }
+.tiny #hero { display: none; }
+.tiny #pipeline { height: 6; }
+.tiny #stages, .tiny .stage { height: 1; }
+.tiny .flow { margin-top: 0; }
+.tiny .stage { width: 1fr; }
+.short.narrow.meshing #mesh-panel { width: 1fr; }
+
+ConsoleDialog, SignInDialog, DiskDialog { align: center middle; background: #030709 82%; }
 LaunchScreen { align: center middle; background: $background; }
 #launch-art { width: 67; max-width: 100%; height: auto; content-align: center middle; }
 CodeEditor { align: center middle; background: #030709 82%; }
@@ -86,17 +108,28 @@ CodeEditor { align: center middle; background: #030709 82%; }
 #code-source:focus { border: round $primary; }
 #code-error { height: auto; color: $error; }
 #code-shortcuts { height: 1; color: $text-muted; }
-#dialog { width: 68; max-width: 96%; height: auto; max-height: 95%; overflow-y: auto;
+#dialog { width: 76; max-width: 96%; height: auto; max-height: 98%;
           background: $surface; border: round $primary; padding: 1 2; }
+#dialog-body { height: auto; scrollbar-size: 1 1; }
 .dialog-title { color: $warning; text-style: bold; margin-bottom: 1; }
+.dialog-text { margin-bottom: 1; }
+.field-label { color: $primary; text-style: bold; }
+.tick-note { margin: 0 0 1 4; height: auto; }
+#token-error { height: auto; min-height: 1; }
+#dialog.tight { padding: 0 2; }
+.tight .dialog-title, .tight .dialog-text { margin-bottom: 0; }
+.tight .tick-note { margin: 0 0 0 4; }
+.tight .dialog-note { margin: 0; }
+.tight .dialog-actions Button { height: 1; border: none; }
 .dialog-note { color: $text-muted; margin: 1 0; }
-.dialog-actions { height: auto; }
+.dialog-actions { height: auto; margin-top: 1; }
+.dialog-actions Button:focus { text-style: bold underline; background-tint: $foreground 15%; }
 .dialog-actions Button { margin: 0 1 0 0; }
 #dialog Input, #dialog Select { margin-bottom: 1; }
-#dialog Checkbox { width: 1fr; }
-#dialog.disk-dialog { width: 110; }
-#dialog.disk-dialog #disk-log { height: 16; }
+#dialog Checkbox { width: 1fr; border: none; padding: 0; background: transparent; }
+#dialog Checkbox:focus { border: none; }
+#dialog.disk-dialog { width: 110; height: 96%; max-height: 40; padding: 0 2; }
+#dialog.disk-dialog #disk-log { height: 1fr; min-height: 3; }
+#dialog.disk-dialog .dialog-title { margin-bottom: 0; }
 
 .art-fallback { width: 100%; height: 100%; }
-.narrow #progress { height: 2; }
-.narrow #tagline { display: none; }

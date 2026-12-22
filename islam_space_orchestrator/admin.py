@@ -204,16 +204,22 @@ def switch_profile(name=""):
     else:
         pointer.unlink(missing_ok=True)
 
+def authenticate(token):
+    """Validate a user token, select its workspace and save it in the OS credential store."""
+    token = token.strip()
+    if not token.startswith("iso_usr_"):
+        raise ValueError("A user token is required. It starts with iso_usr_.")
+    account = request("login", token=token)
+    switch_profile(account["name"])
+    credential("user", token)
+    return account
+
+
 def login():
     """Save a user token in the OS credential store after validation."""
     if not sys.stdin.isatty():
         raise ValueError("Use an interactive terminal.")
-    token = getpass.getpass("Access token: ").strip()
-    if not token.startswith("iso_usr_"):
-        raise ValueError("A user token is required.")
-    account = request("login", token=token)
-    switch_profile(account["name"])
-    credential("user", token)
+    account = authenticate(getpass.getpass("Access token: "))
     out.print(f"Welcome [cyan]{account['name']}[/]  |  {account['used']}/{account['quota']} runs today")
 
 

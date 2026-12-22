@@ -11,19 +11,21 @@ import webbrowser
 
 from rich.text import Text
 from textual.app import App, ComposeResult
-from textual.containers import Horizontal, Vertical
+from textual.containers import Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.theme import Theme
 from textual.widget import Widget
 from textual.widgets import Button, Checkbox, Input, RichLog, Select, Static
 
-from . import __version__
+from . import __version__, account
 from .banner import BACKGROUND, astronaut, lettering
 from .engine import WORKFLOWS, Engine
-from .pipeline_display import PipelineReadout, readout as pipeline_readout, render as render_pipeline
-from .sources import folder_files, repository_files
+from .pipeline_display import PipelineReadout, fit, readout as pipeline_readout, render as render_pipeline, width_for
+from .quality import explain
 from .terminal_editor import CodeEditor
+from .terminal_home import NOTICE, Dialog, HomePanel, SignInDialog, Tick, open_location
 from .terminal_intro import LaunchScreen
+from .workspace import Workspace
 
 CYAN, GOLD, GREEN, RED, DIM = "#78dff4", "#ffcd62", "#61efa1", "#ff777c", "#9cb2c1"
 FRAME = "#5e8496"
@@ -32,10 +34,10 @@ PIPELINE_TRANSITION = 0.45
 PIPELINE_FRAME_INTERVAL = 0.10
 
 QUICK_TOOLS = (
-    ("architecture", "⌕ Analyze"), ("repair", "◈ Fix"), ("tests", "△ Test"),
-    ("security", "◇ Secure"), ("performance", "⌁ Optimize"), ("review", "</> Review"),
-    ("github", "↗ GitHub"),
+    ("repair", "◈ Fix all"), ("review", "</> Review"), ("security", "◇ Security"),
+    ("performance", "⌁ Speed"), ("tests", "△ Tests"), ("architecture", "≡ Structure"),
 )
+ART_RATIO, WORDMARK_RATIO = 267 / 132, 743 / 61
 
 
 def terminal_image_widget() -> type[Widget] | None:
@@ -50,14 +52,29 @@ def terminal_image_widget() -> type[Widget] | None:
 TONE = {"completed": GREEN, "running": GOLD, "failed": RED, "blocked": GOLD,
         "skipped": DIM, "pending": DIM, "cancelled": RED, "queued": CYAN}
 LINEUP = [("review", "Auditor", "◉"), ("security", "Security", "◇"), ("architecture", "Architect", "≡"),
-          ("repair", "Fixer", "⋇"), ("verify", "Tester", "△"), ("verdict", "Reviewer", "</>"),
-          ("github", "GitHub", "↗")]
+          ("repair", "Fixer", "⋇"), ("verify", "Tester", "△"), ("verdict", "Reviewer", "</>")]
 PIPELINE_LABELS = tuple((key, label) for key, label, _ in LINEUP)
-MENU = [("1", "▶", "Run Analysis", "run"), ("2", "≡", "Agents", "agents"),
-        ("7", "▧", "Code Studio", "code"), ("8", "⇄", "Disk", "disk"),
-        ("3", "▣", "Repository", "repository"), ("4", "▤", "Reports", "reports"),
-        ("5", "↺", "History", "history"), ("6", "⊙", "Settings", "settings"),
+# In the order people use them. Numbers stay stable across versions.
+MENU = [("1", "▶", "Start analysis", "run"), ("3", "▣", "Open project", "repository"),
+        ("4", "▤", "Results", "reports"), ("8", "⇄", "Save to folder", "disk"),
+        ("5", "↺", "Past runs", "history"), ("7", "▧", "Write code", "code"),
+        ("2", "≡", "Agents", "agents"), ("6", "⊙", "Settings", "settings"),
         ("0", "×", "Exit", "exit")]
+KEYBAR = (("1", "Start"), ("3", "Open"), ("4", "Results"), ("8", "Save"), ("5", "Past runs"), ("6", "Settings"), ("0", "Exit"))
+
+
+def cell_size() -> tuple[int, int]:
+    """Pixels per terminal cell, needed to keep pictures in proportion."""
+    try:
+        from textual_image.widget import sixel
+        size = sixel.get_cell_size()
+        return (size.width, size.height) if size.width and size.height else (10, 20)
+    except Exception:  # The terminal did not answer. Cells are about twice as tall as wide.
+        return 10, 20
+
+
+def when(value: str) -> str:
+    return datetime.fromisoformat(value).astimezone().strftime("%d %b %H:%M")
 
 
 def text(value="", style=""):
@@ -74,8 +91,9 @@ def update_pipeline_image(widget, image) -> None:
     from textual_image.widget.sixel import Image as SixelImage, _ImageSixelImpl
 
     # The Sixel setter recomposes the renderer, briefly leaving a blank panel.
-    # Pipeline frames share one canvas size, so repaint the mounted renderer.
-    if isinstance(widget, SixelImage) and widget.image is not None and widget.children:
+    # Frames share one canvas size until the window changes, so repaint the mounted renderer.
+    if (isinstance(widget, SixelImage) and widget.image is not None and widget.children
+            and getattr(widget.image, "size", None) == image.size):
         renderer = widget.children[0]
         if isinstance(renderer, _ImageSixelImpl):
             widget._image = renderer.image = image
@@ -107,6 +125,9 @@ class StageTile(Static):
                    "completed": GREEN if self.stage_key == "security" else CYAN}.get(self.phase, FRAME)
         prefix = "╱" + "─" * (width - 2) + "╲"
         suffix = "╲" + "─" * (width - 2) + "╱"
+        if self.size.height == 1:
+            return Text(f"{status_mark} {self.label}"[:width - 1], f"bold {outline}" if self.phase == "running" else status_color,
+                        no_wrap=True)
         label = self.label[:width - 2]
         symbol = self.symbol if self.size.height >= 5 else status_mark
         result = Text(no_wrap=True, overflow="crop")
@@ -135,82 +156,157 @@ class AgentMesh(Static):
         return draw(self.run, self.size.width, self.size.height, time.time(), motion=self.app.motion)
 
 
-class ConsoleDialog(ModalScreen):
-    BINDINGS = [("escape", "dismiss_console", "Close")]
+class ConsoleDialog(Dialog):
+    """Start an analysis, open a project, reopen a past run, or change settings."""
+
+    TITLES = {"run": "START ANALYSIS", "repository": "OPEN PROJECT", "history": "PAST RUNS", "settings": "SETTINGS"}
+    CONFIRM = {"run": "Start analysis", "repository": "Open project", "history": "Open", "settings": "Save"}
 
     def __init__(self, mode: str, workflow: str = "repair"):
         super().__init__()
         self.mode = mode
         self.workflow = workflow
+        self.docker_touched = False
+        self.noticed = False
 
     def compose(self) -> ComposeResult:
-        app = self.app
-        projects = [(item["name"], item["id"]) for item in app.engine.overview()["projects"]]
+        app, small = self.app, self.small
         with Vertical(id="dialog"):
-            yield Static({"run": "RUN ANALYSIS", "repository": "PROJECT SOURCE", "history": "RUN HISTORY",
-                          "settings": "SETTINGS"}[self.mode], classes="dialog-title")
-            if self.mode in {"run", "repository"}:
-                yield Select(projects, value=app.project_id or Select.NULL, prompt="Choose a project", id="project")
-            if self.mode == "repository":
-                yield Input(placeholder="Local file, folder, or HTTPS Git URL", id="path")
-                yield Static("For ZIP, multiple files, and Code Studio, open the web workspace.", classes="dialog-note")
-            elif self.mode == "run":
-                yield Select([(name, key) for key, name in WORKFLOWS.items()]+[("Run All Agents","all"),("Custom Pipeline","custom")], value=self.workflow, allow_blank=False,
-                             id="workflow")
-                yield Input(placeholder="Goal (optional)", id="goal")
-                yield Input(placeholder="Custom only: architecture,performance or plan.json", id="agents-list")
-            elif self.mode == "history":
-                options = [(f'{item["project_name"]} / {WORKFLOWS[item["workflow"]]} / {item["id"][:6]}',
-                            item["id"]) for item in app.engine.overview()["runs"]]
-                yield Select(options, value=app.run_id or Select.NULL, prompt="Choose a run", id="history")
-            else:
-                yield Checkbox("Use hosted AI (paid source batches)", value=app.use_model, id="model")
-                yield Checkbox("Run tests in Docker when a runner is available", value=app.use_docker, id="docker")
-                yield Static("Token required. All eligible source is sent in paid batches.", classes="dialog-note")
+            yield Static(self.TITLES[self.mode], classes="dialog-title")
+            with VerticalScroll(id="dialog-body"):
+                if self.mode in {"run", "repository"}:
+                    projects = [(item["name"] + (" (sample)" if item["source"] == "example" else ""), item["id"])
+                                for item in app.engine.overview()["projects"]]
+                    yield Static("Project", classes="field-label")
+                    yield Select(projects, value=app.project_id or Select.NULL, prompt="Choose a project",
+                                 id="project", compact=small)
+                    yield Input(placeholder="Or paste a folder path, ZIP or Git link, e.g. D:\\Projects\\shop",
+                                id="path", compact=small)
+                if self.mode == "repository":
+                    yield Static("Opening a folder only reads it. Fixes are saved later, and only when you confirm.",
+                                 classes="dialog-note")
+                elif self.mode == "run":
+                    yield Static("What should it do?", classes="field-label")
+                    yield Select([(name + (" (all agents)" if key == "repair" else ""), key)
+                                  for key, name in WORKFLOWS.items()] + [("Choose the agents myself", "custom")],
+                                 value=self.workflow, allow_blank=False, id="workflow", compact=small)
+                    yield Input(placeholder="architecture,performance or a plan.json path", id="agents-list", compact=small)
+                    yield Input(placeholder="Anything specific? e.g. fix the checkout total (optional)", id="goal",
+                                compact=small)
+                elif self.mode == "history":
+                    options = [(f'{item["project_name"]} · {WORKFLOWS[item["workflow"]]} · '
+                                f'{item["status"].replace("_", " ")} · {when(item["created"])}', item["id"])
+                               for item in app.engine.overview()["runs"]]
+                    yield Select(options, value=app.run_id or Select.NULL, prompt="Choose a run", id="history", compact=small)
+                if self.mode in {"run", "settings"}:
+                    yield Tick("AI agents", value=app.account["ai"], id="model", disabled=not app.account["signed_in"])
+                    yield Static("", id="model-note", classes="tick-note")
+                    yield Tick("Run the project's own tests", value=bool(app.account["docker_choice"]), id="docker")
+                    yield Static("Runs in an isolated Docker sandbox when it is available.", id="docker-note",
+                                 classes="tick-note")
             with Horizontal(classes="dialog-actions"):
-                yield Button({"run": "Start run", "repository": "Open project", "history": "Open run",
-                              "settings": "Save"}[self.mode], variant="primary", id="confirm")
-                yield Button("Web dashboard", id="web")
-                yield Button("Close", id="close")
+                yield Button(self.CONFIRM[self.mode], variant="primary", id="confirm")
+                if self.mode in {"run", "settings"} and not app.account["signed_in"] and app.engine.local_root:
+                    yield Button("Sign in for AI", id="sign-in")
+                yield Button("Cancel", id="close")
 
-    def action_dismiss_console(self):
-        self.dismiss()
+    def on_mount(self):
+        super().on_mount()
+        if self.mode in {"run", "settings"}:
+            self.explain_ai()
+        if self.mode == "run":
+            self.query_one("#agents-list", Input).display = self.workflow == "custom"
+            self.check_tests()
+        first = "#confirm" if self.mode != "repository" and (self.mode != "run" or self.app.project_id) else "#path"
+        self.query_one(first).focus()
+
+    def explain_ai(self, notice: bool = False):
+        state, on = self.app.account, self.query_one("#model", Tick).value
+        if notice:
+            words, tone = NOTICE, GOLD
+        elif not state["signed_in"]:
+            words, tone = "OFF. Sign in to turn AI on. The free local check still runs.", GOLD
+        elif on:
+            words, tone = "ON. AI agents review and fix the code, using your daily budget.", GREEN
+        else:
+            words, tone = "OFF. Only the free local check runs.", GOLD
+        self.query_one("#model-note", Static).update(Text(words, tone))
+
+    def check_tests(self):
+        """Turn tests on by themselves when this project's tests can really run here."""
+        selected = self.query_one("#project", Select).value
+        if isinstance(selected, str):
+            self.run_worker(self.inspect_tests(selected), exclusive=True, group="tests")
+
+    async def inspect_tests(self, project_id: str):
+        from .runners import tests_ready
+        files = self.app.engine.store.project(project_id)["files"]
+        ready, detail = await asyncio.to_thread(tests_ready, files, project_id)
+        tick = self.query_one("#docker", Tick)
+        if self.app.account["docker_choice"] is None and not self.docker_touched:
+            with self.prevent(Checkbox.Changed):
+                tick.value = ready
+        self.query_one("#docker-note", Static).update(Text(detail, GREEN if ready else DIM))
+
+    def on_checkbox_changed(self, event: Checkbox.Changed):
+        if event.checkbox.id == "model":
+            self.noticed = False
+            self.query_one("#confirm", Button).label = self.CONFIRM[self.mode]
+            self.explain_ai()
+        else:
+            self.docker_touched = True
+
+    def on_select_changed(self, event: Select.Changed):
+        if self.mode != "run" or not self.is_mounted:
+            return
+        if event.select.id == "workflow":
+            self.query_one("#agents-list", Input).display = event.value == "custom"
+        elif event.select.id == "project":
+            self.check_tests()
+
+    async def on_input_submitted(self, event: Input.Submitted):
+        await self.confirm()
 
     async def on_button_pressed(self, event: Button.Pressed):
-        app = self.app
         if event.button.id == "close":
-            self.dismiss()
+            self.dismiss(None)
+        elif event.button.id == "sign-in":
+            self.dismiss(None)
+            self.app.ask_sign_in(then=self.mode)
+        else:
+            await self.confirm()
+
+    async def confirm(self):
+        app, button = self.app, self.query_one("#confirm", Button)
+        if button.disabled:
             return
-        if event.button.id == "web":
-            app.action_browser()
-            return
+        button.disabled = True
         try:
             if self.mode in {"run", "repository"}:
                 selected = self.query_one("#project", Select).value
-                location = self.query_one("#path", Input).value.strip() if self.mode == "repository" else ""
+                location = self.query_one("#path", Input).value.strip()
                 if location:
-                    remote = location.startswith("https://")
-                    event.button.disabled = True
-                    try:
-                        title, files = await asyncio.to_thread(repository_files if remote else folder_files, location)
-                        selected = app.engine.store.add_project(title, "repository" if remote else "local",
-                                                                files, location)["id"]
-                    finally:
-                        event.button.disabled = False
+                    selected, note = await asyncio.to_thread(open_location, app.engine, location)
+                    app.notify(note)
                 if not isinstance(selected, str):
-                    self.notify("Choose a project or import a local path.", severity="warning")
+                    self.notify("Choose a project, or paste the path of its folder.", severity="warning")
                     return
-                if self.mode == "run":
-                    workflow = self.query_one("#workflow", Select).value
-                    goal = self.query_one("#goal", Input).value.strip()
-                    custom=self.query_one("#agents-list",Input).value.strip() if workflow=="custom" else ""
-                    if workflow=="custom" and not custom:
-                        raise ValueError("Enter agent names or a plan path.")
-                    app.start_run(selected, "repair" if workflow in ("custom","all") else str(workflow), goal,custom)
-                else:
-                    app.project_id = selected
-                    app.run_id = None
-                    app.mode = "activity"
+                if self.mode == "repository" or location:
+                    app.project_id, app.run_id, app.mode = selected, None, "activity"
+            if self.mode == "run":
+                workflow = self.query_one("#workflow", Select).value
+                custom = self.query_one("#agents-list", Input).value.strip() if workflow == "custom" else ""
+                if workflow == "custom" and not custom:
+                    raise ValueError("Type the agents to use, or the path of a plan.")
+                model, tests = self.query_one("#model", Tick).value, self.query_one("#docker", Tick).value
+                if model and not app.account["notice"] and not self.noticed:
+                    self.noticed = True
+                    self.explain_ai(notice=True)
+                    button.label = "I agree, start"
+                    return
+                self.save_choices()
+                app.start_run(selected, "repair" if workflow == "custom" else str(workflow),
+                              self.query_one("#goal", Input).value.strip(), custom, model=model, tests=tests)
             elif self.mode == "history":
                 active = self.query_one("#history", Select).value
                 if not isinstance(active, str):
@@ -218,22 +314,38 @@ class ConsoleDialog(ModalScreen):
                 app.run_id = active
                 app.project_id = app.engine.store.run(active)["project_id"]
                 app.mode = "activity"
-            else:
-                app.use_model = self.query_one("#model", Checkbox).value
-                app.use_docker = self.query_one("#docker", Checkbox).value
+            elif self.mode == "settings":
+                self.save_choices()
         except (OSError, ValueError) as error:
             self.notify(str(error), severity="error")
             return
-        self.dismiss()
+        finally:
+            button.disabled = False
+            button.focus()  # A disabled button loses focus, and Enter must not land on Cancel.
+        self.dismiss(None)
+
+    def save_choices(self):
+        """Keep what the user changed. Untouched switches stay automatic."""
+        app, changed = self.app, {}
+        model = self.query_one("#model", Tick).value
+        if app.account["signed_in"] and model != app.account["ai"]:
+            changed["ai"] = model
+        if self.docker_touched:
+            changed["docker"] = self.query_one("#docker", Tick).value
+        if self.noticed:
+            changed["notice"] = True
+        if changed:
+            account.remember(app.engine, **changed)
+        app.load_account()
 
 
 class Terminal(App):
     TITLE = "Islam Space Orchestrator"
     BINDINGS = [
-        ("1", "section('run')", "Run"), ("2", "section('agents')", "Agents"),
-        ("3", "section('repository')", "Repository"), ("4", "section('reports')", "Reports"),
-        ("5", "section('history')", "History"), ("6", "section('settings')", "Settings"),
-        ("7", "section('code')", "Code Studio"), ("8", "section('disk')", "Disk"),
+        ("1", "section('run')", "Start analysis"), ("2", "section('agents')", "Agents"),
+        ("3", "section('repository')", "Open project"), ("4", "section('reports')", "Results"),
+        ("5", "section('history')", "Past runs"), ("6", "section('settings')", "Settings"),
+        ("7", "section('code')", "Write code"), ("8", "section('disk')", "Save to folder"),
         ("0,q", "section('exit')", "Exit"), ("b", "browser", "Open dashboard"),
         ("d", "diff", "View diff"), ("m", "toggle_mesh", "Agent mesh"), ("escape", "cancel_run", "Cancel run"),
     ]
@@ -256,8 +368,8 @@ class Terminal(App):
         self.project_id = project_id
         self.run_id: str | None = None
         self.mode = "activity"
-        self.use_model = False
-        self.use_docker = False
+        self.usage: dict = {}
+        self.load_account()
         self.state_key = None
         self.layout_size = None
         self.pipeline_key: PipelineReadout | None = None
@@ -266,7 +378,29 @@ class Terminal(App):
         self.pipeline_frame = None
         self.progress_from = 0.0
         self.progress_started = 0.0
+        self.verdict_frame = None
         self.mesh_choice: bool | None = None  # None: show the mesh while a run is active.
+
+    def load_account(self) -> None:
+        self.account = account.status(self.engine)
+        # The code editor starts runs directly, so it waits until the AI notice was accepted once.
+        self.use_model = self.account["ai"] and self.account["notice"]
+        self.use_docker = bool(self.account["docker_choice"])
+        self.state_key = None
+
+    async def load_usage(self) -> None:
+        self.usage = await asyncio.to_thread(account.usage, self.engine)
+        self.state_key = None
+
+    def ask_sign_in(self, then: str = "", welcome: bool = False) -> None:
+        def finished(result):
+            self.load_account()
+            if result:
+                self.run_worker(self.load_usage(), exclusive=True, group="usage")
+            self.refresh_state()
+            if then:
+                self.push_screen(ConsoleDialog(then), lambda _: self.refresh_state())
+        self.push_screen(SignInDialog(welcome), finished)
 
     def artwork(self, identifier: str, filename: str, fallback) -> Widget:
         if self.image_widget is None:
@@ -280,22 +414,18 @@ class Terminal(App):
         return Static("")
 
     def compose(self) -> ComposeResult:
-        yield Static(Text.assemble(("[ ", DIM), ("islam@dev ", GREEN), ("~/workspace ", CYAN),
-                                   ("» Islam space orchestrator", GOLD), (" ]", DIM)), id="command")
+        yield Static("", id="command")
         with Horizontal(id="hero"):
             yield self.artwork("art", "terminal-astronaut.png", astronaut)
             with Vertical(id="hero-copy"):
                 yield self.artwork("lettering", "terminal-wordmark.png", lettering)
-                yield Static("ISLAM SPACE  /  ORCHESTRATOR", id="hero-small")
-                yield Static("A I   M U L T I - A G E N T   S O F T W A R E   E N G I N E E R I N G   P L A T F O R M", id="tagline")
+                yield Static("", id="tagline")
                 with Horizontal(id="quick-tools"):
                     for key, title in QUICK_TOOLS:
                         yield Button(title, id=f"tool-{key}")
-            capabilities = Static(Text("\n").join(Text.assemble((f"{item:<19}", ""), (" ✓", GREEN))
-                                  for item in ("Multi-Agent", "Self-Healing", "Multi-Language",
-                                               "Repository import", "Token access")), id="capabilities")
-            capabilities.border_title = f"v{__version__}"
-            yield capabilities
+            card = Static("", id="status-card")
+            card.border_title = f"v{__version__}"
+            yield card
         with Horizontal(id="body"):
             with panel("menu", ">_ Menu"):
                 for key, symbol, label, command in MENU:
@@ -303,9 +433,9 @@ class Terminal(App):
                     if command == "exit":
                         yield Static("─" * 18, id="menu-divider")
                     caption = Text.assemble((symbol, GOLD if command == "run" else CYAN),
-                                            f" {label:<11}", (f" [{key}]", DIM))
+                                            f" {label:<14}", (f" [{key}]", DIM))
                     if command == "run":
-                        caption = Text("▶ Run Analysis [1]", style=f"bold {GOLD}")
+                        caption = Text("▶ Start analysis [1]", style=f"bold {GOLD}")
                     button = Button(caption, id=identifier, classes="current" if command == "run" else "")
                     button.styles.line_pad = 0
                     yield button
@@ -317,16 +447,18 @@ class Terminal(App):
                     with Horizontal(id="stages"):
                         for index, (key, title, symbol) in enumerate(LINEUP):
                             if index:
-                                yield Static("→", classes="arrow")
+                                yield Static("→", classes="flow")
                             yield StageTile(key, title, symbol)
                     yield Static("", id="progress")
                 with Horizontal(id="evidence"):
                     with panel("log-panel", "▤ Live Logs"):
-                        yield RichLog(id="stream", wrap=True, markup=False, highlight=False)
+                        yield HomePanel(id="home")
+                        yield RichLog(id="stream", wrap=True, markup=False, highlight=False, min_width=20)
                     with panel("mesh-panel", "◈ Agent Mesh  [M]"):
                         yield AgentMesh(id="mesh")
                     with panel("summary-panel", "≡ Project Summary"):
                         yield Static("", id="summary")
+        yield Static("", id="keybar")
         yield Static("", id="verdict")
 
     def on_mount(self):
@@ -335,10 +467,19 @@ class Terminal(App):
         self.refresh_state()
         self.set_interval(0.35, self.refresh_state)
         self.query_one("#menu-run", Button).focus()
+        self.run_worker(self.load_usage(), exclusive=True, group="usage")
         if self.motion:
             self.set_interval(PIPELINE_FRAME_INTERVAL, self.paint_pipeline)
             self.set_interval(0.1, self.tick_mesh)
-            self.push_screen(LaunchScreen(), lambda _: self.refresh_state())
+            self.push_screen(LaunchScreen(), lambda _: self.greet())
+        else:
+            self.greet()
+
+    def greet(self) -> None:
+        """Offer sign-in once, on a computer where nobody has chosen yet."""
+        self.refresh_state()
+        if self.engine.local_root and not self.account["signed_in"] and self.account["ai_choice"] is None:
+            self.ask_sign_in(welcome=True)
 
     def on_resize(self, event):
         self.resize_layout(event.size.width, event.size.height)
@@ -347,24 +488,62 @@ class Terminal(App):
         if not self.screen_stack or isinstance(self.screen, ModalScreen):
             return
         self.layout_size = (width, height)
+        # Two independent scales. Logs and results always keep room; pictures and shortcuts yield first.
         self.screen.set_class(width < 113, "compact")
         self.screen.set_class(width < 91, "narrow")
-        self.screen.set_class(0 < height < 30, "short")
+        self.screen.set_class(0 < height < 40, "short")
+        self.screen.set_class(0 < height < 28, "tiny")
+        self.screen.set_class(height >= 46, "tall")
         self.screen.set_class(
-            self.image_widget is not None and not self.pipeline_image_failed and width >= 82 and height >= 22,
+            self.image_widget is not None and not self.pipeline_image_failed and width >= 91 and height >= 28,
             "graphic-pipeline",
         )
-        self.screen.set_class(width < 140 or height < 38, "compact-pipeline")
-        self.screen.set_class(height <= 30, "low-pipeline")
-        run_label = "▶ Run Analysis [1]" if width >= 132 else "▶ Run Analysis"
-        self.query_one("#menu-run", Button).label = Text(run_label, style=f"bold {GOLD}")
-        compact_labels = ("Analyze", "Fix", "Test", "Secure", "Perf", "Review", "GitHub")
-        for index, (key, label) in enumerate(QUICK_TOOLS):
-            control = self.query_one(f"#tool-{key}", Button)
-            control.styles.line_pad = 0
-            control.label = label if width >= 145 else compact_labels[index]
-        if self.image_widget is None and width >= 113 and height >= 30:
-            self.query_one("#lettering", Static).update(lettering(width - width * 21 // 100 - 33))
+        if width >= 113 and height >= 28:
+            self.fit_banner(width, height)
+        self.paint_header()
+
+    def fit_banner(self, width: int, height: int) -> None:
+        """Size the pictures from their own proportions, never from the window's."""
+        large = height >= 40
+        cell = cell_size()
+        art = self.query_one("#art")
+        columns, rows = fit(ART_RATIO, width * 28 // 100, 8 if large else 5, cell)
+        if self.image_widget is None:
+            columns, rows = 26, 7
+        art.styles.width, art.styles.height = columns, rows
+        art.display = self.image_widget is not None or large
+        room = width - 4 - (columns + 2 if art.display else 0) - (32 if large else 0)
+        spaced = "A I   M U L T I - A G E N T   S O F T W A R E   E N G I N E E R I N G   P L A T F O R M"
+        self.query_one("#tagline", Static).update(spaced if room >= len(spaced) else "AI multi-agent software engineering platform")
+        words = self.query_one("#lettering")
+        if self.image_widget is None:
+            words.styles.width, words.styles.height = "100%", 3
+            words.update(lettering(room))
+        else:
+            words.styles.width, words.styles.height = fit(WORDMARK_RATIO, room, 4 if large else 3, cell)
+
+    def paint_header(self) -> None:
+        """Say whether AI is on at every window size, and who is signed in."""
+        width, state = self.size.width, self.account
+        name = self.usage.get("name") or state["name"]
+        badge = Text(" AI ON ", f"bold #04110a on {GREEN}") if state["ai"] else Text(" AI OFF · free local check ", f"bold #1d1300 on {GOLD}")
+        left = Text.assemble(("[ ", DIM), ("islam@dev ", GREEN), ("~/workspace ", CYAN),
+                             ("» Islam space orchestrator", GOLD), (" ]", DIM))
+        if width < 91:
+            left = Text.assemble(("Islam Space ", f"bold {GOLD}"), (f"v{__version__}", DIM))
+        who = f"  {name}" if name and state["signed_in"] else ""
+        gap = max(1, width - 2 - left.cell_len - badge.cell_len - len(who))
+        self.query_one("#command", Static).update(Text.assemble(left, " " * gap, badge, (who, CYAN)))
+        self.query_one("#keybar", Static).update(Text("  ").join(
+            Text.assemble((key, f"bold {GOLD}"), (" " + label, CYAN)) for key, label in KEYBAR))
+        project = self.engine.store.project(self.project_id) if self.project_id else None
+        spent = self.usage if "spent" in self.usage else None
+        rows = [("AI agents", "ON" if state["ai"] else "OFF", GREEN if state["ai"] else GOLD),
+                ("Account", name or ("Signed in" if state["signed_in"] else "Not signed in"), CYAN),
+                ("Today", f"${spent['spent']:.2f} of ${spent['budget']:.2f}" if spent else "Free" if not state["ai"] else "…", CYAN),
+                ("Project", project["name"] if project else "Not chosen", CYAN if project else GOLD)]
+        self.query_one("#status-card", Static).update(Text("\n").join(
+            Text.assemble((f"{label:<10}", DIM), (value[:16], f"bold {tone}")) for label, value, tone in rows))
 
     def action_section(self, section: str):
         if isinstance(self.screen, ModalScreen):
@@ -394,11 +573,11 @@ class Terminal(App):
         if identifier == "exit" or identifier.startswith("menu-"):
             self.action_section(identifier.removeprefix("menu-"))
         elif identifier.startswith("tool-"):
-            workflow = identifier.removeprefix("tool-")
-            if workflow == "github":
-                self.action_section("repository")
-            else:
-                self.push_screen(ConsoleDialog("run", workflow), lambda _: self.refresh_state())
+            self.push_screen(ConsoleDialog("run", identifier.removeprefix("tool-")), lambda _: self.refresh_state())
+        elif identifier == "home-ai" and not self.account["signed_in"] and self.engine.local_root:
+            self.ask_sign_in()
+        elif identifier.startswith("home-"):
+            self.action_section({"project": "repository", "ai": "settings", "start": "run"}[identifier.removeprefix("home-")])
 
     def action_toggle_mesh(self):
         if isinstance(self.screen, ModalScreen):
@@ -426,7 +605,7 @@ class Terminal(App):
             except ValueError:
                 self.notify("This run is already finished.")
 
-    def start_run(self, project_id: str, workflow: str, goal: str = "",custom="") -> None:
+    def start_run(self, project_id: str, workflow: str, goal: str = "",custom="", *, model=None, tests=None) -> None:
         from .plans import compile_plan
         import json
         from pathlib import Path
@@ -439,8 +618,10 @@ class Terminal(App):
             if not isinstance(raw,dict):
                 raise ValueError("Invalid plan")
             custom=""
-        plan=compile_plan(workflow,custom,raw,self.use_model)
-        run = self.engine.start(project_id, workflow, goal, self.use_model, self.use_docker,plan=plan)
+        model = self.use_model if model is None else model
+        tests = self.use_docker if tests is None else tests
+        plan=compile_plan(workflow,custom,raw,model)
+        run = self.engine.start(project_id, workflow, goal, model, tests,plan=plan)
         self.project_id = project_id
         self.run_id = run["id"]
         self.mode = "activity"
@@ -454,11 +635,12 @@ class Terminal(App):
             result["verdict"] = "blocked"
         if run and "judge" in run.get("nodes", {}):
             result["verdict"] = run["nodes"]["judge"]
-        result["github"] = "skipped" if run and run["finished"] else "pending"
         return result
 
     def refresh_state(self):
         from .store import state_directory
+        if self.engine.switching:
+            return
         if self.engine.local_root and self.engine.local_root!=state_directory():
             self.exit()
             return
@@ -478,9 +660,11 @@ class Terminal(App):
         self.pipeline_key = pipeline
         self.pipeline_run_id = self.run_id
         self.paint_pipeline()
+        self.paint_next(run)
         mesh = self.query_one("#mesh", AgentMesh)
         mesh.run = run
-        visible = self.mesh_choice if self.mesh_choice is not None else bool(run and not run["finished"])
+        visible = (self.mesh_choice if self.mesh_choice is not None
+                   else bool(run and not run["finished"]) and not self.screen.has_class("narrow"))
         self.screen.set_class(visible, "meshing")
         if not self.motion:
             mesh.refresh()
@@ -493,7 +677,7 @@ class Terminal(App):
         self.state_key = signature
         status = run["status"] if run else "ready"
         color = GREEN if status == "completed" else GOLD if status in {"needs_review", "failed", "cancelled"} else CYAN
-        name = WORKFLOWS[run["workflow"]] if run else "Choose a workflow"
+        name = WORKFLOWS[run["workflow"]] if run else "The agents, in order"
         title = self.query_one("#pipeline-title", Static)
         tag = "[ " + status.replace("_", " ").upper() + " ]"
         title.update(Text.assemble((name, DIM),
@@ -502,17 +686,49 @@ class Terminal(App):
         for key, _, _ in LINEUP:
             self.query_one(f"#step-{key}", StageTile).display(steps.get(key, "pending"))
         self.show_evidence(run, steps)
-        metrics = run["metrics"] if run else {}
-        elapsed = metrics.get("elapsed_ms", 0) / 1000
-        finish = {"completed": "Orchestration completed successfully", "needs_review": "Verification needs review",
-                  "failed": "Run failed", "cancelled": "Run cancelled", "running": "Orchestration running",
-                  "queued": "Run queued"}.get(status, "Ready")
+        self.paint_header()
+
+    def next_step(self, run) -> tuple[str, str, str]:
+        """What happened, what to press next, and its color."""
+        if not run:
+            return "Ready", "Press 1 to start" if self.project_id else "Press 3 to choose your project", CYAN
+        status = run["status"]
+        if status in {"queued", "running"}:
+            return "Working", "Esc stops it · M shows the agents talking", CYAN
+        if status == "completed" and run["changes"]:
+            count = len(run["changes"])
+            linked = self.engine.store.project(run["project_id"])["source"] == "linked"
+            if linked and Workspace(self.engine.store).saved(run):
+                return "Saved to your folder", "Press 1 to check again · 8 can undo it", GREEN
+            return (f"Done · {count} file{'s' if count != 1 else ''} fixed",
+                    "D shows changes · " + ("8 saves to your folder" if linked else "B exports them from the web"), GREEN)
+        if status == "completed":
+            return "Done", "No changes were needed · 4 shows the full results", GREEN
+        if status == "needs_review":
+            found = explain(run)
+            return (found["title"], ("1 can fix them · 4 shows them · " if found["fixable"] else "4 shows why · ") + found["detail"], GOLD)
+        if status == "cancelled":
+            return "Stopped", "Press 1 to start again", GOLD
+        return "Could not finish", f"{run['events'][-1]['message'] if run['events'] else ''} · Press 1 to try again", RED
+
+    def paint_next(self, run) -> None:
+        title, action, color = self.next_step(run)
+        seconds = self.pipeline_key.elapsed if self.pipeline_key else 0
+        clock = f"   {seconds // 60}:{seconds % 60:02d}" if run else ""
+        frame = (title, action, clock, self.size.width)
+        if frame == self.verdict_frame:
+            return
+        self.verdict_frame = frame
         banner = self.query_one("#verdict", Static)
-        banner.set_class(status in {"needs_review", "failed", "cancelled"}, "attention")
-        banner.set_class(status in {"ready", "running", "queued"}, "active")
-        banner.update(Text.assemble((f"✓  {finish}" if status == "completed" else f"●  {finish}", f"bold {color}"),
-                                   ("  │  ", DIM), ("[B] Web dashboard   [D] Changes   [M] Agent mesh", CYAN),
-                                   ("   │   ", DIM), (f"Total time: {elapsed:.2f}s", CYAN)))
+        banner.set_class(color in {GOLD, RED}, "attention")
+        banner.set_class(color == CYAN, "active")
+        words = Text.assemble(("✓ " if color == GREEN else "● ", f"bold {color}"), (title, f"bold {color}"),
+                              ("  │  ", DIM), (action, "bold"), (clock, DIM), no_wrap=True, overflow="ellipsis")
+        room = self.size.width - 8 - words.cell_len
+        extra = "   [B] Web version   [M] Agents talking"
+        if room >= len(extra):
+            words.append(extra, CYAN)
+        banner.update(words)
 
     def progress_fill(self, now: float) -> float:
         target = self.pipeline_key.percent if self.pipeline_key else 0
@@ -531,13 +747,16 @@ class Terminal(App):
         graphical = self.screen.has_class("graphic-pipeline")
         output = self.query_one("#progress", Static)
         length = max(12, min(44, output.size.width - 48))
-        frame = (pipeline, fill, stripe, graphical, length)
+        artwork = self.query_one("#pipeline-art") if graphical else None
+        area = artwork.size if graphical else output.size
+        canvas = width_for(area.width, area.height, cell_size()) if graphical and area.width and area.height else 0
+        frame = (pipeline, fill, stripe, graphical, length, canvas)
         if frame == self.pipeline_frame:
             return
         self.pipeline_frame = frame
         if graphical:
-            artwork = self.query_one("#pipeline-art")
-            frame_image = render_pipeline(PIPELINE_LABELS, pipeline, fill=fill, stripe_offset=stripe)
+            frame_image = render_pipeline(PIPELINE_LABELS, pipeline, fill=fill, stripe_offset=stripe,
+                                          **({"width": canvas} if canvas else {}))
             update_pipeline_image(artwork, frame_image)
             return
 
@@ -561,27 +780,35 @@ class Terminal(App):
         log = self.query_one("#log-panel", Vertical)
         log.border_title = {"activity": "▤ Live Logs", "agents": "≡ Agent activity", "reports": "▤ Review report",
                             "diff": "▤ Proposed changes"}[self.mode]
+        guide = not run and self.mode == "activity"
+        self.query_one("#home", HomePanel).display = guide
+        stream.display = not guide
+        self.screen.set_class(guide, "guiding")
         project = self.engine.store.project(self.project_id) if self.project_id else None
         metrics = run["metrics"] if run else {}
         checks = run["checks"]["after"] if run else []
         measured = [item for item in checks if item["status"] in {"passed", "failed"}]
         fields = [
-            ("Repository", (project or {}).get("name", "No project")),
+            ("Project", (project or {}).get("name", "No project")),
             ("Languages", ", ".join(metrics.get("languages", [])) or "Pending"),
             ("Files", str(len(project["files"])) if project else "0"),
             ("Lines", str(sum(len(source.splitlines()) for source in project["files"].values())) if project else "0"),
             ("Findings", str(len(run["findings"])) if run else "0"),
             ("Proposals", str(len(run["changes"])) if run else "0"),
             ("Checks", f'{metrics.get("passed", 0)} / {len(measured)}' if measured else "Pending"),
-            ("Mode", "Hosted AI" if (run or {}).get("model") == "hosted" else "Local"),
+            ("AI", ("ON" if run["model"] == "hosted" else "OFF") if run else "ON" if self.account["ai"] else "OFF"),
         ]
         summary = Text()
         for label, item in fields:
             summary.append(f"{label:<11} : ", DIM)
             summary.append(item + "\n", CYAN)
         self.query_one("#summary", Static).update(summary)
+        if guide:
+            log.border_title = "◆ Start here"
+            self.query_one("#home", HomePanel).show(project, self.account, self.usage)
+            return
         if not run:
-            stream.write("Choose Run Analysis [1] to start.")
+            stream.write("Nothing here yet. Press 1 to start an analysis.")
             return
         if self.mode == "agents":
             for key, label, _ in LINEUP:

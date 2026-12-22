@@ -54,6 +54,35 @@ def available_checks(files: dict[str, str]) -> list[tuple[str, str, str]]:
     return commands
 
 
+def tests_ready(files: dict[str, str], project_id: str = "PROJECT_ID") -> tuple[bool, str]:
+    """Whether this project's tests can run right now, and what to do when they cannot."""
+    from .environments import image_exists, image_for, requirements
+    commands = available_checks(files)
+    if not commands:
+        return False, "No tests found in this project. Syntax checks still run."
+    if shutil.which("docker") is None:
+        return False, "Install Docker Desktop to run this project's tests. Everything else works without it."
+    try:
+        running = subprocess.run(["docker", "info"], capture_output=True, timeout=12,
+                                 creationflags=HIDE_WINDOW).returncode == 0
+    except (OSError, subprocess.TimeoutExpired):
+        running = False
+    if not running:
+        return False, "Docker is not running. Open Docker Desktop to run this project's tests."
+    if any(name == "Python tests" for name, *_ in commands) and not os.environ.get("ISLAM_PYTHON_TEST_IMAGE"):
+        try:
+            packages = requirements(files)
+        except ValueError as error:
+            return False, str(error)
+        if packages and not image_for(files):
+            return False, ("This project's packages are not prepared for tests yet. Run: "
+                           f"islam space orchestrator workspace deps {project_id} --build")
+    missing = next((image for _, image, _ in commands if not image_exists(image)), None)
+    if missing:
+        return False, f"Tests need one download first. Run: docker pull {missing}"
+    return True, "Tests run in an isolated Docker sandbox, before and after the changes."
+
+
 def docker_check(files: dict[str, str], name: str, image: str, command: str) -> dict:
     if shutil.which("docker") is None:
         return {"name": name, "status": "blocked", "output": "Docker is unavailable."}
