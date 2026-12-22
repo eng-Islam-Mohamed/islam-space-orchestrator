@@ -1,0 +1,46 @@
+---
+title: L’utiliser dans VS Code
+description: Installez l'extension VS Code et vérifiez un fichier, une sélection ou tout le dossier depuis l'éditeur.
+---
+import { Steps } from '@astrojs/starlight/components';
+
+L'extension lance la vérification locale gratuite depuis VS Code et montre les modifications proposées à côté de votre code. Elle n'est pas dans le Marketplace de VS Code : vous l'installez donc depuis un fichier.
+
+## Installer
+
+<Steps>
+
+1. Téléchargez `islam-space-studio-0.3.0.vsix` depuis la [version 0.3.0](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/releases/tag/v0.3.0).
+
+2. Dans VS Code, ouvrez la palette de commandes avec <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> et choisissez **Extensions: Install from VSIX** (installer à partir d'un fichier VSIX).
+
+3. Trouvez le chemin complet de l'application. Dans PowerShell :
+
+   ```powershell
+   (Get-Command islam).Source
+   ```
+
+   Sous Linux ou macOS, utilisez `which islam`.
+
+4. Dans les réglages de VS Code, cherchez `islamSpace.executable` et collez ce chemin.
+
+</Steps>
+
+L'extension ne fonctionne que dans un dossier que vous avez marqué comme fiable.
+
+## Commandes
+
+Ouvrez la palette de commandes et tapez « Islam Space ».
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| **Analyze Selection** | Vérifie seulement le texte sélectionné |
+| **Analyze File** | Vérifie le fichier ouvert |
+| **Analyze Workspace** | Vérifie tout le dossier |
+| **Show Diff** | Montre la première modification proposée à côté de votre code |
+| **Accept Change** | Met cette modification dans le fichier ouvert, sans l'enregistrer |
+| **Generate Tests** | Montre de nouveaux tests en aperçu |
+| **Open Dashboard** | Ouvre la version navigateur |
+| **Cancel** | Arrête la vérification en cours |
+
+**Accept Change** (accepter la modification) ne marche que si le fichier est toujours ouvert et n'a pas changé depuis la vérification. C'est vous qui décidez quand enregistrer le fichier.

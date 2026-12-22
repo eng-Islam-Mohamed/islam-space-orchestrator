@@ -1,11 +1,12 @@
 ---
 import Default from '@astrojs/starlight/components/SiteTitle.astro';
 import { version } from '../../package.json';
-const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+const { locale } = Astro.locals.starlightRoute;
+const home = import.meta.env.BASE_URL.replace(/\/$/, '') + (locale ? `/${locale}` : '');
 ---
 <div class="site-name">
   <Default><slot /></Default>
-  <a class="version" href={`${base}/project/whats-new/`} aria-label={`Version ${version}, see what is new`}>{version}</a>
+  <a class="version" href={`${home}/project/whats-new/`} aria-label={Astro.locals.t('site.version', { version })}>{version}</a>
 </div>
 
 <style>

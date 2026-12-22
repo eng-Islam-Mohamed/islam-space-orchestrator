@@ -1,13 +1,14 @@
 ---
 // A real result: orders.py of the test shop, repaired by the agents. Only docstrings and spare blank lines are left out.
 const findings = [
-  { id: 'discount', line: 3, text: 'A 10% discount multiplies the price by 10.' },
-  { id: 'empty', line: 7, text: 'No orders yet: the average crashes.' },
-  { id: 'page', line: 12, text: 'Page 1 skips the first ten products.' },
-  { id: 'cart', line: 16, text: 'Every customer shares one cart.' },
-  { id: 'stock', line: 24, text: 'The last item in stock cannot be sold.' },
-  { id: 'total', line: 30, text: 'The total keeps only the last line.' },
+  { id: 'discount', line: 3 },
+  { id: 'empty', line: 7 },
+  { id: 'page', line: 12 },
+  { id: 'cart', line: 16 },
+  { id: 'stock', line: 24 },
+  { id: 'total', line: 30 },
 ];
+const t = Astro.locals.t;
 const diff = [
   ['', '', 'def apply_discount(price, percent):'],
   ['-', 'discount', '    return price * percent'],
@@ -50,19 +51,19 @@ const kind = { '-': 'removed', '+': 'added', '': 'same' };
   <figure>
     <div class="run">
       <div class="found">
-        <p id="found-title">What the agents found in <code>shop/orders.py</code></p>
+        <p id="found-title">{t('run.title')} <code>shop/orders.py</code></p>
         <ul aria-labelledby="found-title">
           {findings.map((f, i) => (
-            <li><button type="button" data-finding={f.id} aria-pressed={i === 0 ? 'true' : 'false'}><span class="line">line {f.line}</span> {f.text}</button></li>
+            <li><button type="button" data-finding={f.id} aria-pressed={i === 0 ? 'true' : 'false'}><span class="line">{t('run.line', { number: f.line })}</span> {t(`run.${f.id}` as 'run.discount')}</button></li>
           ))}
         </ul>
       </div>
-      <pre tabindex="0" aria-label="The proposed changes. Lines with a minus are removed, lines with a plus are added."><code>{diff.map(([sign, id, text]) => (
+      <pre tabindex="0" dir="ltr" aria-label={t('run.changes')}><code>{diff.map(([sign, id, text]) => (
         <span class={`row ${kind[sign as '-' | '+' | '']}`} data-fix={id} data-on={id === 'discount' ? '' : undefined}><span class="sign">{sign || ' '}</span>{text || ' '}</span>
       ))}</code></pre>
     </div>
     <figcaption>
-      A real analysis of a small test shop. Seven files, seven AI requests, 84 seconds, $0.003. The grade went from 25 to 100.
+      {t('run.caption')}
     </figcaption>
   </figure>
 </real-run>

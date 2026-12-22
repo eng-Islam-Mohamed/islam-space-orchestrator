@@ -1,0 +1,75 @@
+---
+title: Créer une fonctionnalité
+description: Décrivez ce que vous voulez, approuvez le plan et recevez du code avec des tests.
+---
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Décrivez une fonctionnalité avec vos propres mots. L'IA écrit d'abord un plan, et rien n'est construit avant votre accord. Il faut pour cela [activer l'IA](/start/ai-or-free/).
+
+<Tabs syncKey="where">
+<TabItem label="Navigateur">
+
+<Steps>
+
+1. **Décrivez-la.** Ouvrez **Build a feature** (créer une fonctionnalité), écrivez ce que vous voulez et appuyez sur **Make a plan** (faire un plan). Faire le plan utilise déjà un peu de votre budget IA.
+
+   ![La page Build a feature avec la description d'un code de réduction](../../../../assets/shots/new-feature.jpg)
+
+2. **Lisez le plan.** Il liste les fichiers qui vont changer, les nouveaux fichiers, les agents et la façon de juger la réussite.
+
+   ![Le plan attend votre accord, avec les boutons Approve and build et Reject](../../../../assets/shots/missions.jpg)
+
+3. **Décidez.** Appuyez sur **Approve and build** (approuver et construire) ou sur **Reject** (refuser). Les agents ne peuvent toucher qu'aux fichiers du plan approuvé.
+
+4. **Lisez le résultat.** S'il vous plaît, [enregistrez-le](/guides/save-fixes/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="Commande">
+
+Une seule commande fait tout : elle lie le dossier, fait le plan, vous demande de l'approuver, construit, teste, et vous redemande avant d'écrire.
+
+```sh
+islam space orchestrator create "Add a function that applies a discount code, with tests" --folder "D:\Projects\shop" --model
+```
+
+Pour faire les étapes une par une, sur un projet déjà ouvert :
+
+```sh
+islam space orchestrator mission PROJECT_ID --action create --recipe autonomous --model --goal "Add a discount code, with tests"
+islam space orchestrator mission PROJECT_ID --action approve --key MISSION_ID
+```
+
+La première commande affiche l'identifiant de la mission et le plan.
+
+</TabItem>
+</Tabs>
+
+## Bien la décrire
+
+Une bonne description dit ce qui entre, ce qui sort, et ce qui se passe quand quelque chose ne va pas.
+
+> Ajoute un code de réduction au panier. `SAVE10` enlève 10 %. Un code inconnu affiche une erreur et laisse le total comme il était. Ajoute des tests pour les deux cas.
+
+- Demandez une seule chose à la fois. Les petits plans donnent de meilleurs résultats.
+- Nommez le fichier si vous savez où le code doit aller.
+- Dites ce que les tests doivent prouver. Chaque plan contient au moins un nouveau fichier de test.
+- Vous pouvez écrire jusqu'à 1 200 caractères.
+
+## Les limites que vous pouvez fixer
+
+| Option | Ce qu'elle fait |
+|---|---|
+| `--calls 20` | Arrête après 20 requêtes à l'IA. La valeur minimale est 5. |
+| `--seconds 600` | Arrête après 10 minutes de travail. |
+| `--full` | Lance vos tests dans Docker, avant et après. |
+
+Approuvez un plan le jour où vous l'avez fait. Le jour se termine à minuit UTC.
+
+## Sans IA
+
+Deux petits modèles fonctionnent gratuitement. Ils montrent comment marchent les plans et l'approbation :
+
+- `--recipe notifications` ajoute une petite boîte de réception en Python avec un test.
+- `--recipe inventory` ajoute une liste de vos fichiers source.

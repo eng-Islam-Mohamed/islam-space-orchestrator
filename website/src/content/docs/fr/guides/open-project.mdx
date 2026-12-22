@@ -1,0 +1,77 @@
+---
+title: Ouvrir un projet
+description: Ouvrez un dossier, des fichiers, un ZIP ou un lien Git, et sachez quels fichiers sont laissés de côté.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Ouvrir un projet crée une copie de travail dans l'application. L'original est seulement lu.
+
+## L'ouvrir
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Appuyez sur <kbd>3</kbd> et collez l'un de ces éléments :
+
+- le chemin d'un dossier ou d'un seul fichier source
+- le chemin d'un fichier ZIP
+- un lien Git en HTTPS
+
+Un dossier ouvert de cette façon est lié : vous pouvez donc [y enregistrer les corrections](/guides/save-fixes/).
+
+</TabItem>
+<TabItem label="Navigateur">
+
+Appuyez sur **Open project** et choisissez une source : **Folder** (dossier), **Files** (fichiers), **Git link** (lien Git), **ZIP** ou **Write code** (écrire du code).
+
+![La fenêtre Open project avec ses cinq sources](../../../../assets/shots/import.jpg)
+
+**Folder** ouvre une copie. Pour enregistrer les corrections plus tard, appuyez sur **open it with saving** (l'ouvrir avec enregistrement) dans la même fenêtre et suivez [ces étapes](/guides/save-fixes/).
+
+</TabItem>
+<TabItem label="Commande">
+
+```sh
+islam space orchestrator run --repo ./my-project
+islam space orchestrator run --repo ./my-project.zip
+islam space orchestrator run --repo https://github.com/org/app.git --ref main
+```
+
+Chaque commande ouvre le projet et le vérifie. Pour le vérifier à nouveau plus tard, utilisez son identifiant :
+
+```sh
+islam space orchestrator projects
+islam space orchestrator run --project PROJECT_ID
+```
+
+</TabItem>
+</Tabs>
+
+## Quel type de projet ai-je ouvert ?
+
+| Source | Peut-on y enregistrer ? |
+|---|---|
+| Un dossier lié | Oui, après votre accord |
+| Un dossier ouvert comme copie, des fichiers, un ZIP ou un lien Git | Non. Vous pouvez exporter les corrections sous forme de patch. |
+
+## Ce qui est laissé de côté
+
+Certains fichiers n'entrent jamais dans la copie de travail :
+
+- **Les secrets :** les fichiers `.env`, `credentials.json`, `secrets.json`, `token.json`, les secrets de client, les fichiers de compte de service et les clés SSH.
+- **Le code téléchargé ou généré :** `node_modules`, `.venv`, `dist`, `build`, `target`, `vendor`, `.next` et les dossiers semblables, ainsi que les fichiers minifiés comme `app.min.js`.
+- **Les autres types de fichiers :** images, vidéos, bases de données et documents. Voir les [langages pris en charge](/reference/languages/).
+
+:::caution
+L'application reconnaît les fichiers secrets à leur nom. Un mot de passe écrit dans un fichier source ordinaire fait quand même partie de la copie. Avec l'IA, un fichier qui semble contenir un mot de passe ou une clé n'est pas envoyé, mais ce contrôle peut en manquer. Retirez d'abord les secrets de votre code.
+:::
+
+## Votre code a changé depuis ?
+
+La copie de travail ne suit pas votre dossier. Pour un dossier lié, relisez-le :
+
+```sh
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+Dans le navigateur, c'est **Read the folder again** (relire le dossier). Pour toute autre source, ouvrez à nouveau le projet.

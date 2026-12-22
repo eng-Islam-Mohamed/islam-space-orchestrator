@@ -1,0 +1,14 @@
+{
+  "site.version": "Version {{version}}, voir les nouveautés",
+  "site.picture": "Ouvrir l'image en grand : {{name}}",
+  "run.title": "Ce que les agents ont trouvé dans",
+  "run.line": "ligne {{number}}",
+  "run.discount": "Une remise de 10 % multiplie le prix par 10.",
+  "run.empty": "Sans commande, le calcul de la moyenne plante.",
+  "run.page": "La page 1 saute les dix premiers produits.",
+  "run.cart": "Tous les clients partagent le même panier.",
+  "run.stock": "Le dernier article en stock est invendable.",
+  "run.total": "Le total ne garde que la dernière ligne.",
+  "run.changes": "Les modifications proposées. Les lignes avec un moins sont supprimées, les lignes avec un plus sont ajoutées.",
+  "run.caption": "Une vraie analyse d'une petite boutique de test. Sept fichiers, sept requêtes à l'IA, 84 secondes, 0,003 $. La note est passée de 25 à 100."
+}

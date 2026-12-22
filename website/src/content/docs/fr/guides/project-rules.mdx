@@ -1,0 +1,64 @@
+---
+title: Règles du projet
+description: Donnez aux agents IA des règles à suivre à chaque analyse, et protégez les fichiers qu'ils ne doivent jamais modifier.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Les règles appartiennent à un seul projet. Vous les écrivez une fois, et chaque analyse avec IA les suit.
+
+| Type | Ce qu'il fait |
+|---|---|
+| **Rule to follow** | Une règle à suivre : une consigne pour les agents, comme « Garde tous les prix en EUR ». Ils la reçoivent à chaque analyse avec IA. |
+| **File or folder to protect** | Un fichier ou un dossier à protéger. Aucune analyse ne le modifie, et aucun enregistrement ne peut y écrire. |
+| **Suggestion** | Une idée. Les agents ne la reçoivent pas tant que vous n'avez pas appuyé sur **Use as a rule** (utiliser comme règle). |
+| **Note for yourself** | Une note pour vous. Les agents ne la reçoivent jamais. |
+
+## Ajouter une règle
+
+<Tabs syncKey="where">
+<TabItem label="Navigateur">
+
+1. Ouvrez **Project rules** (règles du projet).
+2. Choisissez le type et écrivez la règle. Pour protéger quelque chose, tapez le chemin du fichier ou du dossier.
+3. Appuyez sur **Save rule** (enregistrer la règle).
+
+![La page Project rules, avec une règle et un fichier protégé](../../../../assets/shots/rules.jpg)
+
+</TabItem>
+<TabItem label="Commande">
+
+```sh
+islam space orchestrator memory PROJECT_ID --action add --text "Keep every price in EUR"
+islam space orchestrator memory PROJECT_ID --action add --kind protect --text payments/
+```
+
+Pour afficher les règles, et pour en supprimer une :
+
+```sh
+islam space orchestrator memory PROJECT_ID
+islam space orchestrator memory PROJECT_ID --action forget --key ENTRY_ID
+```
+
+</TabItem>
+</Tabs>
+
+## Protéger un fichier
+
+Protégez les fichiers qui ne doivent jamais changer sans vous, comme le code de paiement. Les agents lisent quand même un fichier protégé, car ils en ont besoin pour comprendre le reste. Si l'un d'eux propose de le modifier, l'application écarte cette modification, le dit dans la liste d'activité et garde les autres corrections.
+
+Si vous protégez un fichier après qu'une analyse l'a déjà modifié, l'enregistrement de cette analyse est refusé avec **Protected path** (chemin protégé). Lancez une nouvelle analyse, ou retirez la protection.
+
+## Règle ou objectif ?
+
+- Utilisez une **rule** (règle) pour ce qui est toujours vrai dans ce projet.
+- Utilisez l'[objectif](/guides/fix-problems/#tell-them-what-matters) pour ce que vous voulez dans une seule analyse.
+
+Les agents ont pour consigne de suivre vos règles, mais une IA peut quand même en oublier une. La protection est différente : c'est l'application elle-même qui la fait respecter.
+
+## Bon à savoir
+
+- Une entrée contient jusqu'à 400 caractères, et toutes les règles d'un projet contiennent ensemble jusqu'à 3 000 caractères.
+- Ne mettez pas de mot de passe dans une règle. Elle est envoyée à l'IA.
+- **Stop using it after** (ne plus l'utiliser après) met fin à une règle à la fin du jour choisi. Dans une commande, utilisez `--expires` avec une date et un fuseau horaire, par exemple `2027-01-31T00:00:00+00:00`.
+- Si vous changez une règle après un aperçu, faites un nouvel aperçu.
+- La vérification locale gratuite n'utilise pas l'IA : elle ne respecte donc que les fichiers protégés.

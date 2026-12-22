@@ -1,0 +1,59 @@
+---
+title: Annuler un enregistrement
+description: Remettez vos fichiers exactement comme ils étaient avant un enregistrement, ou récupérez après une interruption.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Avant chaque enregistrement, l'application garde une copie de chaque fichier qu'elle va modifier. L'annulation remet ces fichiers exactement comme ils étaient, et retire les fichiers que l'enregistrement a créés.
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Appuyez sur <kbd>8</kbd>, puis **Undo last save** (annuler le dernier enregistrement). Regardez ce qui sera restauré, puis confirmez.
+
+</TabItem>
+<TabItem label="Navigateur">
+
+Appuyez sur **Undo this save** (annuler cet enregistrement) sur la carte du résultat. L'application montre ce qui sera restauré avant de vous demander votre accord.
+
+![L'aperçu de l'annulation montre les fichiers qui seront restaurés](../../../../assets/shots/rollback-preview.jpg)
+
+</TabItem>
+<TabItem label="Commande">
+
+Trouvez l'enregistrement, regardez l'aperçu, puis annulez-le :
+
+```sh
+islam space orchestrator workspace history PROJECT_ID
+islam space orchestrator workspace rollback TRANSACTION_ID --dry-run
+islam space orchestrator workspace rollback TRANSACTION_ID --preview PREVIEW_ID
+```
+
+</TabItem>
+</Tabs>
+
+## Quand l'annulation est refusée
+
+- **Vous avez modifié l'un des fichiers après l'enregistrement.** L'application n'effacera pas votre travail. Rien n'est changé.
+- **Il y a eu un enregistrement plus récent.** Annulez d'abord le plus récent.
+
+Dans les deux cas, vos points de restauration sont toujours sur le disque. Si vous utilisez Git, vous pouvez aussi revenir en arrière avec Git.
+
+## Après une interruption
+
+Si l'ordinateur s'arrête au milieu d'un enregistrement, l'application affiche **Recovery required** (récupération nécessaire). Appuyez sur **Recover** (récupérer), ou lancez :
+
+```sh
+islam space orchestrator workspace recover PROJECT_ID
+```
+
+Cette commande remet en place les fichiers de l'enregistrement inachevé. Si un autre programme a modifié l'un d'eux entre-temps, ce fichier est gardé et vous est signalé. Quand vous l'avez regardé, terminez avec :
+
+```sh
+islam space orchestrator workspace recover PROJECT_ID --resolve
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+:::caution
+Ne supprimez pas les points de restauration tant que l'application affiche **Recovery required**.
+:::

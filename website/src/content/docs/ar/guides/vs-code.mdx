@@ -1,0 +1,46 @@
+---
+title: استخدامه في VS Code
+description: ثبّت إضافة VS Code وافحص ملفًا أو نصًا محددًا أو المجلد كله من المحرر.
+---
+import { Steps } from '@astrojs/starlight/components';
+
+تشغّل الإضافة الفحص المحلي المجاني من داخل VS Code وتعرض التغييرات المقترحة بجانب كودك. وهي ليست في متجر VS Code، لذلك تثبّتها من ملف.
+
+## ثبّتها
+
+<Steps>
+
+1. حمّل `islam-space-studio-0.3.0.vsix` من [الإصدار 0.3.0](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/releases/tag/v0.3.0).
+
+2. في VS Code، افتح لوحة الأوامر بالمفاتيح <span dir="ltr"><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd></span> واختر **Extensions: Install from VSIX** (التثبيت من ملف VSIX).
+
+3. اعثر على المسار الكامل للبرنامج. في PowerShell:
+
+   ```powershell
+   (Get-Command islam).Source
+   ```
+
+   على Linux أو macOS، استخدم `which islam`.
+
+4. في إعدادات VS Code، ابحث عن `islamSpace.executable` والصق ذلك المسار.
+
+</Steps>
+
+لا تعمل الإضافة إلا في مجلد وضعت عليه علامة أنه موثوق.
+
+## الأوامر
+
+افتح لوحة الأوامر واكتب «Islam Space».
+
+| الأمر | ما يفعله |
+|---|---|
+| **Analyze Selection** | يفحص النص المحدد فقط |
+| **Analyze File** | يفحص الملف المفتوح |
+| **Analyze Workspace** | يفحص المجلد كله |
+| **Show Diff** | يعرض أول تغيير مقترح بجانب كودك |
+| **Accept Change** | يضع ذلك التغيير في الملف المفتوح، دون حفظه |
+| **Generate Tests** | يعرض اختبارات جديدة كمعاينة |
+| **Open Dashboard** | يفتح نسخة المتصفح |
+| **Cancel** | يوقف الفحص الحالي |
+
+لا يعمل **Accept Change** (قبول التغيير) إلا إن كان الملف ما زال مفتوحًا ولم يتغير منذ الفحص. وأنت من يقرر متى تحفظ الملف.

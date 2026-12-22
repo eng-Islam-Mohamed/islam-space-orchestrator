@@ -1,0 +1,59 @@
+---
+title: التراجع عن حفظ
+description: أعد ملفاتك تمامًا كما كانت قبل الحفظ، أو استرجعها بعد انقطاع.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+قبل كل حفظ، يحتفظ البرنامج بنسخة من كل ملف سيغيّره. يعيد التراجع هذه الملفات تمامًا كما كانت، ويزيل الملفات التي أنشأها الحفظ.
+
+<Tabs syncKey="where">
+<TabItem label="الطرفية">
+
+اضغط <kbd>8</kbd>، ثم **Undo last save** (التراجع عن آخر حفظ). انظر إلى ما سيُستعاد، ثم أكّد.
+
+</TabItem>
+<TabItem label="المتصفح">
+
+اضغط **Undo this save** (التراجع عن هذا الحفظ) في بطاقة النتيجة. يعرض البرنامج ما سيُستعاد قبل أن توافق.
+
+![تعرض معاينة التراجع الملفات التي ستُستعاد](../../../../assets/shots/rollback-preview.jpg)
+
+</TabItem>
+<TabItem label="الأوامر">
+
+اعثر على الحفظ، وانظر إلى المعاينة، ثم تراجع عنه:
+
+```sh
+islam space orchestrator workspace history PROJECT_ID
+islam space orchestrator workspace rollback TRANSACTION_ID --dry-run
+islam space orchestrator workspace rollback TRANSACTION_ID --preview PREVIEW_ID
+```
+
+</TabItem>
+</Tabs>
+
+## متى يُرفض التراجع
+
+- **عدّلت أحد الملفات بعد الحفظ.** لن يمحو البرنامج عملك. ولا يتغير شيء.
+- **يوجد حفظ أحدث.** تراجع عن الأحدث أولًا.
+
+في الحالتين، تبقى نقاط الاستعادة على القرص. وإن كنت تستخدم Git، فيمكنك أيضًا الرجوع به.
+
+## بعد انقطاع
+
+إن توقف الحاسوب في منتصف الحفظ، يعرض البرنامج **Recovery required** (الاسترجاع مطلوب). اضغط **Recover** (استرجاع)، أو شغّل:
+
+```sh
+islam space orchestrator workspace recover PROJECT_ID
+```
+
+يعيد هذا الأمر ملفات الحفظ الذي لم يكتمل. وإن غيّر برنامج آخر أحدها في هذه الأثناء، يُترك ذلك الملف كما هو ويظهر لك في القائمة. وبعد أن تنظر إليه، أنهِ العملية بـ:
+
+```sh
+islam space orchestrator workspace recover PROJECT_ID --resolve
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+:::caution
+لا تحذف نقاط الاستعادة ما دام البرنامج يعرض **Recovery required**.
+:::

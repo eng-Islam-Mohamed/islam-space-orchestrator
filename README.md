@@ -4,7 +4,7 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-**[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)**
+**[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)** · [العربية](https://eng-islam-mohamed.github.io/islam-space-orchestrator/ar/) · [Français](https://eng-islam-mohamed.github.io/islam-space-orchestrator/fr/)
 
 ## Engineering Studio 0.7.1
 

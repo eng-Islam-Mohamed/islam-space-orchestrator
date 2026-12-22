@@ -1,0 +1,74 @@
+---
+title: Vérifier la sécurité
+description: Cherchez les failles de sécurité, comprenez ce que la vérification couvre et quoi faire des problèmes trouvés.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+La vérification de sécurité cherche comment quelqu'un pourrait attaquer votre application ou voler des données. Elle fait seulement un rapport. Elle ne modifie pas votre code.
+
+## Démarrer
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Appuyez sur <kbd>1</kbd>, choisissez **Check security** (vérifier la sécurité), puis **Start analysis** (démarrer l'analyse).
+
+</TabItem>
+<TabItem label="Navigateur">
+
+Appuyez sur **Start analysis** (démarrer l'analyse), choisissez **Check security** (vérifier la sécurité), puis démarrez.
+
+</TabItem>
+<TabItem label="Commande">
+
+```sh
+islam space orchestrator run --repo ./my-project --workflow security --model
+```
+
+</TabItem>
+</Tabs>
+
+## Ce qu'elle trouve
+
+Voici ce que l'agent IA de sécurité a signalé dans une petite boutique Python où des failles avaient été placées exprès :
+
+| Où | Problème |
+|---|---|
+| `shop/database.py` lignes 11, 17, 22 | Le texte d'un visiteur va directement dans une requête à la base de données (injection SQL) |
+| `shop/files.py` ligne 10 | Le nom de fichier d'un client peut sortir du dossier des factures |
+| `shop/files.py` ligne 15 | Le nom d'un client peut lancer des commandes sur le serveur |
+| `shop/files.py` ligne 20 | Un cookie du navigateur peut exécuter du code sur le serveur |
+| `shop/files.py` ligne 25 | `eval` exécute ce que tape un client |
+| `shop/auth.py` ligne 5 | Le mot de passe administrateur est écrit dans le code |
+| `shop/auth.py` ligne 11 | Les mots de passe sont conservés sous une forme faible |
+| `shop/auth.py` ligne 27 | Un utilisateur inconnu peut entrer |
+| `shop/auth.py` ligne 33 | Les jetons de connexion peuvent être devinés |
+
+## Ce que trouve la vérification gratuite
+
+Sans IA, la vérification cherche quatre motifs connus :
+
+- `eval` et `exec`
+- les commandes lancées par un shell (`shell=True`)
+- le texte qui ressemble à un mot de passe, une clé ou un jeton dans le code
+- les fonctions de texte dangereuses en C, comme `strcpy`
+
+Dans la même boutique, elle trouve deux des onze endroits ci-dessus. Elle est rapide et gratuite, mais elle ne comprend pas ce que fait votre code.
+
+## Corriger ce qu'elle a trouvé
+
+Appuyez sur **Fix them** (les corriger) sur la carte du résultat, ou lancez la réparation complète :
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model
+```
+
+Ensuite, [lisez chaque modification](/guides/read-results/) avant de l'enregistrer.
+
+:::caution[Ce que cette vérification ne peut pas vous dire]
+Aucun problème trouvé ne veut pas dire aucun problème. La vérification lit le code source : elle n'attaque pas votre application en marche, et elle ne contrôle ni votre serveur, ni votre réseau, ni les failles connues des paquets que vous utilisez. Pour une application qui gère de l'argent ou des données personnelles, demandez aussi l'avis d'un spécialiste de la sécurité.
+:::
+
+:::note[Il y avait un mot de passe dans votre code ?]
+Le retirer ne suffit pas, car il est peut-être dans votre historique Git. Changez aussi ce mot de passe.
+:::

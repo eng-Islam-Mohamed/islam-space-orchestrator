@@ -1,0 +1,45 @@
+---
+title: ترتيب الوكلاء
+description: اختر أي الوكلاء يعمل، وبأي ترتيب ومتى، واحفظ الخطة لتستخدمها مرة أخرى.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+الخطة العادية تناسب الجميع تقريبًا. غيّرها عندما تريد فحصًا أسرع، أو الفحص الخاص نفسه في كل مرة.
+
+## اختر بعض الوكلاء فقط
+
+```sh
+islam space orchestrator run --project PROJECT_ID --agents security,repair,judge --model
+```
+
+الأسماء هي `review` و`security` و`performance` و`architecture` و`repair` و`tests` و`judge`.
+
+## أنشئ خطتك
+
+<Tabs syncKey="where">
+<TabItem label="المتصفح">
+
+افتح **Agent plan** (خطة الوكلاء). الخطط **All agents** (كل الوكلاء) و**Quick check** (فحص سريع) و**Tests only** (الاختبارات فقط) جاهزة للاستخدام. اختر وكيلًا لتغيّر ما ينتظره ومتى يعمل، ثم اضغط **Validate plan** (التحقق من الخطة) و**Save version** (حفظ الإصدار). ويعطيك **Export JSON** ملفًا.
+
+![صفحة Agent plan وفيها قائمة الوكلاء وإعدادات واحد منهم](../../../../assets/shots/pipeline.jpg)
+
+</TabItem>
+<TabItem label="الأوامر">
+
+ابدأ من خطة يكتبها البرنامج لهدفك، وعدّل الملف، ثم شغّله:
+
+```sh
+islam space orchestrator plan PROJECT_ID "Make the search faster" --output plan.json
+islam space orchestrator run --project PROJECT_ID --pipeline plan.json
+```
+
+للتحقق من خطة دون تشغيلها، أضف `--dry-run`:
+
+```sh
+islam space orchestrator run --pipeline plan.json --dry-run
+```
+
+</TabItem>
+</Tabs>
+
+[ملف الخطة، حقلًا حقلًا](/reference/plan-file/).

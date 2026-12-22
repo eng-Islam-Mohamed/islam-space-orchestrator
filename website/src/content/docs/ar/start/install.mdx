@@ -1,0 +1,79 @@
+---
+title: التثبيت
+description: تثبيت Islam Space Orchestrator وفتحه وتحديثه وإزالته.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## ما الذي تحتاجه
+
+- **Python 3.12 أو أحدث.** تحقق بالأمر `python --version`.
+- **Git**، فقط إن أردت فتح مشاريع من رابط Git.
+- **Docker Desktop**، فقط إن أردت أن يشغّل البرنامج اختبارات مشروعك. يمكنك إضافته لاحقًا.
+
+## ثبّت البرنامج
+
+```sh
+pip install islam-space-orchestrator
+```
+
+إن كنت تستخدم [pipx](https://pipx.pypa.io/)، فهو يفصل البرنامج عن بقية حزم Python لديك:
+
+```sh
+pipx install islam-space-orchestrator
+```
+
+## افتحه
+
+<Tabs syncKey="where">
+<TabItem label="الطرفية">
+```sh
+islam space orchestrator
+```
+</TabItem>
+<TabItem label="المتصفح">
+```sh
+islam space orchestrator --web
+```
+يعرض الأمر عنوانًا يبدأ بـ `http://127.0.0.1`. لا يستطيع فتحه إلا حاسوبك.
+</TabItem>
+</Tabs>
+
+التالي: [أول تحليل لك](/start/first-analysis/).
+
+## حدّثه
+
+أغلق البرنامج، ثم شغّل:
+
+```sh
+pip install --upgrade islam-space-orchestrator
+```
+
+لا يتحدث البرنامج من تلقاء نفسه أبدًا. تعرض الطرفية رقم الإصدار في أعلى اليمين. وتبقى مشاريعك وتحليلاتك السابقة محفوظة.
+
+## إذا حدثت مشكلة
+
+**الأمر `islam` غير موجود.** مجلد سكربتات Python ليس في PATH لديك. هذا الأمر يعمل دائمًا:
+
+```sh
+python -m islam_space_orchestrator.cli space orchestrator
+```
+
+**يظهر `WinError 32` أثناء التحديث.** البرنامج ما زال مفتوحًا، ولا يستطيع Windows استبدال ملف قيد الاستخدام. أغلقه وأعد التحديث.
+
+**تبدو الطرفية بسيطة أو بلا ألوان.** استخدم طرفية حديثة مثل Windows Terminal. وإن لم تظهر الصور جيدًا، فأضف `--text-art`.
+
+## أزله
+
+```sh
+pip uninstall islam-space-orchestrator
+```
+
+تبقى مشاريعك المحفوظة ونقاط الاستعادة على القرص. لإزالتها أيضًا، انظر [أين تُحفظ بياناتك](/how-it-works/storage/).
+
+## الأنظمة
+
+| النظام | الحالة |
+|---|---|
+| Windows 11 | يُستخدم ويُختبر كل يوم، بما في ذلك الحفظ في المجلدات. |
+| Linux | تعمل الاختبارات التلقائية على Ubuntu مع كل إصدار. ولم يُجرَّب الحفظ في المجلدات يدويًا. |
+| macOS | لم يُختبر بعد. |

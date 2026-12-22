@@ -1,0 +1,71 @@
+---
+title: فحص كل push
+description: شغّل الفحص المحلي المجاني في GitHub Actions أو أي نظام CI آخر، وأوقف أي push لا ينجح.
+---
+
+يمكنك تشغيل الفحص تلقائيًا كلما رفع أحد كودًا. إن كانت الدرجة منخفضة جدًا، تفشل المهمة وترى ذلك في pull request.
+
+## GitHub Actions
+
+احفظ هذا في مشروعك باسم `.github/workflows/islam-space.yml`:
+
+```yaml
+name: Code check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install islam-space-orchestrator
+      - run: islam space orchestrator run --repo . --gate --min-score 80
+      - run: islam space orchestrator report -o report.html
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: islam-space-report
+          path: report.html
+```
+
+يجعل `--gate` الأمر يفشل عندما تكون النتيجة **HOLD**. ويُرفق التقرير بالمهمة حتى عندما يفشل الفحص.
+
+هذا هو الفحص المحلي المجاني. لا يحتاج إلى رمز، ولا يغادر كودك جهاز CI.
+
+:::note[كود خاص في التقرير]
+يحتوي التقرير أجزاء من كودك. وفي المستودع العام، يستطيع أي شخص تحميله.
+:::
+
+## أنظمة CI الأخرى
+
+يصلح أي نظام فيه Python 3.12 أو أحدث. وهذه رموز الخروج التي تستخدمها:
+
+| الرمز | المعنى |
+|---|---|
+| `0` | انتهى التحليل، والنتيجة **PASS** إن استخدمت `--gate`. |
+| `1` | لم ينتهِ التحليل بشكل سليم، أو حدث خطأ. |
+| `2` | النتيجة **HOLD**، أو أحد الخيارات خاطئ. |
+
+## احصل على النتيجة كبيانات
+
+```sh
+islam space orchestrator run --repo . --json > result.json
+```
+
+في الملف المشكلات والفحوصات والتغييرات والدرجة.
+
+## شغّل اختباراتك أيضًا
+
+أضف `--full` لتشغيل اختبارات مشروعك في Docker. يحتاج الجهاز إلى Docker، ويجب تحميل الصورة أولًا:
+
+```sh
+docker pull python:3.12-slim
+islam space orchestrator run --repo . --full --gate
+```
+
+معظم المشاريع تشغّل اختباراتها في CI من قبل. إن كان مشروعك كذلك، فلا تحتاج إلى هذا.

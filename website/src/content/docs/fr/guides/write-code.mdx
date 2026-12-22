@@ -1,0 +1,28 @@
+---
+title: Écrire du code dans l’application
+description: Écrivez ou modifiez du code dans l'application et vérifiez-le aussitôt.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Vous pouvez écrire du nouveau code ou modifier la copie de travail sans quitter l'application. C'est pratique pour essayer un petit morceau de code.
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Appuyez sur <kbd>7</kbd>. Tapez ou collez votre code, et donnez au fichier un nom avec la bonne extension, comme `price.py`. Appuyez sur <kbd>F5</kbd> pour le vérifier.
+
+</TabItem>
+<TabItem label="Navigateur">
+
+Ouvrez **Write code** (écrire du code). Choisissez un fichier à gauche ou appuyez sur **Add file** (ajouter un fichier), faites vos modifications et appuyez sur **Save revision** (enregistrer la révision). Ensuite, appuyez sur **Start analysis** (démarrer l'analyse).
+
+![La page Write code avec les fichiers du projet et un éditeur](../../../../assets/shots/write-code.jpg)
+
+**New workspace** (nouvel espace de travail) commence un projet vide.
+
+</TabItem>
+</Tabs>
+
+:::note
+Vos modifications changent la copie dans l'application, pas votre dossier. Après avoir modifié la copie d'un dossier lié, l'application affiche **Snapshot edited** (copie modifiée), et l'enregistrement dans le dossier s'arrête jusqu'à ce que vous relisiez le dossier. Pour des modifications plus grandes, utilisez votre propre éditeur, puis relisez le dossier.
+:::

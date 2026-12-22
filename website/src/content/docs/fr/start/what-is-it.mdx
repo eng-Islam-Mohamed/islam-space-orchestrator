@@ -1,0 +1,46 @@
+---
+title: Qu’est-ce qu’Islam Space ?
+description: Ce que fait l'application, ce qu'elle ne fait pas, et à qui elle s'adresse.
+---
+
+Islam Space Orchestrator est une application qui vérifie du code. Vous lui donnez un projet. Une équipe d'agents le lit, cherche les problèmes, écrit des corrections et les teste. Ensuite, vous lisez chaque correction et vous décidez de l'enregistrer ou non.
+
+Elle fonctionne sur votre ordinateur, dans la console ou dans votre navigateur.
+
+## Ce qu'elle fait
+
+1. **Elle lit** votre projet et en fait une copie de travail. Votre dossier reste tel quel.
+2. **Elle vérifie** la copie : bugs, problèmes de sécurité, code lent et structure emmêlée.
+3. **Elle corrige** dans la copie ce qu'elle a trouvé.
+4. **Elle teste** le code avant et après les corrections.
+5. **Elle montre** chaque ligne modifiée et une note sur 100.
+6. **Elle enregistre** dans votre dossier si vous êtes d'accord. Vous pouvez annuler cet enregistrement.
+
+Vous pouvez aussi décrire une nouvelle fonctionnalité : les agents la planifient et l'écrivent de la même façon. Voir [Créer une fonctionnalité](/guides/build-feature/).
+
+## Avec ou sans IA
+
+Islam Space fonctionne de deux façons. Avec l'IA (**AI on**), les agents trouvent les erreurs de logique et écrivent de vraies corrections. Il faut pour cela un jeton d'accès. La vérification locale gratuite (**free local check**) ne demande pas de compte et n'envoie rien nulle part, mais elle ne trouve que les erreurs de syntaxe et les motifs dangereux connus.
+
+[Comparer les deux](/start/ai-or-free/).
+
+## Ce qu'elle ne fait pas
+
+- Elle ne promet pas que votre code est sûr. Une bonne note veut dire que ces vérifications n'ont rien trouvé de grave.
+- Elle n'écrit pas dans votre dossier de sa propre initiative.
+- Elle ne publie pas, ne déploie pas et ne pousse pas votre code.
+- Elle ne supprime pas et ne renomme pas vos fichiers.
+
+## Les mots utilisés ici
+
+| Mot | Signification |
+|---|---|
+| **Projet** | La copie de travail de votre code dans l'application (« project »). |
+| **Analyse** | Un passage complet sur un projet, avec ses résultats (« run »). |
+| **Agent** | Un travailleur qui a une seule tâche, par exemple trouver les problèmes de sécurité. [Découvrez les agents](/how-it-works/agents/). |
+| **Problème trouvé** | Un problème, avec son fichier et sa ligne (« finding »). |
+| **Dossier lié** | Un vrai dossier dans lequel l'application peut enregistrer, après votre accord (« linked folder »). |
+
+## Étape suivante
+
+[Installez l'application](/start/install/). Il suffit d'une commande.

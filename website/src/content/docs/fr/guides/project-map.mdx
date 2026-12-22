@@ -1,0 +1,33 @@
+---
+title: Explorer la carte du projet
+description: Voyez quels fichiers dépendent les uns des autres et ce qu'une modification pourrait toucher.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+La carte répond à une question : si je modifie ce fichier, qu'est-ce qui pourrait casser ailleurs ? Elle est construite sur votre ordinateur, sans IA.
+
+<Tabs syncKey="where">
+<TabItem label="Navigateur">
+
+Ouvrez **Project map** (carte du projet) et cherchez un fichier, une fonction ou un langage. Choisissez un fichier pour le mettre au milieu. Les fichiers qui dépendent de lui sont à gauche. Les fichiers dont il dépend sont à droite.
+
+![La carte du projet avec un fichier de test au milieu et les deux fichiers qu'il utilise](../../../../assets/shots/project-map.jpg)
+
+Le panneau de droite liste les fonctions du fichier, ce qu'une modification pourrait toucher, et les lignes qui prouvent chaque lien. **Open source** (ouvrir le code source) ouvre le fichier.
+
+</TabItem>
+<TabItem label="Commande">
+
+```sh
+islam space orchestrator graph PROJECT_ID --focus shop/orders.py
+islam space orchestrator graph PROJECT_ID --query discount
+```
+
+`--depth 3` suit les liens plus loin. La réponse est en JSON, ce qui est pratique pour les scripts.
+
+</TabItem>
+</Tabs>
+
+## Ce que la carte peut voir
+
+La carte suit les imports entre vos propres fichiers en Python, JavaScript, TypeScript, Java, C et Dart. Elle lit le code sans l'exécuter : elle ne peut donc pas voir les liens qui se créent seulement pendant que le programme tourne. Prenez-la comme un bon guide, pas comme une preuve.

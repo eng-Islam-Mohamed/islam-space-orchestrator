@@ -2,6 +2,7 @@
 
 import importlib.util
 import json
+from collections import Counter
 from pathlib import Path
 import re
 import shlex
@@ -21,6 +22,12 @@ reference = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(reference)
 
 
+DOCS = ROOT / "website/src/content/docs"
+TRANSLATIONS = ["ar", "fr"]
+SITE = sorted(DOCS.rglob("*.md*"))
+ENGLISH = [page for page in SITE if page.relative_to(DOCS).parts[0] not in TRANSLATIONS]
+
+
 def test_every_command_and_option_has_a_description():
     missing = []
     for name, command in reference.commands().items():
@@ -30,17 +37,18 @@ def test_every_command_and_option_has_a_description():
     assert not missing
 
 
-def test_the_commands_page_matches_the_code():
-    assert reference.PAGE.read_text(encoding="utf-8") == reference.page(), "Run: python tools/command_reference.py"
+@pytest.mark.parametrize("language", reference.PAGES)
+def test_the_commands_page_matches_the_code(language):
+    assert reference.PAGES[language].read_text(encoding="utf-8") == reference.page(language), "Run: python tools/command_reference.py"
 
 
 def test_the_site_shows_the_released_version():
     package = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
     assert json.loads((ROOT / "website/package.json").read_text(encoding="utf-8"))["version"] == package
-    assert f"## {package}" in (ROOT / "website/src/content/docs/project/whats-new.md").read_text(encoding="utf-8")
+    for language in ["", *TRANSLATIONS]:
+        assert f"## {package}\n" in (DOCS / language / "project/whats-new.md").read_text(encoding="utf-8")
 
 
-SITE = sorted((ROOT / "website/src/content/docs").rglob("*.md*"))
 MANUALS = [ROOT / "README.md", *sorted((ROOT / "docs").glob("*.md"))]
 
 
@@ -73,19 +81,25 @@ def test_every_command_in_the_documentation_exists():
 
 
 # Names that belong to another program, or that the app completes with a number while it runs.
+# The wording of the English page is checked in the app. Translated pages must keep the same names, which the last test checks.
 ELSEWHERE = {"Finds", "Extensions: Install from VSIX", "Report a vulnerability", "Edit page", "5 files were fixed", "Write 5 files to my-shop"}
 
 
+def headline(label, text):
+    """A bold sentence at the start of a line, or a bold word in lower case, is not a name in the app."""
+    return bool(re.search(rf"^\s*(?:- |\d\. )?\*\*{re.escape(label)}\*\*", text, re.M)) and (label[-1] in ".:" or label[0].islower())
+
+
 def test_every_name_in_bold_exists_in_the_app():
-    """Buttons, titles and messages are bold in the site. A bold sentence at the start of a line is a heading."""
+    """Buttons, titles and messages are bold in the site."""
     files = [*ROOT.glob("islam_space_orchestrator/**/*.py"), *ROOT.glob("islam_space_orchestrator/web/*.js"),
              *ROOT.glob("islam_space_orchestrator/web/*.html"), ROOT / "extensions/vscode/package.json"]
     source = re.sub(r"\s+", " ", " ".join(path.read_text(encoding="utf-8") for path in files)).casefold()
     wrong = []
-    for page in SITE:
+    for page in ENGLISH:
         text = re.sub(r"```.*?```", "", page.read_text(encoding="utf-8"), flags=re.S)
-        for start, label in re.findall(r"(^\s*(?:- |\d\. )?)?\*\*(.+?)\*\*", text, re.M):
-            if (start or text.find(f"\n**{label}") >= 0) and (label[-1] in ".:" or label[0].islower()):
+        for label in re.findall(r"\*\*(.+?)\*\*", text):
+            if headline(label, text):
                 continue
             name = re.sub(r"\[([^\]]+)\]\([^)]*\)", r"\1", label).replace("`", "")
             parts = [part.strip(" .:!?").casefold() for part in re.split(r"…|\bN\b|\d[\d,]*", name)]
@@ -96,4 +110,49 @@ def test_every_name_in_bold_exists_in_the_app():
 
 def test_every_address_of_a_page_is_in_the_menu():
     menu = (ROOT / "website/astro.config.mjs").read_text(encoding="utf-8")
-    assert not [page.stem for page in SITE if page.stem != "index" and f"'{page.stem}'" not in menu]
+    assert not [page.stem for page in ENGLISH if page.stem != "index" and f"'{page.stem}'" not in menu]
+
+
+# Pages whose bold words are ordinary words, and names that a translated page writes in its own language.
+ORDINARY = {"start/what-is-it.mdx": {"Reads", "Checks", "Fixes", "Tests", "Shows", "Saves", "Project", "Run", "Agent", "Finding", "Linked folder"},
+            "start/ai-or-free.mdx": {"Finds", "Fixes", "Your code", "Cost", "Token", "Time"},
+            "guides/save-fixes.mdx": {"Run an analysis"}, "project/help.md": {"Edit page"}}
+
+
+def shape(page):
+    """Everything on a page that must not change with the language."""
+    text = page.read_text(encoding="utf-8")
+    code = re.findall(r"^ *```.*?^ *```$", text, re.M | re.S)
+    text = re.sub(r"^ *```.*?^ *```$", "", text, flags=re.M | re.S)
+    return text, {
+        "code": code,
+        "headings": [len(level) for level in re.findall(r"^(#+) ", text, re.M)],
+        "words in code": Counter(re.findall(r"`([^`\n]+)`", text)),
+        "links": Counter(re.findall(r"(?<!!)\[[^\]]*\]\(([^)\s]+)\)", text)),
+        "pictures": [Path(address).name for address in re.findall(r"!\[[^\]]+\]\(([^)\s]+)\)", text)],
+        "keys": Counter(re.findall(r"<kbd>(.*?)</kbd>", text)),
+        "notes": re.findall(r"^:::(\w*)", text, re.M),
+        "parts": re.findall(r"</?(?:Steps|Tabs|TabItem|RealRun|Image)\b", text),
+        "table rows": len(re.findall(r"^\s*\|", text, re.M)),
+        "list items": len(re.findall(r"^\s*(?:- |\d\. )", text, re.M)),
+    }
+
+
+@pytest.mark.parametrize("language", TRANSLATIONS)
+def test_every_translation_has_the_same_pages(language):
+    assert {path.relative_to(DOCS / language) for path in (DOCS / language).rglob("*.md*")} == {path.relative_to(DOCS) for path in ENGLISH}
+
+
+@pytest.mark.parametrize("language", TRANSLATIONS)
+def test_every_translated_page_says_the_same_as_the_english_page(language):
+    """Commands, links, pictures and the names in the app stay as they are. Only the sentences are translated."""
+    wrong = []
+    for page in ENGLISH:
+        name = page.relative_to(DOCS).as_posix()
+        if name == "reference/commands.md" or not (DOCS / language / name).is_file():
+            continue
+        (text, english), (other, translated) = shape(page), shape(DOCS / language / name)
+        wrong += [f"{language}/{name}: {part}: {english[part]} became {translated[part]}" for part in english if english[part] != translated[part]]
+        kept = {label for label in re.findall(r"\*\*(.+?)\*\*", text) if not headline(label, text)} - ORDINARY.get(name, set())
+        wrong += [f"{language}/{name}: the name {label} is missing" for label in sorted(kept - set(re.findall(r"\*\*(.+?)\*\*", other)))]
+    assert not wrong, "\n".join(wrong)

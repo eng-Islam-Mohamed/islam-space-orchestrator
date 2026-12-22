@@ -1,0 +1,133 @@
+---
+title: Enregistrer les corrections dans votre dossier
+description: Liez un vrai dossier, regardez l'aperçu exact des modifications et écrivez-les après confirmation.
+---
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Les agents travaillent sur une copie. Cette page montre comment mettre leurs corrections dans votre vrai dossier.
+
+L'application vous demande deux fois : une fois pour regarder l'aperçu, et une fois pour confirmer l'enregistrement. Elle garde un point de restauration, donc vous pouvez [annuler l'enregistrement](/guides/undo-save/).
+
+:::caution[D'abord, enregistrez vos fichiers ouverts]
+Enregistrez ou fermez les fichiers du projet dans votre éditeur. L'application ne voit pas les modifications que vous n'avez pas encore enregistrées.
+:::
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+<Steps>
+
+1. **Ouvrez le dossier.** Appuyez sur <kbd>3</kbd> et collez son chemin. Le dossier est lié.
+
+2. **Lancez une analyse.** Appuyez sur <kbd>1</kbd> et choisissez **Find and fix problems** (trouver et corriger les problèmes).
+
+3. **Ouvrez la fenêtre d'enregistrement.** Appuyez sur <kbd>8</kbd>, puis **Preview changes** (aperçu des modifications). L'application vérifie encore une fois les fichiers finaux et affiche la liste.
+
+   ![La fenêtre Save fixes to your folder. Cancel est sélectionné par défaut](../../../../assets/shots/term-save.jpg)
+
+4. **Confirmez.** Le bouton dit maintenant exactement ce qu'il va faire, par exemple **Write 5 files to my-shop** (écrire 5 fichiers dans my-shop). Appuyez dessus.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Navigateur">
+
+<Steps>
+
+1. **Autorisez l'enregistrement.** Dans **Open project** (ouvrir un projet), choisissez **Folder** (dossier), puis **open it with saving** (l'ouvrir avec enregistrement). La page demande un code. Obtenez-le dans un terminal du même ordinateur :
+
+   ```sh
+   islam space orchestrator workspace pair
+   ```
+
+   Tapez le code et appuyez sur **Allow saving** (autoriser l'enregistrement). Le code sert une seule fois et dure 15 minutes. Il empêche d'autres sites et d'autres personnes de modifier vos fichiers.
+
+   ![La fenêtre qui demande le code affiché dans le terminal](../../../../assets/shots/pairing.jpg)
+
+2. **Choisissez le dossier.** Collez son chemin, appuyez sur **Check folder** (vérifier le dossier) pour voir ce qui sera lu, puis appuyez sur **Open** (ouvrir).
+
+   ![La fenêtre du dossier montre ce qui a été trouvé avant de l'ouvrir](../../../../assets/shots/link-folder.jpg)
+
+3. **Lancez une analyse** avec **Find and fix problems** (trouver et corriger les problèmes).
+
+4. **Regardez l'aperçu.** Appuyez sur **Save to my folder** (enregistrer dans mon dossier) sur la carte du résultat. Vous voyez le dossier, chaque fichier, le nombre de lignes et les vérifications faites sur ces fichiers exacts.
+
+   ![L'aperçu montre chaque fichier avec ses lignes ajoutées et supprimées](../../../../assets/shots/disk-preview.jpg)
+
+5. **Confirmez.** Cochez la case qui dit que vos fichiers sont enregistrés dans votre éditeur, puis appuyez sur le bouton qui nomme votre dossier, par exemple **Write 5 files to my-shop** (écrire 5 fichiers dans my-shop).
+
+   ![Les fichiers enregistrés, avec un numéro de référence et un bouton Undo](../../../../assets/shots/written.jpg)
+
+</Steps>
+
+</TabItem>
+<TabItem label="Commande">
+
+<Steps>
+
+1. **Liez le dossier.** Cela crée un nouveau projet et affiche son identifiant.
+
+   ```sh
+   islam space orchestrator workspace link "D:\Projects\shop"
+   ```
+
+2. **Lancez une analyse sur ce projet.**
+
+   ```sh
+   islam space orchestrator run --project PROJECT_ID --model
+   ```
+
+3. **Regardez l'aperçu.** Cette commande n'écrit rien. Elle affiche un identifiant d'aperçu.
+
+   ```sh
+   islam space orchestrator workspace preview RUN_ID
+   ```
+
+4. **Écrivez.** La commande vous demande de taper une phrase, comme `Write 2 files to shop`. Appuyez sur Entrée sans rien taper pour annuler.
+
+   ```sh
+   islam space orchestrator workspace apply RUN_ID --preview PREVIEW_ID
+   ```
+
+</Steps>
+
+Il faut toujours une personne devant un terminal pour enregistrer. Aucune option ne permet de sauter la question.
+
+</TabItem>
+</Tabs>
+
+Un aperçu est valable 10 minutes et sert une seule fois. S'il expire, faites-en un nouveau.
+
+## Si l'enregistrement est refusé
+
+| L'application dit | Pourquoi | Que faire |
+|---|---|---|
+| **Copy only** | Ce projet n'est lié à aucun dossier (copie seulement). | Ouvrez le dossier avec enregistrement, puis relancez une analyse. |
+| **Changed on disk** | Vous ou un autre programme avez modifié le dossier après sa lecture. | Relisez le dossier, puis relancez une analyse. |
+| **Snapshot edited** | La copie contient des modifications qui ne sont pas dans votre dossier. | Relisez le dossier et remplacez la copie. |
+| **Recovery required** | Un enregistrement a été interrompu, par exemple par une coupure de courant. | Utilisez **Recover** (récupérer). Voir [Annuler un enregistrement](/guides/undo-save/#after-an-interruption). |
+| **Saving is blocked** | Un test ou une vérification a échoué sur les fichiers finaux, ou les modifications ajoutent un problème grave. Les raisons sont dans la liste. | Ouvrez **Checks** (vérifications), ou exportez les modifications sous forme de [patch](/guides/read-results/#share-a-result). |
+| **Protected path** | Vous avez protégé l'un de ces fichiers. | Voir [Règles du projet](/guides/project-rules/#protect-a-file). |
+
+Les problèmes qui étaient déjà dans votre code n'empêchent pas l'enregistrement. L'aperçu vous dit combien il en reste.
+
+Pour relire le dossier :
+
+```sh
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+## Les fichiers qui ne sont jamais écrits
+
+Seuls les fichiers source et les fichiers de test peuvent être enregistrés. Ceux-ci sont toujours refusés :
+
+- les réglages et les documents, comme `package.json` et les fichiers `.yml` et `.md`
+- les dossiers cachés, `.github`, `.vscode`, `node_modules` et `migrations`
+- `setup.py`, `conftest.py`, `manage.py` et les outils semblables
+- tout fichier que vous avez [protégé](/guides/project-rules/#protect-a-file)
+
+L'application ne supprime pas et ne renomme pas de fichiers. [Comment l'enregistrement reste sûr](/how-it-works/saving/).
+
+## « Keep in workspace » est différent
+
+**Keep in workspace** (garder dans l'espace de travail) dans le navigateur, et les commandes `apply` et `rollback`, changent seulement la copie dans l'application. Votre dossier reste comme il était.

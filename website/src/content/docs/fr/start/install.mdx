@@ -1,0 +1,79 @@
+---
+title: Installer
+description: Installer, ouvrir, mettre à jour et supprimer Islam Space Orchestrator.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Ce qu'il vous faut
+
+- **Python 3.12 ou plus récent.** Vérifiez avec `python --version`.
+- **Git**, seulement si vous voulez ouvrir des projets depuis un lien Git.
+- **Docker Desktop**, seulement si vous voulez que l'application lance les tests de votre projet. Vous pouvez l'ajouter plus tard.
+
+## Installer
+
+```sh
+pip install islam-space-orchestrator
+```
+
+Si vous utilisez [pipx](https://pipx.pypa.io/), il garde l'application à part de vos autres paquets Python :
+
+```sh
+pipx install islam-space-orchestrator
+```
+
+## Ouvrir l'application
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+```sh
+islam space orchestrator
+```
+</TabItem>
+<TabItem label="Navigateur">
+```sh
+islam space orchestrator --web
+```
+La commande affiche une adresse qui commence par `http://127.0.0.1`. Seul votre ordinateur peut l'ouvrir.
+</TabItem>
+</Tabs>
+
+Ensuite : [votre première analyse](/start/first-analysis/).
+
+## Mettre à jour
+
+Fermez l'application, puis lancez :
+
+```sh
+pip install --upgrade islam-space-orchestrator
+```
+
+L'application ne se met jamais à jour toute seule. La console affiche sa version en haut à droite. Vos projets et vos anciennes analyses sont conservés.
+
+## En cas de problème
+
+**La commande `islam` est introuvable.** Le dossier des scripts de Python n'est pas dans votre PATH. Ceci fonctionne toujours :
+
+```sh
+python -m islam_space_orchestrator.cli space orchestrator
+```
+
+**`WinError 32` pendant une mise à jour.** L'application est encore ouverte, et Windows ne peut pas remplacer un fichier utilisé. Fermez-la et relancez la mise à jour.
+
+**La console paraît vide ou sans couleurs.** Utilisez un terminal moderne, comme Windows Terminal. Si les images s'affichent mal, ajoutez `--text-art`.
+
+## Supprimer l'application
+
+```sh
+pip uninstall islam-space-orchestrator
+```
+
+Vos projets enregistrés et vos points de restauration restent sur le disque. Pour les supprimer aussi, voyez [où sont vos données](/how-it-works/storage/).
+
+## Systèmes
+
+| Système | État |
+|---|---|
+| Windows 11 | Utilisé et testé tous les jours, y compris l'enregistrement dans les dossiers. |
+| Linux | Les tests automatiques tournent sur Ubuntu à chaque version. L'enregistrement dans les dossiers n'a pas été essayé à la main. |
+| macOS | Pas encore testé. |

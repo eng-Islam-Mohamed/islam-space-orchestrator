@@ -1,0 +1,53 @@
+---
+title: اعثر على الأخطاء. اقرأ الإصلاحات. اختر ما يُحفظ.
+description: يفحص Islam Space Orchestrator كودك بفريق من الوكلاء، ويعرض كل إصلاح، ولا يكتب في مجلدك إلا بموافقتك.
+template: splash
+tableOfContents: false
+editUrl: false
+lastUpdated: false
+---
+import RealRun from '../../../components/RealRun.astro';
+import { Image } from 'astro:assets';
+import consoleShot from '../../../assets/shots/term-start.jpg';
+
+<div class="home">
+
+<div class="opening">
+
+يعمل Islam Space Orchestrator على حاسوبك. يقرأ الوكلاء مشروعك، ويبحثون عن الأخطاء والثغرات الأمنية، ويكتبون الإصلاحات ويختبرونها. لا يتغير شيء في مجلدك حتى توافق.
+
+```sh
+pip install islam-space-orchestrator
+islam space orchestrator
+```
+
+[ابدأ أول تحليل](/start/first-analysis/) أو [اقرأ أولًا ما هو البرنامج](/start/what-is-it/).
+
+</div>
+
+<RealRun />
+
+## ماذا تريد أن تفعل؟
+
+<div class="tasks">
+
+- [إصلاح مشروع فيه أخطاء](/guides/fix-problems/)
+- [البحث عن مشكلات أمنية](/guides/check-security/)
+- [حفظ الإصلاحات في مجلدي](/guides/save-fixes/)
+- [التراجع عن حفظ](/guides/undo-save/)
+- [إضافة ميزة بمجرد وصفها](/guides/build-feature/)
+- [فحص كل push تلقائيًا](/guides/ci/)
+- [استخدامه مجانًا دون ذكاء اصطناعي](/start/ai-or-free/)
+- [معرفة ما يُرسل إلى الذكاء الاصطناعي](/how-it-works/privacy/)
+- [البحث عن أمر](/reference/commands/)
+- [فهم رسالة خطأ](/reference/messages/)
+
+</div>
+
+## استخدمه في الطرفية أو في المتصفح
+
+يعرض الاثنان المشاريع نفسها والنتائج نفسها والإعدادات نفسها. في شاشة البداية ثلاث خطوات: اختر مشروعًا، وتأكد أن الذكاء الاصطناعي مفعّل، ثم ابدأ.
+
+<Image src={consoleShot} alt="شاشة البداية في الطرفية: المشروع my-shop مختار، ووكلاء الذكاء الاصطناعي مفعّلون، وزر Start بارز." />
+
+</div>

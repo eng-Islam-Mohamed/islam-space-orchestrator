@@ -1,0 +1,53 @@
+---
+title: Trouvez les bugs. Lisez les corrections. Choisissez ce qui est enregistré.
+description: Islam Space Orchestrator vérifie votre code avec une équipe d'agents, montre chaque correction et n'écrit dans votre dossier que si vous le décidez.
+template: splash
+tableOfContents: false
+editUrl: false
+lastUpdated: false
+---
+import RealRun from '../../../components/RealRun.astro';
+import { Image } from 'astro:assets';
+import consoleShot from '../../../assets/shots/term-start.jpg';
+
+<div class="home">
+
+<div class="opening">
+
+Islam Space Orchestrator fonctionne sur votre ordinateur. Des agents lisent votre projet, cherchent les bugs et les failles de sécurité, écrivent les corrections et les testent. Rien ne change dans votre dossier tant que vous n'avez pas donné votre accord.
+
+```sh
+pip install islam-space-orchestrator
+islam space orchestrator
+```
+
+[Faites votre première analyse](/start/first-analysis/) ou [lisez d'abord ce que c'est](/start/what-is-it/).
+
+</div>
+
+<RealRun />
+
+## Que voulez-vous faire ?
+
+<div class="tasks">
+
+- [Corriger un projet qui a des bugs](/guides/fix-problems/)
+- [Chercher des problèmes de sécurité](/guides/check-security/)
+- [Enregistrer les corrections dans mon dossier](/guides/save-fixes/)
+- [Annuler un enregistrement](/guides/undo-save/)
+- [Ajouter une fonctionnalité en la décrivant](/guides/build-feature/)
+- [Vérifier chaque push automatiquement](/guides/ci/)
+- [L'utiliser sans IA, gratuitement](/start/ai-or-free/)
+- [Voir ce qui est envoyé à l'IA](/how-it-works/privacy/)
+- [Chercher une commande](/reference/commands/)
+- [Comprendre un message d'erreur](/reference/messages/)
+
+</div>
+
+## Dans la console ou dans le navigateur
+
+Les deux montrent les mêmes projets, les mêmes résultats et les mêmes réglages. L'écran de départ a trois étapes : choisir un projet, vérifier que l'IA est activée, démarrer.
+
+<Image src={consoleShot} alt="L'écran de départ de la console : le projet my-shop est choisi, les agents IA sont activés et le bouton Start est en surbrillance." />
+
+</div>

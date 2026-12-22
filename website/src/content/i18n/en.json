@@ -1,0 +1,14 @@
+{
+  "site.version": "Version {{version}}, see what is new",
+  "site.picture": "Open the picture at full size: {{name}}",
+  "run.title": "What the agents found in",
+  "run.line": "line {{number}}",
+  "run.discount": "A 10% discount multiplies the price by 10.",
+  "run.empty": "No orders yet: the average crashes.",
+  "run.page": "Page 1 skips the first ten products.",
+  "run.cart": "Every customer shares one cart.",
+  "run.stock": "The last item in stock cannot be sold.",
+  "run.total": "The total keeps only the last line.",
+  "run.changes": "The proposed changes. Lines with a minus are removed, lines with a plus are added.",
+  "run.caption": "A real analysis of a small test shop. Seven files, seven AI requests, 84 seconds, $0.003. The grade went from 25 to 100."
+}

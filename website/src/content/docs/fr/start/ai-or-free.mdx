@@ -1,0 +1,57 @@
+---
+title: IA ou vérification gratuite
+description: Comparez les agents IA et la vérification locale gratuite, connectez-vous avec un jeton, et activez ou désactivez l'IA.
+---
+
+Un badge en haut de l'application indique toujours **AI ON** (IA activée) ou **AI OFF** (IA désactivée).
+
+| | Avec l'IA | Vérification locale gratuite |
+|---|---|---|
+| **Trouve** | Les erreurs de logique et les problèmes de sécurité profonds | Les erreurs de syntaxe et les motifs dangereux connus |
+| **Corrige** | Écrit de vraies corrections | Seulement des corrections simples, comme un deux-points manquant en Python |
+| **Votre code** | Est envoyé à un service d'IA extérieur | Reste sur votre ordinateur |
+| **Coût** | Compte dans votre budget du jour | Gratuit |
+| **Jeton** | Nécessaire | Pas nécessaire |
+| **Durée** | Des minutes | Des secondes |
+
+## Obtenir un jeton
+
+La personne qui gère le service d'IA que vous utilisez vous donne un jeton. Il n'y a pas d'inscription publique. Si vous n'avez pas de jeton, utilisez la vérification locale gratuite : tout le reste de l'application fonctionne quand même.
+
+Un jeton commence par `iso_usr_`. C'est comme un mot de passe : ne le partagez pas et ne le mettez pas dans un fichier.
+
+## Se connecter
+
+Collez le jeton dans la fenêtre d'accueil. Vous pouvez aussi utiliser une commande, qui cache ce que vous collez :
+
+```sh
+islam space orchestrator login
+```
+
+Le jeton est rangé dans le coffre à mots de passe de votre système, comme le Gestionnaire d'informations d'identification de Windows. Un nouveau jeton fonctionne sur un seul ordinateur.
+
+## Désactiver ou activer l'IA
+
+Ouvrez **Settings** (les réglages, <kbd>6</kbd> dans la console) et changez **AI agents**. La console et le navigateur partagent ce choix.
+
+La commande `run` est différente, et c'est voulu : elle n'utilise l'IA que si vous ajoutez `--model`. Ainsi, un script ne dépense jamais d'argent par surprise.
+
+## Voir ce que vous avez utilisé
+
+```sh
+islam space orchestrator usage
+```
+
+Cette commande affiche les analyses et les dépenses du jour, ainsi que vos limites. Le jour change à minuit UTC.
+
+## Se déconnecter
+
+```sh
+islam space orchestrator logout
+```
+
+Cela supprime le jeton de cet ordinateur.
+
+:::note[Avant d'activer l'IA]
+Lisez [ce qui est envoyé à l'IA](/how-it-works/privacy/), surtout si le code appartient à votre employeur ou à un client.
+:::

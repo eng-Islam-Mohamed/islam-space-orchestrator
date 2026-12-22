@@ -1,0 +1,118 @@
+---
+title: Votre première analyse
+description: Ouvrez un projet, démarrez les agents, lisez les corrections et enregistrez-les. Étape par étape, avec des images.
+---
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Vous allez ouvrir un projet, laisser les agents le vérifier, puis regarder ce qu'ils ont trouvé. Rien ne change dans votre dossier avant la dernière étape, et cette étape est facultative.
+
+:::tip[Rien pour essayer ?]
+N'importe quel petit projet convient. La version navigateur s'ouvre aussi avec un exemple de résultat, pour que vous puissiez d'abord regarder.
+:::
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+<Steps>
+
+1. **Ouvrez l'application.**
+
+   ```sh
+   islam space orchestrator
+   ```
+
+2. **Connectez-vous, ou continuez sans IA.** Collez votre jeton d'accès et choisissez **Sign in** (se connecter). Pas de jeton ? Choisissez **Continue free without AI** (continuer gratuitement sans IA).
+
+   ![La fenêtre d'accueil demande un jeton d'accès et propose de continuer gratuitement sans IA](../../../../assets/shots/term-welcome.jpg)
+
+3. **Choisissez votre projet.** Appuyez sur <kbd>3</kbd> et collez le chemin de votre dossier.
+
+   ![L'écran de départ avec trois étapes : le projet, les agents IA et le démarrage](../../../../assets/shots/term-start.jpg)
+
+4. **Démarrez.** Appuyez sur <kbd>1</kbd>, gardez **Find and fix problems** (trouver et corriger les problèmes) et appuyez sur **Start analysis** (démarrer l'analyse). La première fois que vous utilisez l'IA, l'application explique ce qui est envoyé et ce que cela coûte, et demande votre accord.
+
+   ![La fenêtre Start analysis avec le projet, le type de vérification et les agents IA activés](../../../../assets/shots/term-window.jpg)
+
+5. **Lisez le résultat.** La ligne du bas dit ce qui s'est passé. Appuyez sur <kbd>D</kbd> pour voir chaque ligne modifiée.
+
+   ![Une analyse terminée. La ligne du bas dit : Done, 5 files fixed](../../../../assets/shots/term-done.jpg)
+
+6. **Enregistrez, si les corrections vous plaisent.** Appuyez sur <kbd>8</kbd>, choisissez **Preview changes** (aperçu des modifications), puis confirmez. **Undo last save** (annuler le dernier enregistrement) remet tout comme avant.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Navigateur">
+
+<Steps>
+
+1. **Ouvrez l'application.**
+
+   ```sh
+   islam space orchestrator --web
+   ```
+
+   Ouvrez l'adresse affichée. Gardez la fenêtre du terminal ouverte pendant que vous travaillez.
+
+2. **Connectez-vous, ou continuez sans IA.** Collez votre jeton d'accès et choisissez **Sign in** (se connecter). Pas de jeton ? Choisissez **Continue free without AI** (continuer gratuitement sans IA).
+
+   ![La fenêtre d'accueil dans le navigateur](../../../../assets/shots/welcome.jpg)
+
+3. **Choisissez votre projet.** Appuyez sur **Open project** (ouvrir un projet) et collez le chemin de votre dossier. Pour pouvoir enregistrer les corrections plus tard, choisissez **open it with saving** (l'ouvrir avec enregistrement) dans cette fenêtre.
+
+   ![La carte Start here avec ses trois étapes](../../../../assets/shots/start-here.jpg)
+
+4. **Démarrez.** Appuyez sur **Start analysis** (démarrer l'analyse) et gardez **Find and fix problems** (trouver et corriger les problèmes). La première fois que vous utilisez l'IA, l'application explique ce qui est envoyé et ce que cela coûte. Appuyez sur **I agree, start** (je suis d'accord, démarrer).
+
+   ![La fenêtre Start analysis avec l'avis affiché à la première utilisation de l'IA](../../../../assets/shots/ai-notice.jpg)
+
+5. **Lisez le résultat.** La carte en haut dit ce qui s'est passé. Appuyez sur **See the changes** (voir les modifications) pour lire chaque ligne modifiée.
+
+   ![Une analyse terminée. La carte en haut dit : 5 files were fixed](../../../../assets/shots/overview.jpg)
+
+6. **Enregistrez, si les corrections vous plaisent.** Appuyez sur **Save to my folder** (enregistrer dans mon dossier), regardez l'aperçu, puis confirmez. **Undo this save** (annuler cet enregistrement) remet tout comme avant.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Commande">
+
+<Steps>
+
+1. **Lancez une vérification locale gratuite.**
+
+   ```sh
+   islam space orchestrator run --repo ./my-project
+   ```
+
+2. **Ou confiez le travail aux agents IA.** Connectez-vous une fois, puis ajoutez `--model`.
+
+   ```sh
+   islam space orchestrator login
+   islam space orchestrator run --repo ./my-project --model
+   ```
+
+3. **Lisez les corrections.** Cette commande affiche chaque ligne modifiée de la dernière analyse.
+
+   ```sh
+   islam space orchestrator patch
+   ```
+
+</Steps>
+
+Pour enregistrer depuis la ligne de commande, liez d'abord le dossier. Voir [Enregistrer les corrections dans votre dossier](/guides/save-fixes/).
+
+</TabItem>
+</Tabs>
+
+## Combien de temps cela prend
+
+La vérification locale gratuite prend une ou deux secondes sur un petit projet. Avec l'IA, un petit projet d'environ 20 fichiers prend à peu près 4 minutes, et un projet d'environ 100 fichiers prend 10 à 15 minutes. Vous pouvez regarder les agents travailler en attendant.
+
+![Les agents au travail : les réviseurs à gauche, le correcteur, le testeur et le juge à droite, et au milieu un œil qui suit l'agent actif](../../../../assets/shots/mesh-web-live.jpg)
+
+## Et ensuite
+
+- [Comprendre le résultat et la note](/guides/read-results/)
+- [Enregistrer les corrections dans votre dossier](/guides/save-fixes/)
+- [Savoir ce qui est envoyé à l'IA](/how-it-works/privacy/)

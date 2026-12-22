@@ -1,0 +1,39 @@
+---
+title: Garder le tableau de bord en marche
+description: Faites tourner la version navigateur en arrière-plan ou dans Docker.
+---
+
+`islam space orchestrator --web` s'arrête quand vous fermez son terminal. Vous pouvez aussi garder le tableau de bord en marche en arrière-plan.
+
+## En arrière-plan
+
+```sh
+islam server start
+```
+
+Ouvrez ensuite `http://127.0.0.1:9000`. Pour choisir un autre port, ajoutez `--port 9100`.
+
+```sh
+islam server status
+islam server logs
+islam server restart
+islam server stop
+```
+
+Il s'arrête quand vous éteignez l'ordinateur, et ne redémarre pas tout seul.
+
+Le tableau de bord ne répond qu'à votre propre ordinateur. Il n'a pas de mot de passe à lui : ne l'ouvrez donc pas à un réseau avec un proxy ou un tunnel.
+
+## Dans Docker
+
+Le dépôt contient une configuration Docker prête à l'emploi :
+
+```sh
+git clone https://github.com/eng-Islam-Mohamed/islam-space-orchestrator.git
+cd islam-space-orchestrator
+docker compose up -d --build
+```
+
+Ouvrez `http://127.0.0.1:9000`. Pour l'arrêter, lancez `docker compose down`. Vos projets sont gardés dans un volume Docker.
+
+Dans Docker, l'application est séparée de votre ordinateur. Elle peut ouvrir les fichiers envoyés, les fichiers ZIP, les liens Git et le code que vous écrivez dans l'application. Elle ne peut pas ouvrir vos dossiers, y enregistrer, utiliser l'IA, ni lancer vos tests dans Docker. Pour cela, installez l'application [de la façon normale](/start/install/).

@@ -1,0 +1,73 @@
+---
+title: Lancer vos tests dans Docker
+description: Laissez l'application lancer les tests de votre projet avant et après les corrections, dans une boîte fermée.
+---
+import { Steps } from '@astrojs/starlight/components';
+
+Sans tests, l'application peut vérifier que le code est bien écrit, mais pas qu'il fonctionne toujours. Si votre projet a des tests, l'application peut les lancer avant et après les corrections.
+
+Les tests tournent dans Docker, dans une boîte fermée sans internet. Ils ne peuvent pas toucher à votre ordinateur.
+
+## À préparer une seule fois
+
+<Steps>
+
+1. **Installez et ouvrez Docker Desktop.** Attendez qu'il indique que le moteur fonctionne.
+
+2. **Téléchargez l'image de votre langage.**
+
+   | Vos tests | Commande |
+   |---|---|
+   | Python | `docker pull python:3.12-slim` |
+   | JavaScript | `docker pull node:22-slim` |
+   | Java avec Maven | `docker pull maven:3-eclipse-temurin-21` |
+   | C avec Make | `docker pull gcc:14` |
+
+3. **Démarrez une analyse.** L'option **Run the project's own tests** (lancer les tests du projet) s'active toute seule quand tout est prêt. Si elle est désactivée, le texte à côté dit ce qui manque.
+
+</Steps>
+
+En ligne de commande, ajoutez `--full` :
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model --full
+```
+
+## Les projets Python qui utilisent des paquets
+
+Si votre projet a un fichier `requirements.txt`, ses tests ont besoin de ces paquets. Regardez d'abord la liste, puis construisez une image qui les contient :
+
+```sh
+islam space orchestrator workspace deps PROJECT_ID
+islam space orchestrator workspace deps PROJECT_ID --build
+```
+
+Les paquets sont installés seulement dans l'image Docker, jamais sur votre ordinateur. Internet ne sert que pour cette construction. Quand vous modifiez `requirements.txt`, reconstruisez l'image.
+
+:::note[Paquets JavaScript et Java]
+Pour l'instant, cela ne fonctionne qu'avec Python. Les tests qui ont besoin de paquets npm ou Maven ne peuvent pas tourner, sauf si vous préparez votre propre image Docker et [dites à l'application de l'utiliser](/reference/settings/#environment-variables).
+:::
+
+## Quels tests sont trouvés
+
+| Langage | L'application cherche | Elle lance |
+|---|---|---|
+| Python | Des fichiers nommés `test_*.py` | `pytest` si votre projet l'utilise, sinon `unittest` |
+| JavaScript | Des fichiers nommés `*.test.js` ou `*.test.mjs` | `node --test` |
+| Java | Un fichier `pom.xml` | `mvn test`, hors ligne |
+| C | Un `Makefile` avec une cible `test` | `make test` |
+
+Pour les autres langages, l'application vérifie le code mais ne peut pas lancer de tests.
+
+## Lire le résultat
+
+- **Passed** (réussi) : les tests réussissent.
+- **Failed** (échoué) : au moins un test échoue. Ouvrez **Checks** (vérifications) pour lire sa sortie.
+- **Blocked** (bloqué) : les tests n'ont pas pu tourner, par exemple parce que Docker est fermé ou qu'ils ont pris plus de 90 secondes.
+- **Skipped** (ignoré) : il n'y a pas de tests, ou vous ne les avez pas demandés.
+
+Les tests qui échouaient déjà avant les modifications sont signalés. Le correcteur ne se corrige que si sa propre modification a cassé quelque chose qui marchait.
+
+## Choisir quand les tests tournent
+
+Ouvrez **Settings** (réglages) et choisissez **When Docker is ready** (quand Docker est prêt), **Always** (toujours) ou **Never** (jamais).

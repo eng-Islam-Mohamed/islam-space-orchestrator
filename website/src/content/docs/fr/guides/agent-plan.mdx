@@ -1,0 +1,45 @@
+---
+title: Organiser les agents
+description: Choisissez quels agents travaillent, dans quel ordre et quand, puis enregistrez le plan pour le réutiliser.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Le plan normal convient à presque tout le monde. Changez-le si vous voulez une vérification plus rapide, ou toujours la même vérification spéciale.
+
+## Choisir seulement quelques agents
+
+```sh
+islam space orchestrator run --project PROJECT_ID --agents security,repair,judge --model
+```
+
+Les noms sont `review`, `security`, `performance`, `architecture`, `repair`, `tests` et `judge`.
+
+## Faire votre propre plan
+
+<Tabs syncKey="where">
+<TabItem label="Navigateur">
+
+Ouvrez **Agent plan** (plan des agents). **All agents** (tous les agents), **Quick check** (vérification rapide) et **Tests only** (tests seulement) sont prêts à l'emploi. Choisissez un agent pour changer ce qu'il attend et quand il travaille, puis appuyez sur **Validate plan** (valider le plan) et **Save version** (enregistrer la version). **Export JSON** vous donne un fichier.
+
+![La page Agent plan avec la liste des agents et les réglages de l'un d'eux](../../../../assets/shots/pipeline.jpg)
+
+</TabItem>
+<TabItem label="Commande">
+
+Partez d'un plan que l'application écrit pour votre objectif, modifiez le fichier, puis lancez-le :
+
+```sh
+islam space orchestrator plan PROJECT_ID "Make the search faster" --output plan.json
+islam space orchestrator run --project PROJECT_ID --pipeline plan.json
+```
+
+Pour vérifier un plan sans le lancer, ajoutez `--dry-run` :
+
+```sh
+islam space orchestrator run --pipeline plan.json --dry-run
+```
+
+</TabItem>
+</Tabs>
+
+[Le fichier de plan, champ par champ](/reference/plan-file/).

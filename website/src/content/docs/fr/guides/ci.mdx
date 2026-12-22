@@ -1,0 +1,71 @@
+---
+title: Vérifier chaque push
+description: Lancez la vérification locale gratuite dans GitHub Actions ou une autre CI, et arrêtez un push qui ne réussit pas.
+---
+
+Vous pouvez lancer la vérification automatiquement chaque fois que quelqu'un pousse du code. Si la note est trop basse, la tâche échoue et vous le voyez dans la pull request.
+
+## GitHub Actions
+
+Enregistrez ceci sous le nom `.github/workflows/islam-space.yml` dans votre projet :
+
+```yaml
+name: Code check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install islam-space-orchestrator
+      - run: islam space orchestrator run --repo . --gate --min-score 80
+      - run: islam space orchestrator report -o report.html
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: islam-space-report
+          path: report.html
+```
+
+`--gate` fait échouer la commande quand le résultat est **HOLD**. Le rapport est joint à la tâche même quand la vérification échoue.
+
+C'est la vérification locale gratuite. Elle n'a pas besoin de jeton, et votre code ne quitte pas la machine de CI.
+
+:::note[Du code privé dans le rapport]
+Le rapport contient des parties de votre code source. Dans un dépôt public, tout le monde peut le télécharger.
+:::
+
+## Les autres systèmes de CI
+
+Tout système avec Python 3.12 ou plus récent convient. Voici les codes de sortie à utiliser :
+
+| Code | Signification |
+|---|---|
+| `0` | L'analyse est terminée, et le résultat est **PASS** si vous avez utilisé `--gate`. |
+| `1` | L'analyse ne s'est pas terminée proprement, ou il y a eu une erreur. |
+| `2` | Le résultat est **HOLD**, ou une option est fausse. |
+
+## Obtenir le résultat sous forme de données
+
+```sh
+islam space orchestrator run --repo . --json > result.json
+```
+
+Le fichier contient les problèmes, les vérifications, les modifications et la note.
+
+## Lancer aussi vos tests
+
+Ajoutez `--full` pour lancer les tests de votre projet dans Docker. La machine doit avoir Docker, et l'image doit d'abord être téléchargée :
+
+```sh
+docker pull python:3.12-slim
+islam space orchestrator run --repo . --full --gate
+```
+
+La plupart des projets lancent déjà leurs tests dans la CI. Si c'est votre cas, vous n'en avez pas besoin.

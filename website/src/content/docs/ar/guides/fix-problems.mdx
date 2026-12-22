@@ -1,0 +1,80 @@
+---
+title: العثور على المشكلات وإصلاحها
+description: شغّل كل الوكلاء على مشروعك، وأعطهم هدفًا، واحصل على إصلاحات تمت مراجعتها.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+هذه هي المهمة الأساسية للبرنامج. يعمل كل الوكلاء معًا: أربعة يراجعون كودك، وواحد يكتب الإصلاحات، والباقون يختبرون النتيجة ويحكمون عليها.
+
+## ابدأ
+
+<Tabs syncKey="where">
+<TabItem label="الطرفية">
+
+اضغط <kbd>1</kbd>، واترك **Find and fix problems** (العثور على المشكلات وإصلاحها) كما هو، ثم اضغط **Start analysis** (بدء التحليل).
+
+</TabItem>
+<TabItem label="المتصفح">
+
+اضغط **Start analysis** (بدء التحليل)، واترك **Find and fix problems** (العثور على المشكلات وإصلاحها) كما هو، ثم اضغط **Start analysis** مرة أخرى.
+
+![نافذة Start analysis في المتصفح](../../../../assets/shots/new-run.jpg)
+
+</TabItem>
+<TabItem label="الأوامر">
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model
+```
+
+دون `--model`، يشغّل هذا الأمر الفحص المحلي المجاني.
+
+</TabItem>
+</Tabs>
+
+## أخبرهم بما يهمك
+
+الهدف اختياري، لكنه يساعد. اكتب جملة واضحة عمّا هو خاطئ أو ما تريد فحصه:
+
+- «مجموع السلة خاطئ عندما يكون فيها منتجان.»
+- «يبقى المستخدمون مسجلين بعد تغيير كلمة المرور.»
+
+في سطر الأوامر، استخدم `--goal`:
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model --goal "Fix the checkout total"
+```
+
+## اختر شيئًا أصغر
+
+| الاختيار | ما يفعله | اسمه في سطر الأوامر |
+|---|---|---|
+| Find and fix problems | يراجع ويصلح ويختبر ويحكم | `repair` |
+| Review the code | يبحث عن الأخطاء | `review` |
+| Check security | يبحث عن طرق للاختراق | `security` |
+| Check performance | يبحث عن الكود البطيء | `performance` |
+| Check structure | يعرض كيف تعتمد الملفات بعضها على بعض، والدوائر بينها | `architecture` |
+| Write tests | يكتب اختبارات جديدة | `tests` |
+
+وحده **Find and fix problems** يصلح كودك. أما بقية الفحوصات فتعطي تقريرًا، ثم تعرض عليك **Fix them** (إصلاحها).
+
+```sh
+islam space orchestrator run --project PROJECT_ID --workflow review --model
+```
+
+## أثناء التحليل
+
+يمكنك مشاهدة الوكلاء والرسائل التي يتبادلونها. في الطرفية، يُظهر <kbd>M</kbd> هذا المشهد أو يخفيه. ولإيقاف التحليل، اضغط <kbd>Esc</kbd> في الطرفية.
+
+![الوكلاء أثناء العمل في الطرفية](../../../../assets/shots/mesh-terminal.jpg)
+
+تُفحص المشاريع الكبيرة حسب الأهمية: أولًا الملفات التي فيها تحذيرات، ثم الملفات التي تستخدمها ملفات كثيرة، ثم نقاط البداية مثل `main` و`index`. وفي المشروع الكبير قد لا يصل الوكلاء إلى كل ملف. تقول النتيجة كم ملفًا تمت مراجعته. لتغيير ذلك، انظر [`ISLAM_REVIEW_BATCHES`](/reference/settings/#environment-variables).
+
+## إذا توقف أحد الوكلاء
+
+لا تخسر عمل الآخرين. تعرض النتيجة **Needs your review** (تحتاج إلى مراجعتك) مع السبب، مثل انتهاء الميزانية اليومية.
+
+## التالي
+
+- [اقرأ النتيجة](/guides/read-results/)
+- [احفظ الإصلاحات](/guides/save-fixes/)

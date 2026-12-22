@@ -1,0 +1,78 @@
+---
+title: Lire les résultats
+description: Ce que veulent dire la carte du résultat, la note, les problèmes et les modifications, et comment les exporter.
+---
+
+Quand une analyse se termine, l'application affiche une carte qui dit ce qui s'est passé et quoi faire ensuite.
+
+## La carte du résultat
+
+| Elle dit | Cela veut dire | Que faire |
+|---|---|---|
+| **5 files were fixed** | Des corrections sont prêtes pour 5 fichiers. Rien n'est encore enregistré. | **See the changes** (voir les modifications), puis **Save to my folder** (enregistrer dans mon dossier) |
+| **Saved to your folder** | Les corrections sont dans votre dossier. | Essayez votre application. **Undo this save** (annuler cet enregistrement) si quelque chose ne va pas. |
+| **Problems found** | Il y a des problèmes, et rien n'est encore corrigé. La carte dit combien et où. | **Fix them** (les corriger) |
+| **Nothing had to be changed** | Les agents n'ont proposé aucune modification. | Rien |
+| **Needs your review** | Quelque chose ne s'est pas terminé ou n'a pas réussi. La carte dit pourquoi. | **See the results** (voir les résultats) |
+| **It could not finish** | L'analyse s'est arrêtée. La carte dit pourquoi. | **Try again** (réessayer) |
+
+## Problèmes, modifications et vérifications
+
+- **Findings** : ce sont les problèmes, chacun avec un fichier, une ligne et un niveau : élevé (high), moyen (medium) ou faible (low). L'application appelle aussi les problèmes élevés *serious problems* (problèmes graves).
+- **Proposed changes** : ce sont les lignes modifiées. Les lignes rouges sont supprimées et les lignes vertes sont ajoutées.
+- **Checks** : ces vérifications disent si le code est lisible et si vos tests réussissent, avant et après les modifications.
+
+![Proposed changes : les lignes supprimées en rouge, les lignes ajoutées en vert](../../../../assets/shots/changes.jpg)
+
+Lisez les modifications comme vous liriez le travail d'un collègue. Les agents peuvent se tromper. Regardez de près tout ce qui touche à l'argent, à la connexion ou à la suppression de données.
+
+## La note
+
+La note commence à 100. Chaque problème enlève des points, et chaque vérification échouée aussi.
+
+- **PASS** (réussi) : la note est de 80 ou plus, il ne reste aucun problème grave et aucune vérification n'a échoué.
+- **HOLD** (en attente) : n'utilisez pas encore ce résultat. Les raisons sont écrites en dessous.
+
+[Comment la note est calculée](/reference/score/).
+
+:::note
+La note compte ce que trouvent les vérifications automatiques. Les problèmes que seuls les agents IA décrivent ne la font pas baisser. Si vous avez lancé une vérification sans réparation et que les agents ont décrit des problèmes, le résultat est **HOLD**, quelle que soit la note. Lisez leurs remarques.
+:::
+
+## Revenir à une ancienne analyse
+
+Appuyez sur <kbd>5</kbd> dans la console, ou ouvrez **Past runs** (anciennes analyses) dans le navigateur.
+
+![Les anciennes analyses, avec la date et le résultat de chacune](../../../../assets/shots/history.jpg)
+
+```sh
+islam space orchestrator history
+islam space orchestrator status RUN_ID
+```
+
+`status` sans identifiant affiche la dernière analyse. Les premiers caractères d'un identifiant suffisent si aucune autre analyse ne commence de la même façon.
+
+## Partager un résultat
+
+Un rapport est un seul fichier HTML qui s'ouvre partout, sans l'application. Il commence par le résultat en mots simples. Ensuite, il montre ce que les agents ont dit, les problèmes corrigés ou encore présents, chaque modification et les vérifications.
+
+![La première page d'un rapport : 5 fichiers ont été corrigés et la note est passée de 25 à 100](../../../../assets/shots/report.jpg)
+
+Dans le navigateur, appuyez sur **Export report** (exporter le rapport) sur la page **Overview** (vue d'ensemble). Dans un terminal :
+
+```sh
+islam space orchestrator report -o review.html
+```
+
+Pour obtenir un PDF, ouvrez le rapport et appuyez sur **Print / PDF**.
+
+Un patch contient seulement les modifications. Vous pouvez l'appliquer avec Git :
+
+```sh
+islam space orchestrator patch -o fix.patch
+git apply fix.patch
+```
+
+:::caution
+Un rapport contient des parties de votre code source. Relisez-le avant de l'envoyer à quelqu'un.
+:::

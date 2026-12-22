@@ -2,9 +2,11 @@
 import Default from '@astrojs/starlight/components/MarkdownContent.astro';
 ---
 <Default><slot /></Default>
+<template id="picture-label" data-text={Astro.locals.t('site.picture', { name: '§' })}></template>
 
 <script>
   // Pictures show small text, so each one opens at full size. Escape or a click closes it.
+  const label = document.querySelector<HTMLElement>('#picture-label')!.dataset.text!;
   const dialog = document.createElement('dialog');
   dialog.className = 'picture';
   dialog.addEventListener('click', () => dialog.close());
@@ -13,7 +15,7 @@ import Default from '@astrojs/starlight/components/MarkdownContent.astro';
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'zoom';
-    button.setAttribute('aria-label', `Open the picture at full size: ${image.alt}`);
+    button.setAttribute('aria-label', label.replace('§', () => image.alt));
     image.replaceWith(button);
     button.append(image);
     button.addEventListener('click', () => {
@@ -24,5 +26,13 @@ import Default from '@astrojs/starlight/components/MarkdownContent.astro';
       dialog.replaceChildren(large);
       dialog.showModal();
     });
+  }
+
+  // On a phone a wide table scrolls sideways. The keyboard must be able to reach it.
+  for (const table of document.querySelectorAll<HTMLTableElement>('.sl-markdown-content table')) {
+    new ResizeObserver(() => {
+      if (table.scrollWidth > table.clientWidth) table.tabIndex = 0;
+      else table.removeAttribute('tabindex');
+    }).observe(table);
   }
 </script>

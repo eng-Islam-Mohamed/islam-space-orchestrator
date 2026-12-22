@@ -1,0 +1,80 @@
+---
+title: Trouver et corriger les problèmes
+description: Lancez tous les agents sur votre projet, donnez-leur un objectif et obtenez des corrections vérifiées.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+C'est le travail principal de l'application. Tous les agents travaillent ensemble : quatre d'entre eux relisent votre code, un autre écrit les corrections, et les derniers testent et jugent le résultat.
+
+## Démarrer
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Appuyez sur <kbd>1</kbd>, gardez **Find and fix problems** (trouver et corriger les problèmes), puis appuyez sur **Start analysis** (démarrer l'analyse).
+
+</TabItem>
+<TabItem label="Navigateur">
+
+Appuyez sur **Start analysis** (démarrer l'analyse), gardez **Find and fix problems** (trouver et corriger les problèmes), puis appuyez de nouveau sur **Start analysis**.
+
+![La fenêtre Start analysis dans le navigateur](../../../../assets/shots/new-run.jpg)
+
+</TabItem>
+<TabItem label="Commande">
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model
+```
+
+Sans `--model`, cette commande lance la vérification locale gratuite.
+
+</TabItem>
+</Tabs>
+
+## Dites-leur ce qui compte
+
+L'objectif est facultatif, mais il aide. Écrivez une phrase claire sur ce qui ne va pas ou sur ce que vous voulez faire vérifier :
+
+- « Le total du panier est faux quand il y a deux produits. »
+- « Les utilisateurs restent connectés après avoir changé leur mot de passe. »
+
+En ligne de commande, utilisez `--goal` :
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model --goal "Fix the checkout total"
+```
+
+## Choisir quelque chose de plus petit
+
+| Choix | Ce qu'il fait | Nom en ligne de commande |
+|---|---|---|
+| Find and fix problems | Relit, corrige, teste et juge | `repair` |
+| Review the code | Cherche les erreurs | `review` |
+| Check security | Cherche les façons d'attaquer l'application | `security` |
+| Check performance | Cherche le code lent | `performance` |
+| Check structure | Montre comment les fichiers dépendent les uns des autres, et les boucles | `architecture` |
+| Write tests | Écrit de nouveaux tests | `tests` |
+
+Seul **Find and fix problems** répare votre code. Les autres vérifications font un rapport, puis proposent **Fix them** (les corriger).
+
+```sh
+islam space orchestrator run --project PROJECT_ID --workflow review --model
+```
+
+## Pendant l'analyse
+
+Vous pouvez regarder les agents et les messages qu'ils se passent. Dans la console, <kbd>M</kbd> affiche ou cache cette vue. Pour arrêter une analyse, appuyez sur <kbd>Esc</kbd> dans la console.
+
+![Les agents au travail dans la console](../../../../assets/shots/mesh-terminal.jpg)
+
+Les grands projets sont vérifiés par ordre d'importance : d'abord les fichiers avec des avertissements, puis ceux que beaucoup d'autres utilisent, puis les points de départ comme `main` et `index`. Sur un grand projet, les agents n'atteignent peut-être pas chaque fichier. Le résultat dit combien de fichiers ont été relus. Pour changer cela, voir [`ISLAM_REVIEW_BATCHES`](/reference/settings/#environment-variables).
+
+## Si un agent s'arrête
+
+Vous ne perdez pas le travail des autres. Le résultat affiche **Needs your review** (à vérifier par vous) et donne la raison, par exemple que le budget du jour est épuisé.
+
+## Ensuite
+
+- [Lire le résultat](/guides/read-results/)
+- [Enregistrer les corrections](/guides/save-fixes/)

@@ -1,0 +1,39 @@
+---
+title: إبقاء لوحة المتصفح تعمل
+description: شغّل نسخة المتصفح في الخلفية أو في Docker.
+---
+
+يتوقف `islam space orchestrator --web` عندما تغلق طرفيته. ويمكنك أيضًا إبقاء لوحة المتصفح تعمل في الخلفية.
+
+## في الخلفية
+
+```sh
+islam server start
+```
+
+ثم افتح `http://127.0.0.1:9000`. ولاختيار منفذ آخر، أضف `--port 9100`.
+
+```sh
+islam server status
+islam server logs
+islam server restart
+islam server stop
+```
+
+تتوقف عندما تطفئ الحاسوب، ولا تعود للعمل من تلقاء نفسها.
+
+لا تستجيب اللوحة إلا لحاسوبك. وليست لها كلمة مرور خاصة بها، فلا تفتحها على شبكة عبر proxy أو نفق.
+
+## في Docker
+
+في المستودع إعداد Docker جاهز:
+
+```sh
+git clone https://github.com/eng-Islam-Mohamed/islam-space-orchestrator.git
+cd islam-space-orchestrator
+docker compose up -d --build
+```
+
+افتح `http://127.0.0.1:9000`. ولإيقافها، شغّل `docker compose down`. وتُحفظ مشاريعك في وحدة تخزين Docker.
+
+في Docker، يكون البرنامج معزولًا عن حاسوبك. يستطيع فتح الملفات المرفوعة وملفات ZIP وروابط Git والكود الذي تكتبه فيه. ولا يستطيع فتح مجلداتك، ولا الحفظ فيها، ولا استخدام الذكاء الاصطناعي، ولا تشغيل اختباراتك في Docker. لأجل ذلك، ثبّت البرنامج [بالطريقة العادية](/start/install/).

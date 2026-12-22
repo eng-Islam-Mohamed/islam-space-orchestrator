@@ -1,0 +1,77 @@
+---
+title: فتح مشروع
+description: افتح مجلدًا أو ملفات أو ملف ZIP أو رابط Git، واعرف الملفات التي تُستبعد.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+فتح المشروع يصنع نسخة عمل داخل البرنامج. أما الأصل فيُقرأ فقط.
+
+## افتحه
+
+<Tabs syncKey="where">
+<TabItem label="الطرفية">
+
+اضغط <kbd>3</kbd> والصق واحدًا مما يلي:
+
+- مسار مجلد أو ملف كود واحد
+- مسار ملف ZIP
+- رابط Git يبدأ بـ HTTPS
+
+المجلد الذي تفتحه بهذه الطريقة يصبح مرتبطًا، فيمكنك [حفظ الإصلاحات فيه](/guides/save-fixes/).
+
+</TabItem>
+<TabItem label="المتصفح">
+
+اضغط **Open project** (فتح مشروع) واختر المصدر: **Folder** (مجلد)، أو **Files** (ملفات)، أو **Git link** (رابط Git)، أو **ZIP**، أو **Write code** (كتابة كود).
+
+![نافذة Open project بمصادرها الخمسة](../../../../assets/shots/import.jpg)
+
+يفتح **Folder** نسخة. ولحفظ الإصلاحات لاحقًا، اضغط **open it with saving** (فتحه مع الحفظ) في النافذة نفسها واتبع [هذه الخطوات](/guides/save-fixes/).
+
+</TabItem>
+<TabItem label="الأوامر">
+
+```sh
+islam space orchestrator run --repo ./my-project
+islam space orchestrator run --repo ./my-project.zip
+islam space orchestrator run --repo https://github.com/org/app.git --ref main
+```
+
+كل أمر يفتح المشروع ويفحصه. ولفحصه مرة أخرى لاحقًا، استخدم معرّفه:
+
+```sh
+islam space orchestrator projects
+islam space orchestrator run --project PROJECT_ID
+```
+
+</TabItem>
+</Tabs>
+
+## أي نوع فتحت؟
+
+| المصدر | هل يمكن الحفظ فيه؟ |
+|---|---|
+| مجلد مرتبط | نعم، بعد موافقتك |
+| مجلد مفتوح كنسخة، أو ملفات، أو ZIP، أو رابط Git | لا. يمكنك تصدير الإصلاحات كملف patch. |
+
+## ما الذي يُستبعد
+
+بعض الملفات لا تدخل نسخة العمل أبدًا:
+
+- **الأسرار:** ملفات `.env` و`credentials.json` و`secrets.json` و`token.json`، وأسرار العملاء، وملفات حسابات الخدمة، ومفاتيح SSH.
+- **الكود المحمَّل أو المولَّد:** `node_modules` و`.venv` و`dist` و`build` و`target` و`vendor` و`.next` والمجلدات المشابهة، والملفات المصغّرة مثل `app.min.js`.
+- **أنواع الملفات الأخرى:** الصور والفيديو وقواعد البيانات والمستندات. انظر [اللغات المدعومة](/reference/languages/).
+
+:::caution
+يتعرف البرنامج على ملفات الأسرار من أسمائها. وكلمة المرور المكتوبة داخل ملف كود عادي تبقى جزءًا من النسخة. مع الذكاء الاصطناعي، لا يُرسل الملف الذي يبدو أن فيه كلمة مرور أو مفتاحًا، لكن هذا الفحص قد يفوّت بعضها. أزل الأسرار من كودك أولًا.
+:::
+
+## هل تغيّر كودك بعد ذلك؟
+
+نسخة العمل لا تتابع مجلدك. إن كان المجلد مرتبطًا، فاقرأه من جديد:
+
+```sh
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+في المتصفح، هذا هو **Read the folder again** (قراءة المجلد من جديد). ولأي مصدر آخر، افتح المشروع مرة أخرى.

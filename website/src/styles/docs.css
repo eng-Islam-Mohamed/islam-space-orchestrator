@@ -61,6 +61,15 @@ kbd {
   border: 1px solid var(--sl-color-gray-4); border-bottom-width: 2px; border-radius: 4px; background: var(--sl-color-gray-6);
 }
 
+/* Arabic: joined letters need no extra spacing. Code, keys and the app's English names keep their own direction. */
+[lang='ar'] :is(h1, h2, h3, h4) { letter-spacing: 0; line-height: 1.45; }
+[lang='ar'] .site-title { letter-spacing: -0.015em; }
+[dir='rtl'] :is(code, kbd) { direction: ltr; unicode-bidi: isolate; }
+[dir='rtl'] .expressive-code { direction: ltr; }
+[dir='rtl'] .sl-markdown-content :not(pre) > code { display: inline-block; max-width: 100%; }
+[dir='rtl'] .sl-markdown-content span[dir='ltr'] { white-space: nowrap; }
+[dir='rtl'] .sl-markdown-content strong { unicode-bidi: plaintext; }
+
 /* Home page: left aligned, one real example, then a plain list of tasks. */
 [data-has-hero] .page, .home { text-align: start; }
 .home .opening { max-width: 44rem; margin-bottom: 2.5rem; font-size: 1.1rem; }

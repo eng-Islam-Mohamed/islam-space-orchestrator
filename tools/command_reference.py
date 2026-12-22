@@ -1,10 +1,14 @@
 """Write the Commands page of the documentation from the command definitions.
 
 Run it after changing a command: python tools/command_reference.py
-A test fails when the page is out of date or when a command or option has no description.
+A test fails when a page is out of date or when a command or option has no description.
+
+The Arabic and French pages use the sentences in command_reference.ar.json and command_reference.fr.json. The English
+sentence is the key, so changing a description in the code asks for its two translations before the pages can be written.
 """
 
 import inspect
+import json
 from pathlib import Path
 import re
 
@@ -12,7 +16,8 @@ import typer.main
 
 from islam_space_orchestrator.cli import app
 
-PAGE = Path(__file__).parents[1] / "website/src/content/docs/reference/commands.md"
+DOCS = Path(__file__).parents[1] / "website/src/content/docs"
+PAGES = {"": DOCS / "reference/commands.md", "ar": DOCS / "ar/reference/commands.md", "fr": DOCS / "fr/reference/commands.md"}
 ROOT = "islam space orchestrator"
 GROUPS = [
     ("Open the app", "", [ROOT]),
@@ -44,18 +49,26 @@ EXAMPLES = {
     "workspace link": ['islam space orchestrator workspace link "D:\\Projects\\shop"'],
     "workspace rollback": ["islam space orchestrator workspace rollback TRANSACTION_ID --dry-run"],
 }
-INTRO = """---
-title: Commands
-description: Every command and option of Islam Space Orchestrator, generated from the code.
-tableOfContents:
-  maxHeadingLevel: 3
----
+TITLE = "Commands"
+DESCRIPTION = "Every command and option of Islam Space Orchestrator, generated from the code."
+INTRO = [
+    "Every command starts with `islam`. Most are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.",
+    "Words in capitals, such as `PROJECT_ID`, stand for your own values. `projects` lists the project IDs, and `history` lists the run IDs.",
+]
 
-Every command starts with `islam`. Most are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.
 
-Words in capitals, such as `PROJECT_ID`, stand for your own values. `projects` lists the project IDs, and `history` lists the run IDs.
+class Words(dict):
+    """The sentences of one language. English needs no table."""
 
-"""
+    def __init__(self, language):
+        super().__init__(json.loads(Path(__file__).with_name(f"command_reference.{language}.json").read_text(encoding="utf-8")) if language else {})
+        self.language, self.used = language, set()
+
+    def __call__(self, text):
+        self.used.add(text)
+        if self.language and text and text not in self:
+            raise SystemExit(f"Add this sentence to command_reference.{self.language}.json: {text}")
+        return self.get(text, text)
 
 
 def commands():
@@ -81,14 +94,14 @@ def tidy(text):
     return re.sub(r"\s+", " ", inspect.cleandoc(text or "")).replace("|", "\\|")
 
 
-def default(item):
+def default(item, words):
     value = item.default
     if item.required or value is None or value == "" or isinstance(value, bool) or callable(value):
         return ""
-    return f" Default: `{value}`."
+    return f" {words('Default:')} `{value}`."
 
 
-def section(name, command):
+def section(name, command, words):
     short = name if name == ROOT or name.startswith("islam server") else name.removeprefix(ROOT + " ")
     usage = [name]
     rows = []
@@ -96,37 +109,43 @@ def section(name, command):
         if item.param_type_name == "argument":
             label = item.name.upper().replace("PROJECT", "PROJECT_ID")
             usage.append(label if item.required else f"[{label}]")
-            rows.append((f"`{label}`", tidy(item.help) + default(item)))
+            rows.append((f"`{label}`", words(tidy(item.help)) + default(item, words)))
         else:
-            required = " Required." if item.required else ""
+            required = f" {words('Required.')}" if item.required else ""
             rows.append((", ".join(f"`{flag}`" for flag in sorted(item.opts, key=len, reverse=True)),
-                         tidy(item.help) + required + default(item)))
+                         words(tidy(item.help)) + required + default(item, words)))
     if any(item.param_type_name != "argument" for item in options(command)):
         usage.append("[OPTIONS]")
-    text = [f"### {short}", tidy(command.help), "```text\n" + " ".join(usage) + "\n```"]
+    text = [f"### {short}", words(tidy(command.help)), "```text\n" + " ".join(usage) + "\n```"]
     if rows:
-        text.append("| Option | What it does |\n|---|---|\n" + "\n".join(f"| {a} | {b} |" for a, b in rows))
+        text.append(f"| {words('Option')} | {words('What it does')} |\n|---|---|\n" + "\n".join(f"| {a} | {b} |" for a, b in rows))
     if short in EXAMPLES:
         text.append("```sh\n" + "\n".join(EXAMPLES[short]) + "\n```")
     return "\n\n".join(text)
 
 
-def page():
+def page(language=""):
+    words = Words(language)
     known = commands()
-    parts, used = [], set()
+    parts = [f"---\ntitle: {words(TITLE)}\ndescription: {words(DESCRIPTION)}\ntableOfContents:\n  maxHeadingLevel: 3\n---", *map(words, INTRO)]
+    used = set()
     for title, note, names in GROUPS:
-        parts.append(f"## {title}")
+        parts.append(f"## {words(title)}")
         if note:
-            parts.append(note)
+            parts.append(words(note))
         for name in names:
             full = name if name.startswith("islam ") else f"{ROOT} {name}"
             used.add(full)
-            parts.append(section(full, known[full]))
+            parts.append(section(full, known[full], words))
     if missing := set(known) - used:
         raise SystemExit("Add these commands to GROUPS: " + ", ".join(sorted(missing)))
-    return INTRO + "\n\n".join(parts) + "\n"
+    words("Required.")  # No option needs it today.
+    if unused := set(words) - words.used:
+        raise SystemExit(f"Remove these sentences from command_reference.{language}.json: " + " | ".join(sorted(unused)))
+    return "\n\n".join(parts) + "\n"
 
 
 if __name__ == "__main__":
-    PAGE.write_text(page(), encoding="utf-8", newline="\n")
-    print(PAGE)
+    for language, path in PAGES.items():
+        path.write_text(page(language), encoding="utf-8", newline="\n")
+        print(path)
