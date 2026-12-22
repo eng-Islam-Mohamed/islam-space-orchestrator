@@ -8,3 +8,4 @@ dist/
 .orchestrator/
 .pytest_cache/
 graphify-out/
+docs/guide/
