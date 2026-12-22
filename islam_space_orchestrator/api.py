@@ -223,9 +223,9 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
 
     @app.get("/api/runs/{identifier}")
     def run_details(identifier: str):
-        from .quality import explain
+        from .quality import attention, explain
         run = engine.store.run(identifier)
-        return {**run, "explained": explain(run)} if run["status"] == "needs_review" else run
+        return {**run, "explained": explain(run)} if attention(run) else run
 
     @app.post("/api/runs/{identifier}/cancel")
     def cancel(identifier: str):

@@ -1,0 +1,46 @@
+---
+title: What is Islam Space?
+description: What the app does, what it does not do, and who it is for.
+---
+
+Islam Space Orchestrator is an app that checks code. You give it a project, and a team of agents reads it, looks for problems, writes fixes and tests them. You then read each fix and decide whether to save it.
+
+It runs on your own computer, in the console or in your browser.
+
+## What it does
+
+1. **Reads** your project and makes a working copy. Your folder stays as it is.
+2. **Checks** the copy for bugs, security problems, slow code and tangled structure.
+3. **Fixes** what it found, in the copy.
+4. **Tests** the code before and after the fixes.
+5. **Shows** you every changed line and a grade out of 100.
+6. **Saves** to your folder if you approve. You can undo that save.
+
+You can also describe a new feature, and the agents plan and write it the same way. See [Build a feature](/guides/build-feature/).
+
+## With AI or without
+
+Islam Space works in two ways. With **AI on**, the agents find logic mistakes and write real fixes. That needs an access token. The **free local check** needs no account and sends nothing anywhere, but it only finds syntax errors and known risky patterns.
+
+[Compare the two](/start/ai-or-free/).
+
+## What it does not do
+
+- It does not promise that your code is safe. A good grade means these checks found nothing serious.
+- It does not write to your folder on its own.
+- It does not publish, deploy or push your code.
+- It does not delete or rename your files.
+
+## The words used here
+
+| Word | Meaning |
+|---|---|
+| **Project** | The working copy of your code inside the app. |
+| **Run** | One analysis of a project, with its results. |
+| **Agent** | One worker with one job, such as finding security problems. [Meet the agents](/how-it-works/agents/). |
+| **Finding** | One problem, with its file and line. |
+| **Linked folder** | A real folder that the app may save to, after you approve. |
+
+## Next step
+
+[Install the app](/start/install/). It takes one command.

@@ -9,8 +9,11 @@ import re
 from .sources import language
 
 
+# A method such as regex.exec(text) or db->exec(sql) is not evaluation, and neither is a function's own definition.
+EVALUATION = (r"(?<![\w.$])(?<!->)(?<!::)(?<!def )(?<!function )(?<!func )(?<!fn )(?<!fun )(?:eval|exec)\s*\("
+              r"|\b(?:window|globalThis|self|builtins)\.eval\s*\(|\bbuiltins\.exec\s*\(|\bnew\s+Function\s*\(|\bgetRuntime\(\)\s*\.\s*exec\s*\(")
 RULES = [
-    ("security", "high", "Dynamic evaluation", r"\b(?:eval|exec)\s*\(",
+    ("security", "high", "Dynamic evaluation", EVALUATION,
      "Review whether external input can reach this call. Use explicit parsing or a fixed dispatch table."),
     ("security", "high", "Shell invocation", r"\bshell\s*=\s*True\b",
      "Pass a list of arguments without a shell when the command or arguments come from input."),

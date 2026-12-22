@@ -1,0 +1,33 @@
+---
+title: Explore the project map
+description: See which files depend on each other and what a change could affect.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The map answers one question: if I change this file, what else could break? It is built on your computer, without AI.
+
+<Tabs syncKey="where">
+<TabItem label="Browser">
+
+Open **Project map** and search for a file, a function or a language. Choose a file to put it in the middle. Files that depend on it are on the left. Files it depends on are on the right.
+
+![The project map with a test file in the middle and the two files it uses](../../../assets/shots/project-map.jpg)
+
+The panel on the right lists the functions in the file, what a change could affect, and the lines that prove each link. **Open source** opens the file.
+
+</TabItem>
+<TabItem label="Command">
+
+```sh
+islam space orchestrator graph PROJECT_ID --focus shop/orders.py
+islam space orchestrator graph PROJECT_ID --query discount
+```
+
+`--depth 3` follows links further. The answer is JSON, which is handy for scripts.
+
+</TabItem>
+</Tabs>
+
+## What the map can see
+
+The map follows imports between your own files in Python, JavaScript, TypeScript, Java, C and Dart. It reads the code without running it, so it cannot see links that are only made while the program runs. Read it as a good guide, not as proof.

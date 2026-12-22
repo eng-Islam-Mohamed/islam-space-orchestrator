@@ -235,6 +235,7 @@ def logout():
 
 
 def account_usage():
+    """Show today's AI runs and spending for your account."""
     u = request("me")
     out.print(f"{u['name']}    {u['used']}/{u['quota']} runs    ${u['spent']:.8f} / ${u['budget']:.4f} UTC daily")
 

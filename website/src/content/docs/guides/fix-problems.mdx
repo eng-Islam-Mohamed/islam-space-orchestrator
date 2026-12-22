@@ -1,0 +1,80 @@
+---
+title: Find and fix problems
+description: Run all the agents on your project, give them a goal, and get reviewed fixes.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+This is the main job of the app. All the agents work together: four of them review your code, one writes the fixes, and the others test and judge the result.
+
+## Start
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Press <kbd>1</kbd>, keep **Find and fix problems**, then press **Start analysis**.
+
+</TabItem>
+<TabItem label="Browser">
+
+Press **Start analysis**, keep **Find and fix problems**, then press **Start analysis** again.
+
+![The Start analysis window in the browser](../../../assets/shots/new-run.jpg)
+
+</TabItem>
+<TabItem label="Command">
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model
+```
+
+Without `--model`, this runs the free local check.
+
+</TabItem>
+</Tabs>
+
+## Tell them what matters
+
+The goal is optional, but it helps. Write one clear sentence about what is wrong or what you want checked:
+
+- "The checkout total is wrong when there are two products."
+- "Users stay signed in after they change their password."
+
+On the command line, use `--goal`:
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model --goal "Fix the checkout total"
+```
+
+## Choose something smaller
+
+| Choice | What it does | Name on the command line |
+|---|---|---|
+| Find and fix problems | Reviews, fixes, tests and judges | `repair` |
+| Review the code | Looks for mistakes | `review` |
+| Check security | Looks for ways to break in | `security` |
+| Check performance | Looks for slow code | `performance` |
+| Check structure | Shows how files depend on each other, and circles | `architecture` |
+| Write tests | Writes new tests | `tests` |
+
+Only **Find and fix problems** repairs your code. The checks report, and then offer **Fix them**.
+
+```sh
+islam space orchestrator run --project PROJECT_ID --workflow review --model
+```
+
+## While it runs
+
+You can watch the agents and the messages they pass. In the console, <kbd>M</kbd> shows or hides that view. To stop a run, press <kbd>Esc</kbd> in the console.
+
+![The agents at work in the console](../../../assets/shots/mesh-terminal.jpg)
+
+Large projects are checked in order of importance: files with warnings first, then files that many others use, then starting points such as `main` and `index`. On a large project the agents may not reach every file. The result says how many files were reviewed. To change this, see [`ISLAM_REVIEW_BATCHES`](/reference/settings/#environment-variables).
+
+## If an agent stops
+
+You do not lose the work of the others. The result says **Needs your review** and gives the reason, for example that the daily budget ran out.
+
+## Next
+
+- [Read the result](/guides/read-results/)
+- [Save the fixes](/guides/save-fixes/)

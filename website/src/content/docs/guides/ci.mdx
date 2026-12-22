@@ -1,0 +1,71 @@
+---
+title: Check every push
+description: Run the free local check in GitHub Actions or any other CI, and stop a push that does not pass.
+---
+
+You can run the check automatically each time someone pushes code. If the grade is too low, the job fails and you see it on the pull request.
+
+## GitHub Actions
+
+Save this as `.github/workflows/islam-space.yml` in your project:
+
+```yaml
+name: Code check
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - run: pip install islam-space-orchestrator
+      - run: islam space orchestrator run --repo . --gate --min-score 80
+      - run: islam space orchestrator report -o report.html
+        if: always()
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: islam-space-report
+          path: report.html
+```
+
+`--gate` makes the command fail when the result is **HOLD**. The report is attached to the job even when the check fails.
+
+This is the free local check. It needs no token, and your code does not leave the CI machine.
+
+:::note[Private code in the report]
+The report contains parts of your source code. In a public repository, anyone can download it.
+:::
+
+## Other CI systems
+
+Any system with Python 3.12 or newer works. These are the exit codes to use:
+
+| Code | Meaning |
+|---|---|
+| `0` | The run finished, and the result is **PASS** if you used `--gate`. |
+| `1` | The run did not finish cleanly, or there was an error. |
+| `2` | The result is **HOLD**, or an option is wrong. |
+
+## Get the result as data
+
+```sh
+islam space orchestrator run --repo . --json > result.json
+```
+
+The file has the findings, the checks, the changes and the grade.
+
+## Run your tests too
+
+Add `--full` to run your project's tests in Docker. The machine needs Docker, and the image must be downloaded first:
+
+```sh
+docker pull python:3.12-slim
+islam space orchestrator run --repo . --full --gate
+```
+
+Most projects already run their tests in CI. If yours does, you do not need this.

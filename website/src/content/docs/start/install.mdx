@@ -1,0 +1,79 @@
+---
+title: Install
+description: Install, open, update and remove Islam Space Orchestrator.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## What you need
+
+- **Python 3.12 or newer.** Check with `python --version`.
+- **Git**, only if you want to open projects from a Git link.
+- **Docker Desktop**, only if you want the app to run your project's own tests. You can add it later.
+
+## Install
+
+```sh
+pip install islam-space-orchestrator
+```
+
+If you use [pipx](https://pipx.pypa.io/), it keeps the app apart from your other Python packages:
+
+```sh
+pipx install islam-space-orchestrator
+```
+
+## Open it
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+```sh
+islam space orchestrator
+```
+</TabItem>
+<TabItem label="Browser">
+```sh
+islam space orchestrator --web
+```
+The command prints an address that starts with `http://127.0.0.1`. Only your computer can open it.
+</TabItem>
+</Tabs>
+
+Next: [your first analysis](/start/first-analysis/).
+
+## Update
+
+Close the app, then run:
+
+```sh
+pip install --upgrade islam-space-orchestrator
+```
+
+The app never updates by itself. The console shows its version at the top right. Your projects and past runs are kept.
+
+## If something goes wrong
+
+**The command `islam` is not found.** Python's scripts folder is not on your PATH. This always works:
+
+```sh
+python -m islam_space_orchestrator.cli space orchestrator
+```
+
+**`WinError 32` during an update.** The app is still open, and Windows cannot replace a file in use. Close it and run the update again.
+
+**The console looks plain or has no colours.** Use a modern terminal such as Windows Terminal. If the pictures do not show well, add `--text-art`.
+
+## Remove it
+
+```sh
+pip uninstall islam-space-orchestrator
+```
+
+This leaves your saved projects and restore points on the disk. To remove those too, see [where your data is stored](/how-it-works/storage/).
+
+## Systems
+
+| System | Status |
+|---|---|
+| Windows 11 | Used and tested every day, including saving to folders. |
+| Linux | The automated tests run on Ubuntu for every version. Saving to folders has not been tried by hand. |
+| macOS | Not tested yet. |

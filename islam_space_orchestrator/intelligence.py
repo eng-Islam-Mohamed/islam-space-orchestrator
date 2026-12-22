@@ -5,7 +5,7 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from .hosted import Hosted, SECRET, SENSITIVE
 from .plans import REVIEWS, compile_plan
 from .sources import language, safe_name, test_file
-from .decisions import protect
+from .decisions import guidance, protect, records
 
 
 class Advice(BaseModel):
@@ -27,6 +27,8 @@ def propose_ai(store, p, item, calls):
         model_calls=0,
         limits={"calls": calls},
     )
+    with store.connection() as db:
+        state.update(guidance(records(db, p["id"], "memory")))
     if not state["focus"]:
         raise ValueError("Select a project with supported source files.")
     ai = Hosted(state)

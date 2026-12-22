@@ -1,0 +1,79 @@
+/* The app's own colours: night blue, moon cyan and lamp gold. Gold marks what you can press, cyan marks code. */
+:root {
+  --sl-font: 'IBM Plex Sans', 'IBM Plex Sans Arabic', 'Segoe UI', sans-serif;
+  --sl-font-mono: 'IBM Plex Mono', 'Cascadia Code', Consolas, monospace;
+  --heading-font: 'Space Grotesk Variable', var(--sl-font);
+  --sl-content-width: 46rem;
+  --sl-text-h1: 2.4rem;
+  --sl-line-height: 1.7;
+
+  --sl-color-accent-low: #33271a;
+  --sl-color-accent: #d9873f;
+  --sl-color-accent-high: #ffd08a;
+  --sl-color-white: #f2f7f8;
+  --sl-color-gray-1: #dfe9ec;
+  --sl-color-gray-2: #b7c8cf;
+  --sl-color-gray-3: #8fa6b0;
+  --sl-color-gray-4: #46606c;
+  --sl-color-gray-5: #263842;
+  --sl-color-gray-6: #111b22;
+  --sl-color-black: #080e12;
+  --sl-color-purple-low: #10303a; --sl-color-purple: #78d8e8; --sl-color-purple-high: #c4eff6;
+  --added-bg: #12342a; --added-ink: #a9f0d0;
+  --removed-bg: #3a2229; --removed-ink: #ffc4c7;
+}
+:root[data-theme='light'] {
+  --sl-color-accent-low: #f8e8d3;
+  --sl-color-accent: #9b490d;
+  --sl-color-accent-high: #5e2c07;
+  --sl-color-white: #0d1b22;
+  --sl-color-gray-1: #1b2b33;
+  --sl-color-gray-2: #33474f;
+  --sl-color-gray-3: #556b75;
+  --sl-color-gray-4: #8b9fa8;
+  --sl-color-gray-5: #cbd8dd;
+  --sl-color-gray-6: #e9f0f2;
+  --sl-color-gray-7: #f4f8f9;
+  --sl-color-black: #ffffff;
+  --sl-color-purple-low: #d9f1f5; --sl-color-purple: #1b7f92; --sl-color-purple-high: #0b4a57;
+  --added-bg: #dcf5e9; --added-ink: #0b5138;
+  --removed-bg: #fce4e4; --removed-ink: #8c1d24;
+}
+
+h1, h2, h3, h4, .site-title { font-family: var(--heading-font); font-weight: 600; letter-spacing: -0.015em; text-wrap: balance; }
+.site-title { color: var(--sl-color-white); font-size: var(--sl-text-lg); }
+.sl-markdown-content :is(h2) { margin-top: 2.75rem; }
+.sl-markdown-content :is(h2, h3) code { font-size: 0.92em; background: none; padding: 0; }
+
+.sl-markdown-content img { border-radius: 6px; border: 1px solid var(--sl-color-gray-5); }
+.sl-markdown-content table { display: table; width: 100%; }
+.sl-markdown-content :is(th, td) { vertical-align: top; }
+.sl-markdown-content td:first-child { min-width: 7.5rem; }
+.sl-markdown-content td code { overflow-wrap: anywhere; }
+.sl-markdown-content td:first-child code { overflow-wrap: normal; }
+@media (max-width: 40rem) {
+  .sl-markdown-content table { display: block; overflow-x: auto; }
+  .sl-markdown-content td code { overflow-wrap: break-word; }
+}
+
+kbd {
+  font-family: var(--sl-font-mono); font-size: 0.82em; line-height: 1; padding: 0.2em 0.5em;
+  border: 1px solid var(--sl-color-gray-4); border-bottom-width: 2px; border-radius: 4px; background: var(--sl-color-gray-6);
+}
+
+/* Home page: left aligned, one real example, then a plain list of tasks. */
+[data-has-hero] .page, .home { text-align: start; }
+.home .opening { max-width: 44rem; margin-bottom: 2.5rem; font-size: 1.1rem; }
+.home h2 { margin-top: 4rem; font-size: 1.7rem; }
+.tasks ul { columns: 2; column-gap: 3rem; padding: 0; margin-top: 1rem; list-style: none; }
+.tasks li { break-inside: avoid; margin: 0; border-bottom: 1px solid var(--sl-color-gray-5); }
+.tasks a { display: block; padding: 0.7rem 0; text-decoration: none; color: var(--sl-color-white); }
+.tasks a:hover { color: var(--sl-color-text-accent); text-decoration: underline; }
+@media (max-width: 40rem) { .tasks ul { columns: 1; } }
+
+/* Pictures open at full size. */
+.zoom { display: block; width: 100%; padding: 0; border: 0; background: none; cursor: zoom-in; }
+.zoom:focus-visible { outline: 2px solid var(--sl-color-accent); outline-offset: 3px; }
+.picture { max-width: 100vw; max-height: 100dvh; width: 100vw; height: 100dvh; margin: 0; padding: 1rem; border: 0; background: rgb(8 14 18 / 0.94); overflow: auto; cursor: zoom-out; }
+.picture[open] { display: grid; }
+.picture img { margin: auto; max-width: none; width: max(min(100%, 1400px), 52rem); height: auto; border-radius: 6px; }

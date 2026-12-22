@@ -42,7 +42,7 @@ def test_dashboard_download(tmp_path):
     with TestClient(web_app(engine)) as client:
         res=client.get('/api/runs/'+r["id"]+'/report')
         assert res.status_code==200 and 'attachment' in res.headers["content-disposition"]
-        assert "Quality gate" in res.text
+        assert "How the grade works" in res.text
 
 
 def test_gate_cli_returns_two(tmp_path,monkeypatch):
@@ -61,7 +61,7 @@ def test_cli_report_no_overwrite(tmp_path,monkeypatch):
 def test_historical_report(tmp_path):
     _,r=scan(tmp_path)
     del r["snapshots"]
-    assert "Historical run" in html_report(r)
+    assert "from an old version" in html_report(r)
 
 
 def test_approval_command(monkeypatch):

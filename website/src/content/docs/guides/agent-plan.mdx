@@ -1,0 +1,45 @@
+---
+title: Arrange the agents
+description: Choose which agents run, in what order and when, and save the plan to use it again.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The normal plan works for almost everyone. Change it when you want a faster check, or the same special check every time.
+
+## Pick only some agents
+
+```sh
+islam space orchestrator run --project PROJECT_ID --agents security,repair,judge --model
+```
+
+The names are `review`, `security`, `performance`, `architecture`, `repair`, `tests` and `judge`.
+
+## Make your own plan
+
+<Tabs syncKey="where">
+<TabItem label="Browser">
+
+Open **Agent plan**. **All agents**, **Quick check** and **Tests only** are ready to use. Choose an agent to change what it waits for and when it runs, then press **Validate plan** and **Save version**. **Export JSON** gives you a file.
+
+![The Agent plan page with the list of agents and the settings of one of them](../../../assets/shots/pipeline.jpg)
+
+</TabItem>
+<TabItem label="Command">
+
+Start from a plan that the app writes for your goal, edit the file, then run it:
+
+```sh
+islam space orchestrator plan PROJECT_ID "Make the search faster" --output plan.json
+islam space orchestrator run --project PROJECT_ID --pipeline plan.json
+```
+
+To check a plan without running it, add `--dry-run`:
+
+```sh
+islam space orchestrator run --pipeline plan.json --dry-run
+```
+
+</TabItem>
+</Tabs>
+
+[The plan file, field by field](/reference/plan-file/).

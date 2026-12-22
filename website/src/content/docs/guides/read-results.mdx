@@ -1,0 +1,78 @@
+---
+title: Read the results
+description: What the result card, the grade, the findings and the changes mean, and how to export them.
+---
+
+When a run ends, the app shows one card with what happened and what to do next.
+
+## The result card
+
+| It says | It means | What to do |
+|---|---|---|
+| **5 files were fixed** | Fixes are ready. Nothing is saved yet. | **See the changes**, then **Save to my folder** |
+| **Saved to your folder** | The fixes are in your folder. | Try your app. **Undo this save** if something is wrong. |
+| **Problems found** | There are problems, and nothing is fixed yet. The card says how many and where. | **Fix them** |
+| **Nothing had to be changed** | The agents proposed no change. | Nothing |
+| **Needs your review** | Something did not finish or did not pass. The card says why. | **See the results** |
+| **It could not finish** | The run stopped. The card says why. | **Try again** |
+
+## Findings, changes and checks
+
+- **Findings** are the problems, each with a file, a line and a level: high, medium or low. The app also calls the high ones *serious problems*.
+- **Proposed changes** shows the lines. Red lines are removed and green lines are added.
+- **Checks** shows whether the code can be read and whether your tests pass, before and after the changes.
+
+![Proposed changes: removed lines in red, added lines in green](../../../assets/shots/changes.jpg)
+
+Read the changes the way you would read a colleague's work. The agents can be wrong. Look closely at anything about money, sign-in or deleting data.
+
+## The grade
+
+The grade starts at 100. Each problem takes points away, and so does each failed check.
+
+- **PASS**: the grade is 80 or more, no serious problem is left, and no check failed.
+- **HOLD**: do not use this result yet. The reasons are listed under it.
+
+[How the grade is calculated](/reference/score/).
+
+:::note
+The grade counts what the automatic checks find. Problems that only the AI agents describe do not lower it. If you ran a check without repair and the agents described problems, the result is **HOLD**, whatever the grade is. Read their notes.
+:::
+
+## Go back to an earlier run
+
+Press <kbd>5</kbd> in the console, or open **Past runs** in the browser.
+
+![Past runs, with the date and the result of each one](../../../assets/shots/history.jpg)
+
+```sh
+islam space orchestrator history
+islam space orchestrator status RUN_ID
+```
+
+`status` without an ID shows the latest run. The first characters of an ID are enough if no other run starts the same way.
+
+## Share a result
+
+A report is one HTML file that opens anywhere, without the app. It starts with the result in plain words. Then it shows what the agents said, which problems are fixed or still there, each change, and the checks.
+
+![The first page of a report: 5 files were fixed, and the grade went from 25 to 100](../../../assets/shots/report.jpg)
+
+In the browser, press **Export report** on the **Overview** page. In a terminal:
+
+```sh
+islam space orchestrator report -o review.html
+```
+
+To get a PDF, open the report and press **Print / PDF**.
+
+A patch holds only the changes. You can apply it with Git:
+
+```sh
+islam space orchestrator patch -o fix.patch
+git apply fix.patch
+```
+
+:::caution
+A report contains parts of your source code. Check it before you send it to someone.
+:::

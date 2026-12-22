@@ -182,6 +182,13 @@ class Hosted:
         context = dict(approved_outputs=self.run.get("outputs",[]), criteria=self.run.get("criteria",""),
                        goal=self.run["goal"][:1200], feedback=feedback[:1200],
                        notes={k:v[:400] for k,v in prior.items()})
+        if self.run.get("rules"):
+            context["project_rules"] = dict(
+                instruction="The developer set these rules for this project. Every change must follow them. "
+                            "In a review, report code that breaks one of them.", rules=self.run["rules"])
+        if self.run.get("protected"):
+            context["protected_paths"] = dict(instruction="Never change or create anything in these paths.",
+                                              paths=self.run["protected"])
         warnings = [(x["path"],x["title"]) for x in self.run["findings"][:12]]
         context["warnings"] = warnings if wire_size(warnings) < 3500 else []
         if SECRET.search(encode(context)) or SENSITIVE.search(encode(context)):

@@ -109,7 +109,7 @@ def show_preview(preview: dict):
         console.print(Text.assemble((f'{check["status"].upper():<9}', style), check["name"]))
     if preview.get("gate"):
         gate = preview["gate"]
-        console.print(f"Quality {gate['after']}/100   Gate {'PASS' if gate['passed'] else 'HOLD'}")
+        console.print(f"Grade {gate['after']}/100   {'PASS' if gate['passed'] else 'HOLD'}")
     for blocker in preview.get("blockers", []):
         console.print(Text("BLOCKED  " + blocker, style="bold bright_red"))
     for note in preview.get("notes", []):
@@ -150,7 +150,8 @@ def link(folder: Annotated[str, typer.Argument(help="Absolute path of an existin
 
 @group.command()
 @guarded
-def status(project: str, json_output: bool = typer.Option(False, "--json")):
+def status(project: Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")],
+           json_output: bool = typer.Option(False, "--json", help="Print JSON instead of text.")):
     """Show whether the project is linked and in sync with its folder."""
     with engine() as worker:
         show_status(Workspace(worker.store).status(project), json_output)
@@ -158,7 +159,8 @@ def status(project: str, json_output: bool = typer.Option(False, "--json")):
 
 @group.command()
 @guarded
-def refresh(project: str, replace_snapshot: bool = typer.Option(False, "--replace-snapshot",
+def refresh(project: Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")],
+            replace_snapshot: bool = typer.Option(False, "--replace-snapshot",
                                                                help="Discard snapshot edits not on disk.")):
     """Rescan the folder after outside changes. Earlier runs and evidence are kept."""
     if replace_snapshot:
@@ -171,7 +173,8 @@ def refresh(project: str, replace_snapshot: bool = typer.Option(False, "--replac
 
 @group.command()
 @guarded
-def preview(run_id: str, json_output: bool = typer.Option(False, "--json")):
+def preview(run_id: Annotated[str, typer.Argument(help="Run ID or unique prefix.")],
+            json_output: bool = typer.Option(False, "--json", help="Print JSON instead of text.")):
     """Read-only. Verify the run in isolation and print the exact disk operations."""
     with engine() as worker:
         result = Workspace(worker.store).preview(run_id)
@@ -188,7 +191,8 @@ def preview(run_id: str, json_output: bool = typer.Option(False, "--json")):
 
 @group.command("apply")
 @guarded
-def apply_to_disk(run_id: str, preview_id: str = typer.Option(..., "--preview", help="ID printed by workspace preview.")):
+def apply_to_disk(run_id: Annotated[str, typer.Argument(help="Run ID or unique prefix.")],
+                  preview_id: str = typer.Option(..., "--preview", help="ID printed by workspace preview.")):
     """Write a previewed, verified run to the linked folder after a typed confirmation."""
     require_terminal()
     with engine() as worker:
@@ -207,7 +211,8 @@ def apply_to_disk(run_id: str, preview_id: str = typer.Option(..., "--preview", 
 
 @group.command()
 @guarded
-def history(project: str, json_output: bool = typer.Option(False, "--json")):
+def history(project: Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")],
+            json_output: bool = typer.Option(False, "--json", help="Print JSON instead of text.")):
     """List disk transactions for a linked project."""
     with engine() as worker:
         items = Workspace(worker.store).history(project)
@@ -227,7 +232,7 @@ def history(project: str, json_output: bool = typer.Option(False, "--json")):
 
 @group.command()
 @guarded
-def rollback(transaction_id: str,
+def rollback(transaction_id: Annotated[str, typer.Argument(help="Transaction ID printed by the write, or by history.")],
              dry_run: bool = typer.Option(False, "--dry-run", help="Create and print a rollback preview only."),
              preview_id: str = typer.Option("", "--preview", help="ID printed by --dry-run.")):
     """Undo the latest disk write. Refused if any target changed afterwards."""
@@ -252,7 +257,7 @@ def rollback(transaction_id: str,
 
 @group.command()
 @guarded
-def unlink(project: str):
+def unlink(project: Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")]):
     """Stop disk actions for this project. Files, snapshots and restore points are kept."""
     require_terminal()
     if not typer.confirm("Unlink this folder? Disk actions stop; nothing is deleted.", default=False):
@@ -263,7 +268,8 @@ def unlink(project: str):
 
 @group.command()
 @guarded
-def recover(project: str, resolve: bool = typer.Option(False, "--resolve",
+def recover(project: Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")],
+            resolve: bool = typer.Option(False, "--resolve",
                                                      help="Accept reviewed files that another program changed.")):
     """Undo an interrupted disk change. Files changed by other programs are kept and reported."""
     with engine() as worker:
@@ -349,7 +355,8 @@ def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds:
 
 @group.command()
 @guarded
-def deps(project: str, build: bool = typer.Option(False, "--build", help="Approve and build the test image.")):
+def deps(project: Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")],
+         build: bool = typer.Option(False, "--build", help="Approve and build the test image.")):
     """Show or build the Docker test environment for requirements.txt. Nothing installs on this computer."""
     with engine() as worker:
         files = worker.store.project(project)["files"]

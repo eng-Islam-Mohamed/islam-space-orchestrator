@@ -1,0 +1,74 @@
+---
+title: Check security
+description: Look for security holes, understand what the check covers, and what to do with the findings.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+The security check looks for ways someone could break into your app or steal data. It only reports. It does not change your code.
+
+## Start
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Press <kbd>1</kbd>, choose **Check security**, then **Start analysis**.
+
+</TabItem>
+<TabItem label="Browser">
+
+Press **Start analysis**, choose **Check security**, then start.
+
+</TabItem>
+<TabItem label="Command">
+
+```sh
+islam space orchestrator run --repo ./my-project --workflow security --model
+```
+
+</TabItem>
+</Tabs>
+
+## What it finds
+
+This is what the AI security agent reported on a small Python shop with planted holes:
+
+| Where | Problem |
+|---|---|
+| `shop/database.py` lines 11, 17, 22 | Text from a visitor goes straight into a database query (SQL injection) |
+| `shop/files.py` line 10 | A customer's file name can point outside the invoice folder |
+| `shop/files.py` line 15 | A customer's name can run commands on the server |
+| `shop/files.py` line 20 | A browser cookie can run code on the server |
+| `shop/files.py` line 25 | `eval` runs what a customer types |
+| `shop/auth.py` line 5 | The admin password is written in the code |
+| `shop/auth.py` line 11 | Passwords are stored in a weak form |
+| `shop/auth.py` line 27 | An unknown user is let in |
+| `shop/auth.py` line 33 | Sign-in tokens can be guessed |
+
+## What the free check finds
+
+Without AI, the check looks for four known patterns:
+
+- `eval` and `exec`
+- commands run through a shell (`shell=True`)
+- text that looks like a password, key or token in the code
+- risky text functions in C, such as `strcpy`
+
+On the same shop, it finds two of the eleven places above. It is quick and free, but it does not understand what your code does.
+
+## Fix what it found
+
+Press **Fix them** on the result card, or run the full repair:
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model
+```
+
+Then [read every change](/guides/read-results/) before you save it.
+
+:::caution[What this check cannot tell you]
+No finding does not mean no problem. The check reads source code: it does not attack your running app, and it does not check your server, your network or the known problems of the packages you use. For an app that handles money or personal data, also ask a security specialist.
+:::
+
+:::note[A password was in your code?]
+Removing it is not enough, because it may be in your Git history. Change that password as well.
+:::

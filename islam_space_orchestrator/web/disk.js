@@ -61,10 +61,10 @@ function previewBody(p) {
     <div class="scroll"><table class="disk-table"><thead><tr><th>Action</th><th>Path</th><th>Added</th><th>Removed</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${p.operations.map(diffBlock).join("")}
     ${checks?`<h3>Checks on these exact files</h3><ul class="disk-checks">${checks}</ul>`:""}
-    ${p.gate?`<p class="mono">Quality ${esc(p.gate.after)}/100 · Gate ${p.gate.passed?"PASS":"HOLD"} · ${p.functional?"Isolated test suite":"Syntax checks only"}</p>`:""}
+    ${p.gate?`<p class="mono">Grade ${esc(p.gate.after)}/100 · ${p.gate.passed?"PASS":"HOLD"} · ${p.functional?"Isolated test suite":"Syntax checks only"}</p>`:""}
     ${p.blockers.length?`<div class="disk-blockers" role="alert"><strong>Saving is blocked</strong><ul>${p.blockers.map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`:""}
     ${(p.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join("")}
-    <p class="note">Preview ${esc(p.id)} expires at ${esc(new Date(p.expires).toLocaleTimeString())}. Nothing on disk has changed.</p></div>`;
+    <p class="note">Preview ${esc(p.id)} expires at ${esc(clock(p.expires))}. Nothing on disk has changed.</p></div>`;
 }
 
 function confirmForm(p) {
@@ -115,7 +115,7 @@ async function historyDialog() {
   const items=await api("/workspace/projects/"+state.projectId+"/history");
   const latest=items.find(item=>item.status==="committed");
   modal("Saves to your folder","Every save can be undone, starting from the newest.",`<div class="row-list">${items.map(item=>`
-    <div class="row"><div><h3 class="mono">${esc(item.id)} · ${esc(item.kind)}</h3><p>${esc(new Date(item.created).toLocaleString())} · ${item.files.length} file${item.files.length===1?"":"s"}${item.rolled_back?" · undone":""}</p></div>
+    <div class="row"><div><h3 class="mono">${esc(item.id)} · ${esc(item.kind)}</h3><p>${esc(dated(item.created))} · ${item.files.length} file${item.files.length===1?"":"s"}${item.rolled_back?" · undone":""}</p></div>
     <div>${badge(item.status)}${item===latest&&item.kind==="write"&&!item.rolled_back?button("disk-rollback-preview","Undo","history","quiet",`data-value="${esc(item.id)}"`):""}</div></div>`).join("")||empty("Nothing has been saved yet.")}</div>`);
 }
 

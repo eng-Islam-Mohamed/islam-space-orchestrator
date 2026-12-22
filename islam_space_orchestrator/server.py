@@ -117,19 +117,22 @@ def lock():
 
 
 @server.command()
-def start(port: int = typer.Option(9000, min=1024, max=65535)):
+def start(port: int = typer.Option(9000, min=1024, max=65535, help="Port on this computer.")):
+    """Start the dashboard in the background."""
     with lock():
         launch(port)
 
 
 @server.command()
 def stop():
+    """Stop the background dashboard."""
     with lock():
         halt()
 
 
 @server.command()
 def restart():
+    """Stop, then start again on the same port."""
     with lock():
         port = current().get("port", 9000)
         halt()
@@ -138,12 +141,14 @@ def restart():
 
 @server.command()
 def status():
+    """Show whether the dashboard is running, and its address."""
     cfg = current()
     typer.echo(f"Running on http://127.0.0.1:{cfg['port']}" if probe(cfg) else "Stopped")
 
 
 @server.command()
-def logs(lines: int = typer.Option(30,min=1,max=500)):
+def logs(lines: int = typer.Option(30, min=1, max=500, help="Number of lines to show.")):
+    """Show the latest messages of the background dashboard."""
     path = directory() / "server.log"
     if not path.exists():
         typer.echo("No service log yet.")

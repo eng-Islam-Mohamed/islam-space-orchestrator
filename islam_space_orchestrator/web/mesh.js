@@ -135,9 +135,10 @@ function meshLayout() {
   const {w, h} = mesh;
   const small = w < 760;
   const eye = {x:w / 2, y:h * (small ? .42 : .45), r:Math.min(w * (small ? .13 : .085), h * .15)};
-  const hex = small ? 22 : 31;
   const lx = small ? 52 : Math.max(110, w * .13), rx = w - lx;
   const top = h * .14, bottom = h - 150;
+  // Four agents share the height. Each needs room for its ring above and two lines of text below.
+  const hex = small ? 22 : Math.max(22, Math.min(31, ((bottom - top) / 3 - 58) / 2));
   const nodes = {};
   MESH_AGENTS.forEach(agent => {
     const list = MESH_AGENTS.filter(a => a.side === agent.side);
@@ -257,6 +258,7 @@ function meshDraw(stamp) {
   }
   // Real messages from the run travel their route with a label.
   mesh.packets = mesh.packets.filter(p => now - p.born < 3200);
+  const labels = [];
   for (const packet of mesh.packets) {
     const progress = (now - packet.born) / 2600;
     const paths = meshRoute(layout, packet.from, packet.to);
@@ -269,7 +271,17 @@ function meshDraw(stamp) {
     meshOrb(ctx, point, MESH_GOLD, 5);
     ctx.font = "600 11px ui-monospace, Consolas, monospace";
     ctx.fillStyle = "rgba(255,205,98,.92)";
-    ctx.fillText(packet.label.slice(0, 34), point.x + 10, point.y - 10);
+    const text = packet.label.slice(0, 34), width = ctx.measureText(text).width;
+    // Labels stay inside the picture. Messages that travel together are stacked, not written over each other.
+    // On the right half they are written before the message, so they do not cover the agent it goes to,
+    // unless the eye is there.
+    const before = point.x - width - 12, eye = layout.eye;
+    const clear = point.x > w * .6 && (before > eye.x + eye.r * 1.35 || Math.abs(point.y - eye.y) > eye.r);
+    const x = Math.max(8, Math.min(clear ? before : point.x + 10, w - width - 12));
+    let y = point.y - 10;
+    while (labels.some(l => Math.abs(l.y - y) < 15 && x < l.x + l.width + 8 && l.x < x + width + 8)) y -= 15;
+    labels.push({x, y, width});
+    ctx.fillText(text, x, y);
   }
 
   // The eye follows the agents at work, or the pointer when nothing runs.
@@ -536,12 +548,17 @@ function meshHud(ctx, w, h, run, t, now, live) {
   ctx.fillStyle = MESH_BONE;
   const label = live ? "// LIVE" : "// " + String(run?.status || "idle").replace("_", " ").toUpperCase();
   ctx.fillText(label, 124, 26);
-  if (live && Math.floor(t * 2) % 2) { ctx.fillStyle = MESH_RED; ctx.fillText("● REC", 124 + ctx.measureText(label).width + 12, 26); }
+  const start = 124 + ctx.measureText(label).width + 12;
+  if (live && Math.floor(t * 2) % 2) { ctx.fillStyle = MESH_RED; ctx.fillText("● REC", start, 26); }
   if (run && run.ai_cost != null) {
     ctx.textAlign = "right";
     ctx.fillStyle = live ? MESH_EMBER : "rgba(239,230,216,.55)";
     const elapsed = (run.metrics?.elapsed_ms ?? (now - Date.parse(run.created))) / 1000;
-    ctx.fillText(`CALLS ${run.model_calls}  ·  TOKENS ${run.ai_tokens}  ·  USD ${Number(run.ai_cost).toFixed(4)}  ·  T+${elapsed.toFixed(0)}s`, w - 18, 26);
+    const cost = `USD ${Number(run.ai_cost).toFixed(4)}`, time = `T+${elapsed.toFixed(0)}s`;
+    const room = w - 30 - start - (live ? ctx.measureText("● REC").width : 0);
+    // A narrow screen gets the longest line that does not touch the title.
+    const line = [`CALLS ${run.model_calls}  ·  TOKENS ${run.ai_tokens}  ·  ${cost}  ·  ${time}`, `${cost}  ·  ${time}`, time].find(text => ctx.measureText(text).width < room);
+    if (line) ctx.fillText(line, w - 18, 26);
     ctx.textAlign = "left";
   }
   ctx.strokeStyle = "rgba(255,42,61,.45)";
@@ -559,7 +576,7 @@ function meshHud(ctx, w, h, run, t, now, live) {
       const shown = Math.floor(body.length * age / 1400);
       body = body.slice(0, shown) + body.slice(shown).split("").map((_, k) => MESH_NOISE[(k * 5 + Math.floor(t * 40)) % MESH_NOISE.length]).join("");
     }
-    const time = new Date(entry.at).toLocaleTimeString([], {hour12:false});
+    const time = clock(entry.at);
     const head = entry.from === entry.to ? "" : `${MESH_NAMES[entry.from]} ⟶ ${MESH_NAMES[entry.to]}  `;
     ctx.globalAlpha = i === 0 ? 1 : .45 - i * .1;
     ctx.fillStyle = MESH_RED; ctx.fillRect(18, y - 10, 2, 13);

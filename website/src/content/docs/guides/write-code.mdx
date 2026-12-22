@@ -1,0 +1,28 @@
+---
+title: Write code in the app
+description: Write or edit code inside the app and check it right away.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+You can write new code or edit the working copy without leaving the app. It is handy for trying a small piece of code.
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Press <kbd>7</kbd>. Type or paste your code, and give the file a name with the right ending, such as `price.py`. Press <kbd>F5</kbd> to check it.
+
+</TabItem>
+<TabItem label="Browser">
+
+Open **Write code**. Choose a file on the left or press **Add file**, make your changes, and press **Save revision**. Then press **Start analysis**.
+
+![The Write code page with the project's files and an editor](../../../assets/shots/write-code.jpg)
+
+**New workspace** starts an empty project.
+
+</TabItem>
+</Tabs>
+
+:::note
+Your edits change the copy inside the app, not your folder. After you edit the copy of a linked folder, the app says **Snapshot edited**, and saving to the folder stops until you read the folder again. For larger edits, use your own editor and then read the folder again.
+:::

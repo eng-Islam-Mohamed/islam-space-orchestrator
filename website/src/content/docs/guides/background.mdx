@@ -1,0 +1,39 @@
+---
+title: Keep the dashboard running
+description: Run the browser version in the background or in Docker.
+---
+
+`islam space orchestrator --web` stops when you close its terminal. You can also keep the dashboard running in the background.
+
+## In the background
+
+```sh
+islam server start
+```
+
+Then open `http://127.0.0.1:9000`. To choose another port, add `--port 9100`.
+
+```sh
+islam server status
+islam server logs
+islam server restart
+islam server stop
+```
+
+It stops when you turn off the computer, and does not start again by itself.
+
+The dashboard answers only to your own computer. It has no password of its own, so do not open it to a network with a proxy or a tunnel.
+
+## In Docker
+
+The repository has a ready Docker setup:
+
+```sh
+git clone https://github.com/eng-Islam-Mohamed/islam-space-orchestrator.git
+cd islam-space-orchestrator
+docker compose up -d --build
+```
+
+Open `http://127.0.0.1:9000`. To stop it, run `docker compose down`. Your projects are kept in a Docker volume.
+
+In Docker, the app is separated from your computer. It can open uploaded files, ZIP files, Git links and code that you write in the app. It cannot open your folders, save to them, use AI, or run your tests in Docker. For those, install the app [the normal way](/start/install/).

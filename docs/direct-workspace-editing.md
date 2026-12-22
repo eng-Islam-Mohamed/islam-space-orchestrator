@@ -6,7 +6,7 @@ Version 0.4.0 adds an opt-in way to write a reviewed, verified run back to the l
 
 1. **Link** an existing local folder. This takes a fresh snapshot, records raw-byte hashes, the folder identity, BOM and line endings. It never writes.
 2. **Run** an analysis or approve a mission on the linked project as usual.
-3. **Preview**. The service checks the folder against its manifest, rebuilds the candidate from the run's approved diff, runs syntax checks, the quality gate and the isolated test suite on that exact candidate, and returns a short-lived preview. Nothing on disk changes.
+3. **Preview**. The service checks the folder against its manifest, rebuilds the candidate from the run's approved diff, runs syntax checks, the quality gate and the isolated test suite on that exact candidate, and returns a short-lived preview. A failed check, a new high severity finding, or a grade that gets worse and ends under 80 blocks the write. High severity findings that were already in the folder do not: the preview names them. Nothing on disk changes.
 4. **Write** after a second, separate confirmation that names the folder and file count. Every target is backed up first, each file is staged, flushed and replaced individually, every final hash is verified, and only then does the snapshot advance.
 5. **Roll back** the latest write with its own preview and confirmation. Files the write created are removed only while unchanged, and folders only while empty.
 
@@ -60,10 +60,10 @@ When `requirements.txt` lists packages, the default `python:3.12-slim` test imag
 ## What is protected
 
 - Only explicitly linked, existing local folders. Drive roots, the home folder or anything containing it, system folders, network shares, junctions, symbolic links, aliased paths and the application's own state folder are refused.
-- Only source and test files in Python, JavaScript, TypeScript, Java and C can be created or modified. Hidden folders, `.github`, `.vscode`, `node_modules`, migrations, `setup.py`, `conftest.py`, `manage.py`, configuration and documentation are never written. Deletions, renames and binary edits are not supported.
+- Only source and test files in a [supported language](../website/src/content/docs/reference/languages.md), including CSS and HTML, can be created or modified. Hidden folders, `.github`, `.vscode`, `node_modules`, migrations, `setup.py`, `conftest.py`, `manage.py`, configuration and documentation are never written. Deletions, renames and binary edits are not supported.
 - Every path component is rechecked without following links right before each write. Hard-linked targets, case-only collisions, non-NFC names, device names and alternate data streams are refused.
 - New files are created with no-clobber semantics. A file that appeared after the preview is never overwritten.
-- A preview is bound to the profile, link, folder manifest, project revision, run, active Memory rules and exact candidate bytes. It expires after 10 minutes and can be used once. Repeating a submission returns the original transaction.
+- A preview is bound to the profile, link, folder manifest, project revision, run, active project rules and exact candidate bytes. It expires after 10 minutes and can be used once. Repeating a submission returns the original transaction.
 - Disk operations are serialized per drive with a cross-process lock shared by all profiles.
 - UTF-8 BOM, CRLF or LF, and executable bits are preserved. Files with mixed line endings are refused.
 
@@ -87,7 +87,7 @@ Transaction states: `prepared → writing → verifying → committed`. Any fail
 
 ## Verification status
 
-Verified on Windows 11 with Python 3.12 and 3.13: 113 automated tests (78 existing and 35 new). Hosted AI and the Docker runner are mocked in the automated tests.
+This section records the checks of version 0.4.0, which introduced the feature. Verified on Windows 11 with Python 3.12 and 3.13: 113 automated tests (78 existing and 35 new). Hosted AI and the Docker runner are mocked in the automated tests.
 
 An end-to-end run on a real project (a Python and Next.js monorepo with tests in `*/tests/`) used a live hosted mission (6 requests, USD 0.0035) and Docker Desktop 4.103 with the WSL2 engine:
 

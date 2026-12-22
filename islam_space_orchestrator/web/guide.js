@@ -92,9 +92,9 @@ function nextStep(run) {
       :folder==="recovery_required"?button("disk-recover","Recover interrupted change","alert","primary"):button("run","Start analysis","play","primary")));
     return card("good",title,`Look at ${count===1?"it":"them"}, then save to your folder.`,see+button("disk-preview","Save to my folder","check","primary"));
   }
-  if (run.status==="completed") return card("good","Nothing had to be changed",run.findings.length?`${run.findings.length} thing${run.findings.length===1?"":"s"} may still deserve a look.`:"Your code passed the checks.",
+  if (run.status==="completed"&&!run.explained) return card("good","Nothing had to be changed",run.findings.length?`${run.findings.length} small thing${run.findings.length===1?"":"s"} may still deserve a look.`:"Your code passed the checks.",
     button("see-findings","See the results","search"));
-  if (run.status==="needs_review") {
+  if (["completed","needs_review"].includes(run.status)) {
     const found=run.explained||{title:"Needs your review",detail:"Some checks did not pass."};
     return card("warn",found.title,found.detail.replace(/[.]?$/,"."),button("see-findings","See the results","search",found.fixable?"":"primary")
       +(found.fixable?button("run","Fix them","play","primary"):""));

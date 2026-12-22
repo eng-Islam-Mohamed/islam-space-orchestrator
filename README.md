@@ -4,9 +4,11 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
 
-## Engineering Studio 0.7.0
+**[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)**
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.0/docs/direct-workspace-editing.md).
+## Engineering Studio 0.7.1
+
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.1/docs/direct-workspace-editing.md).
 
 Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 
@@ -56,7 +58,7 @@ islam space orchestrator gate --min-score 90
 islam space orchestrator report --html -o review.html
 ```
 
-The standalone report includes code and may include sensitive content. Review before sharing. Open it offline and choose Print / PDF. A gate returns 2 on hold. It checks the proposed snapshot and requires a successful check, no high severity findings, no failed or blocked checks, and a passing suite if requested. Scores deduct 20/7/2 per high/medium/low finding and 15 per failed check. A CLI threshold override applies only to that invocation. Historical runs without full snapshots require another scan. The default threshold is 80. The gate is advisory in the UI.
+The standalone report includes code and may include sensitive content. Review before sharing. Open it offline and choose Print / PDF. It starts with the result in plain words, then lists what the agents said, which problems are fixed or still there, the changes and the checks. A gate returns 2 on hold. It checks the proposed snapshot and requires a successful check, no high severity findings, no failed or blocked checks, and a passing suite if requested. A run that only checks is also on hold when the AI agents describe problems. The grade deducts 20/7/2 per high/medium/low finding and 15 per failed check. A CLI threshold override applies only to that invocation. Historical runs without full snapshots require another scan. The default threshold is 80. The gate is advisory in the UI.
 
 ## Local dashboard service
 
@@ -112,10 +114,19 @@ The console uses [Textual](https://github.com/Textualize/textual), CLI reports u
 ## Workflows and evidence
 
 - Import a local file or directory, several uploaded files, a ZIP, or an HTTPS Git repository with an optional branch or tag. Write code creates and edits multi-file workspace snapshots.
-- Static review recognizes Python, Java, JavaScript, TypeScript, and C. Reported security and performance findings are heuristic review leads. Project map resolves supported local imports and includes dependency-cycle checks.
+- Static review reads Python, Java, JavaScript, TypeScript, C, C++, C#, Dart, Go, Kotlin, PHP, Ruby, Rust, Scala, Swift, Vue, Svelte, HTML and CSS. Syntax checks cover Python, JavaScript, TypeScript and JSON. Reported security and performance findings are heuristic review leads. Project map resolves supported local imports and includes dependency-cycle checks.
 - Local repair can iterate on a narrow, mechanically identifiable Python missing-colon syntax error. The offline test generator creates a Python syntax smoke suite. The optional hosted model can propose broader code and test changes.
 - The engine records before/after syntax and isolated suite results. Review, export a unified patch, apply it to the workspace snapshot, or roll back the latest applied revision. Imported originals are read-only.
 - Browser and terminal views share a local SQLite ledger. The app binds to loopback.
+
+## Project rules
+
+Rules are sent to every agent of an AI run. Protected files are read but never changed: a proposal for one is dropped, and the other fixes are kept.
+
+```powershell
+islam space orchestrator memory PROJECT_ID --action add --text "Keep every price in EUR"
+islam space orchestrator memory PROJECT_ID --action add --kind protect --text payments/
+```
 
 ## Direct workspace editing
 
@@ -147,7 +158,7 @@ islam space orchestrator run --repo ./example --model
 islam space orchestrator logout
 ```
 
-Turn AI off or on in Settings (press 6 in the terminal). When it is on, selected source, file names, goals, review notes and verification feedback are sent through the Supabase gateway to external AI services. Review inputs for secrets first. Automatic filters are incomplete. Local run history includes model output. Treat patches as untrusted and review before applying.
+Turn AI off or on in Settings (press 6 in the terminal). When it is on, selected source, file names, goals, project rules, review notes and verification feedback are sent through the Supabase gateway to external AI services. Review inputs for secrets first. Automatic filters are incomplete. Local run history includes model output. Treat patches as untrusted and review before applying.
 
 ## Operator controls
 
@@ -178,8 +189,9 @@ Use a private terminal for invite, create-user and rotate. The create-user comma
 
 - The Edge Function validates high-entropy bearer tokens against SHA-256 fingerprints via a service-only invoker RPC. No provider or database service key belongs in the package. The private schema denies direct client access. The admin fingerprint is provisioned separately from migrations. Retain the local Windows credential store or re-provision a new fingerprint through the project owner.
 - Jobs run locally. A repair uses up to seven roles and two verification retries. Each stage has one slot per job. Review notes are advisory. The test generator proposes new files only. Docker execution is separate. Routing stays on the private server.
-- A short database lock serializes admissions and settlement for this small deployment. Each accepted job counts once per UTC day, even on provider failure. A stage reserves USD 0.0055 before inference. Price limits per million tokens are USD 0.04 input and USD 0.22 output with a 16,384 output cap. Invalid or missing receipts leave the full hold against that day's allowance. A held call blocks another call by that user for 150 seconds. Prices or provider availability may change. Set a separate hard limit on the provider key.
+- A short database lock serializes admissions and settlement for this small deployment. Each accepted job counts once per UTC day, even on provider failure. A stage reserves USD 0.0055 before inference. Price limits per million tokens are USD 0.04 input and USD 0.22 output and the output of a call is capped so that it never costs more than its reservation. Invalid or missing receipts leave the full hold against that day's allowance. A held call blocks another call by that user for 150 seconds. Prices or provider availability may change. Set a separate hard limit on the provider key.
 - Budget and quota changes apply on the next admission. Existing jobs can finish within the budget when a positive quota is lowered. Set quota zero or ban to block new calls. The ledger records actions, request stages, costs and timestamps, not prompts. Inspect held requests before manually reconciling with the provider.
+
 ## Verify locally
 
 ```powershell

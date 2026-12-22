@@ -71,6 +71,9 @@ def remember(store, pid, op="list", text="", key="", kind="rule", expires=""):
                     expires=expires,
                     revision=(old or {}).get("revision", 0) + 1,
                 )
+            others = [i for i in items if i["id"] != item["id"]]
+            if sum(map(len, guidance([*others, item])["rules"])) > RULE_SPACE:
+                raise ValueError(f"The rules of one project can hold {RULE_SPACE:,} characters together. Remove or shorten a rule first.")
             db.execute(
                 "insert or replace into journal values(?,?,?,?)",
                 (pid, "memory", item["id"], json.dumps(item)),
@@ -86,14 +89,26 @@ def active(items):
     ]
 
 
+RULE_SPACE = 3000  # Characters of rules that fit in every AI request next to the source.
+
+
+def guidance(items):
+    """What the agents get from the project's rules: instructions to follow and paths they must leave alone."""
+    current = active(items)
+    return {"rules": [i["text"] for i in current if i["kind"] in ("rule", "suggestion")],
+            "protected": [i["text"] for i in current if i["kind"] == "protect"]}
+
+
+def guarded(path, protected):
+    """True when this path is a protected file, or is inside a protected folder."""
+    name = path.casefold()
+    return any(name == item.casefold() or name.startswith(item.casefold() + "/") for item in protected)
+
+
 def protect(db, pid, paths):
-    for i in active(records(db, pid, "memory")):
-        if i["kind"] == "protect" and any(
-            p.casefold() == i["text"].casefold()
-            or p.casefold().startswith(i["text"].casefold() + "/")
-            for p in paths
-        ):
-            raise Conflict("Protected path. Review the memory rule before changing it.")
+    protected = guidance(records(db, pid, "memory"))["protected"]
+    if blocked := next((p for p in paths if guarded(p, protected)), None):
+        raise Conflict(f"Protected path: {blocked}. Remove its protection in Project rules before changing it.")
 
 
 def propose(store, pid, goal, hosted=False):

@@ -278,14 +278,22 @@ class Workspace:
         candidate = {**record["files"], **{c["path"]: c["after"] for c in run["changes"]}}
         checks = self.verifier(candidate, True)
         suite = [name for name, _, _ in runners.available_checks(candidate)]
-        gate = quality.evaluate({"status": "completed", "tests_requested": bool(suite),
-                                 "checks": {"before": run["checks"]["before"], "after": checks},
-                                 "snapshots": {"before": quality.inspect_snapshot(record["files"]),
-                                               "after": quality.inspect_snapshot(candidate)}})
-        blockers = list(gate["reasons"])
+        snapshots = {"before": quality.inspect_snapshot(record["files"]), "after": quality.inspect_snapshot(candidate)}
+        gate = quality.evaluate({"status": "completed", "tests_requested": bool(suite), "snapshots": snapshots,
+                                 "checks": {"before": run["checks"]["before"], "after": checks}})
+        # Problems that were already in the folder never stop an improvement. New ones and a lower grade do.
+        blockers = [r for r in gate["reasons"] if r != quality.SERIOUS and not r.startswith(quality.LOW)]
+        added, old = quality.added(snapshots["before"], snapshots["after"])
+        if added:
+            blockers.append(f"The changes add {quality.count(added, 'serious problem')} to your code.")
+        elif gate["after"] < min(gate["before"], gate["minimum"]):
+            blockers.append(f"The grade would go down from {gate['before']} to {gate['after']}.")
         if suite and not all(any(c["name"] == name and c["status"] == "passed" for c in checks) for name in suite):
             blockers.append("The project's isolated test suite did not pass. Docker must be available.")
         notes = [UNSAVED]
+        if old:
+            notes.append(f"{quality.count(old, 'serious problem')} {'was' if old == 1 else 'were'} already in your code. "
+                         f"These changes do not fix {'it' if old == 1 else 'them'}.")
         if not suite:
             notes.append("No supported test suite was found. Only syntax checks ran; they are not a functional test.")
         try:

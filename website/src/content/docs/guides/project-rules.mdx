@@ -1,0 +1,64 @@
+---
+title: Project rules
+description: Give the AI agents rules to follow in every run, and protect files that they must never change.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Rules belong to one project. You write them once, and every AI run follows them.
+
+| Kind | What it does |
+|---|---|
+| **Rule to follow** | An instruction for the agents, such as "Keep every price in EUR". They get it in every AI run. |
+| **File or folder to protect** | No run changes this file, and no save can write to it. |
+| **Suggestion** | An idea. The agents do not get it until you press **Use as a rule**. |
+| **Note for yourself** | A reminder. The agents never get it. |
+
+## Add a rule
+
+<Tabs syncKey="where">
+<TabItem label="Browser">
+
+1. Open **Project rules**.
+2. Choose the kind, and write the rule. To protect something, type the path of the file or folder.
+3. Press **Save rule**.
+
+![The Project rules page, with one rule and one protected file](../../../assets/shots/rules.jpg)
+
+</TabItem>
+<TabItem label="Command">
+
+```sh
+islam space orchestrator memory PROJECT_ID --action add --text "Keep every price in EUR"
+islam space orchestrator memory PROJECT_ID --action add --kind protect --text payments/
+```
+
+To list the rules, and to delete one:
+
+```sh
+islam space orchestrator memory PROJECT_ID
+islam space orchestrator memory PROJECT_ID --action forget --key ENTRY_ID
+```
+
+</TabItem>
+</Tabs>
+
+## Protect a file
+
+Protect files that should never change without you, such as payment code. The agents still read a protected file, because they need it to understand the rest. If one of them proposes a change to it, the app leaves that change out, says so in the activity list, and keeps the other fixes.
+
+If you protect a file after a run already changed it, saving that run is refused with **Protected path**. Start a new run, or remove the protection.
+
+## Rule or goal?
+
+- Use a **rule** for what is always true in this project.
+- Use the [goal](/guides/fix-problems/#tell-them-what-matters) for what you want in one run.
+
+The agents are told to follow your rules, but an AI can still miss one. Protection is different: the app itself enforces it.
+
+## Good to know
+
+- One entry holds up to 400 characters, and all rules of a project hold up to 3,000 characters together.
+- Do not put passwords in a rule. It is sent to the AI.
+- **Stop using it after** ends a rule at the end of that day. In a command, use `--expires` with a date and a time zone, for example `2027-01-31T00:00:00+00:00`.
+- If you change a rule after a preview, make a new preview.
+- The free local check does not use AI, so it only respects protected files.

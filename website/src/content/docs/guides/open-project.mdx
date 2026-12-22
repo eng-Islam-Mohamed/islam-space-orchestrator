@@ -1,0 +1,77 @@
+---
+title: Open a project
+description: Open a folder, files, a ZIP or a Git link, and know which files are left out.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Opening a project makes a working copy inside the app. The original is only read.
+
+## Open it
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Press <kbd>3</kbd> and paste one of these:
+
+- the path of a folder or a single source file
+- the path of a ZIP file
+- an HTTPS Git link
+
+A folder opened this way is linked, so you can [save fixes back to it](/guides/save-fixes/).
+
+</TabItem>
+<TabItem label="Browser">
+
+Press **Open project** and choose a source: **Folder**, **Files**, **Git link**, **ZIP** or **Write code**.
+
+![The Open project window with its five sources](../../../assets/shots/import.jpg)
+
+**Folder** opens a copy. To save fixes back later, press **open it with saving** in the same window and follow [these steps](/guides/save-fixes/).
+
+</TabItem>
+<TabItem label="Command">
+
+```sh
+islam space orchestrator run --repo ./my-project
+islam space orchestrator run --repo ./my-project.zip
+islam space orchestrator run --repo https://github.com/org/app.git --ref main
+```
+
+Each command opens the project and checks it. To check it again later, use its ID:
+
+```sh
+islam space orchestrator projects
+islam space orchestrator run --project PROJECT_ID
+```
+
+</TabItem>
+</Tabs>
+
+## Which kind did I open?
+
+| Source | Can save back to it? |
+|---|---|
+| A linked folder | Yes, after you approve |
+| A folder opened as a copy, files, a ZIP or a Git link | No. You can export the fixes as a patch. |
+
+## What is left out
+
+Some files never enter the working copy:
+
+- **Secrets:** `.env` files, `credentials.json`, `secrets.json`, `token.json`, client secrets, service account files and SSH keys.
+- **Downloaded or built code:** `node_modules`, `.venv`, `dist`, `build`, `target`, `vendor`, `.next` and similar folders, and minified files such as `app.min.js`.
+- **Other file types:** images, videos, databases and documents. See the [supported languages](/reference/languages/).
+
+:::caution
+The app recognises secret files by their names. A password written inside a normal source file is still part of the copy. With AI on, a file that looks like it holds a password or key is not sent, but this check can miss some. Remove secrets from your code first.
+:::
+
+## Your code changed since then?
+
+The working copy does not follow your folder. For a linked folder, read it again:
+
+```sh
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+In the browser this is **Read the folder again**. For any other source, open the project again.

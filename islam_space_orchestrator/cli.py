@@ -44,6 +44,9 @@ from .workspace_cli import group as disk_group  # noqa: E402
 
 orchestrator.add_typer(disk_group, name="workspace")
 
+ProjectID = Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")]
+RunID = Annotated[str, typer.Argument(help="Run ID or unique prefix.")]
+
 TONE = {"completed": "bright_green", "passed": "bright_green", "failed": "bright_red",
         "needs_review": "bright_yellow", "blocked": "bright_yellow", "running": "bright_cyan",
         "queued": "bright_cyan", "skipped": "bright_black", "cancelled": "bright_red"}
@@ -138,7 +141,7 @@ def show_report(out: Console, run: dict):
         out.print(Text("  ·  ".join(k+" "+v for k,v in run["nodes"].items())))
     if run.get("quality"):
         gate = run["quality"]
-        out.print(f"Quality {gate['after']}/100   Gate {'PASS' if gate['passed'] else 'HOLD'}   " + ", ".join(gate["reasons"]))
+        out.print(f"Grade {gate['after']}/100   {'PASS' if gate['passed'] else 'HOLD'}   " + ", ".join(gate["reasons"]))
     if "ai_cost" in run:
         out.print(f"Hosted AI | {run['model_calls']} calls | {run['ai_tokens']} tokens | USD {run['ai_cost']:.8f}")
         for stage, note in run["ai_notes"].items():
@@ -171,11 +174,11 @@ def select_run(engine: Engine, identifier: str | None) -> dict:
 @orchestrator.callback()
 def launch(
     ctx: typer.Context,
-    web: Annotated[bool, typer.Option("--web", help="Open the browser dashboard.")] = False,
-    no_browser: Annotated[bool, typer.Option("--no-browser", help="Print the dashboard URL.")] = False,
-    port: Annotated[int, typer.Option(min=0, max=65535, help="Loopback port, or 0 for automatic.")] = 0,
-    project_path: Annotated[str | None, typer.Option("--import", help="Import a source at startup.")] = None,
-    text_art: Annotated[bool, typer.Option("--text-art", help="Use text for the terminal banner and pipeline.")] = False,
+    web: Annotated[bool, typer.Option("--web", help="Open the dashboard in the browser instead of the console.")] = False,
+    no_browser: Annotated[bool, typer.Option("--no-browser", help="With --web, print the dashboard address without opening a browser.")] = False,
+    port: Annotated[int, typer.Option(min=0, max=65535, help="Port for the dashboard on this computer, or 0 to choose one automatically.")] = 0,
+    project_path: Annotated[str | None, typer.Option("--import", help="Open this folder, file, ZIP or HTTPS Git URL at startup.")] = None,
+    text_art: Annotated[bool, typer.Option("--text-art", help="Use text in place of pictures in the console.")] = False,
     result: Annotated[str | None, typer.Option("--result", help="Open a saved run by ID in the terminal or web dashboard.")] = None,
     no_motion: Annotated[bool, typer.Option("--no-motion", help="Skip the terminal intro and animations.")] = False,
 ):
@@ -220,17 +223,17 @@ def run_command(
     repo: Annotated[str | None, typer.Option("--repo", "-r", help="Local folder, source file, ZIP, or HTTPS Git URL.")] = None,
     project: Annotated[str | None, typer.Option(help="ID of an existing workspace project.")] = None,
     ref: Annotated[str, typer.Option(help="Branch or tag for an HTTPS Git URL.")] = "",
-    workflow: Annotated[str | None, typer.Option(help="repair, review, security, performance, tests, or architecture.")] = None,
-    all_agents: bool = typer.Option(False,"--all",help="Full repair workflow. Hosted AI still requires --model."),
-    agents: str = typer.Option("",help="Comma-separated review,security,performance,architecture,repair,tests,judge."),
-    pipeline: Path | None = typer.Option(None,exists=True,dir_okay=False,help="Versioned JSON plan."),
-    dry_run: bool = typer.Option(False,"--dry-run",help="Validate and print plan without importing or running."),
-    goal: Annotated[str, typer.Option(help="Goal passed through to the selected workflow.")] = "",
-    full: Annotated[bool, typer.Option("--full", help="Request isolated Docker verification.")] = False,
-    model: Annotated[bool, typer.Option("--model", help="Send eligible source in paid batches to hosted AI using your access token.")] = False,
-    gate: Annotated[bool, typer.Option("--gate", help="Return exit code 2 for a quality gate hold.")] = False,
-    minimum: Annotated[int, typer.Option("--min-score", min=0, max=100)] = 80,
-    json_output: Annotated[bool, typer.Option("--json", help="Write a machine-readable run record.")] = False,
+    workflow: Annotated[str | None, typer.Option(help="What to do: repair, review, security, performance, tests or architecture. Default: repair.")] = None,
+    all_agents: bool = typer.Option(False,"--all",help="Run every agent. This is the full repair. AI still needs --model."),
+    agents: str = typer.Option("",help="Only these agents, separated by commas: review, security, performance, architecture, repair, tests, judge."),
+    pipeline: Path | None = typer.Option(None,exists=True,dir_okay=False,help="JSON plan file that sets the agents and their order."),
+    dry_run: bool = typer.Option(False,"--dry-run",help="Check and print the plan without running anything."),
+    goal: Annotated[str, typer.Option(help="What the agents should pay attention to, in one sentence.")] = "",
+    full: Annotated[bool, typer.Option("--full", help="Also run the project's own tests in Docker.")] = False,
+    model: Annotated[bool, typer.Option("--model", help="Use AI. Sends your source code to the AI service and uses your budget.")] = False,
+    gate: Annotated[bool, typer.Option("--gate", help="Return exit code 2 when the result does not pass.")] = False,
+    minimum: Annotated[int, typer.Option("--min-score", min=0, max=100, help="Lowest grade that passes with --gate.")] = 80,
+    json_output: Annotated[bool, typer.Option("--json", help="Print the full result as JSON.")] = False,
 ):
     """Run an analysis from the command line."""
     if repo and project:
@@ -346,8 +349,9 @@ def patch(
 
 
 @orchestrator.command("report")
-def export_report(run_id: str | None = None, html: bool = typer.Option(True,"--html"),
-                  output: Path | None = typer.Option(None,"--output","-o")):
+def export_report(run_id: str | None = typer.Option(None, help="Run ID or unique prefix. Defaults to the latest run."),
+                  html: bool = typer.Option(True,"--html",help="HTML is the only format, so this option is not needed."),
+                  output: Path | None = typer.Option(None,"--output","-o",help="New file to write. Defaults to report-RUN_ID.html.")):
     """Write a standalone HTML report, including the proposed source diff."""
     with workspace() as engine:
         run = select_run(engine, run_id)
@@ -358,12 +362,13 @@ def export_report(run_id: str | None = None, html: bool = typer.Option(True,"--h
 
 
 @orchestrator.command("gate")
-def gate_result(run_id: str | None = None, minimum: int = typer.Option(80,"--min-score",min=0,max=100)):
-    """Check a saved run. Exit code 2 means hold."""
+def gate_result(run_id: str | None = typer.Option(None, help="Run ID or unique prefix. Defaults to the latest run."),
+                minimum: int = typer.Option(80,"--min-score",min=0,max=100,help="Lowest grade that passes.")):
+    """Show whether a saved run passes. Exit code 2 means HOLD."""
     with workspace() as engine:
         run = select_run(engine,run_id)
     gate = evaluate(run,minimum)
-    typer.echo(f"Quality gate   {'PASS' if gate['passed'] else 'HOLD'}   Score {gate['after']} / 100   Minimum {minimum}")
+    typer.echo(f"{'PASS' if gate['passed'] else 'HOLD'}   Grade {gate['after']} / 100   Lowest grade that passes: {minimum}")
     for issue in gate["reasons"]:
         typer.echo("- "+issue)
     if not gate["passed"]:
@@ -371,7 +376,12 @@ def gate_result(run_id: str | None = None, minimum: int = typer.Option(80,"--min
 
 
 @orchestrator.command("graph")
-def graph_view(project: str, focus: str="", query: str="", depth: int=2, offset: int=0, graphify: Path|None=None):
+def graph_view(project: ProjectID,
+               focus: str = typer.Option("", help="File or symbol to put in the middle."),
+               query: str = typer.Option("", help="Search files, symbols and languages."),
+               depth: int = typer.Option(2, help="How many links to follow from the focus."),
+               offset: int = typer.Option(0, help="Skip this many results, to read the next page."),
+               graphify: Path | None = typer.Option(None, help="Graphify JSON file to combine with the map.")):
     """Inspect symbols and reverse impact. Optional offline Graphify JSON."""
     from .knowledge import explore,graph
     with workspace() as engine:
@@ -380,14 +390,21 @@ def graph_view(project: str, focus: str="", query: str="", depth: int=2, offset:
         typer.echo(json.dumps(explore(data,focus,query,depth,offset),ensure_ascii=False,indent=2))
 
 @orchestrator.command()
-def memory(project:str, action:str="list", text:str="", key:str="", kind:str="rule", expires:str=""):
-    """Project decisions: list, add, edit, pin, forget. Kinds: rule, protect, note, suggestion."""
+def memory(project: ProjectID,
+           action: str = typer.Option("list", help="list, add, edit, pin, or forget."),
+           text: str = typer.Option("", help="The rule or note, up to 400 characters. For protect: a file or folder path."),
+           key: str = typer.Option("", help="ID of an existing entry, for edit, pin and forget."),
+           kind: str = typer.Option("rule", help="rule, protect, note, or suggestion."),
+           expires: str = typer.Option("", help="Optional end date with a timezone, for example 2027-01-31T00:00:00+00:00.")):
+    """Project rules: list, add, edit, pin, forget. Kinds: rule, protect, note, suggestion."""
     from .decisions import remember
     with workspace() as engine:
         typer.echo(json.dumps(remember(engine.store,project,action,text,key,kind,expires),ensure_ascii=False,indent=2))
 
 @orchestrator.command()
-def plan(project:str, goal:str, model:bool=typer.Option(False,"--model"), output:Path|None=None):
+def plan(project: ProjectID, goal: str = typer.Argument(..., help="What you want to achieve, in one sentence."),
+         model: bool = typer.Option(False,"--model",help="Prepare the plan for a run with hosted AI."),
+         output: Path | None = typer.Option(None, help="New file for the plan, to edit and reuse with run --pipeline.")):
     """Plan only. Optionally write an editable pipeline JSON."""
     from .decisions import propose
     with workspace() as engine:
@@ -411,8 +428,17 @@ def editor_input():
         typer.echo(json.dumps(dict(version=1,run=run)))
 
 @orchestrator.command()
-def mission(project:str,action:str="list",key:str="",goal:str="",recipe:str="analysis",
-            model:bool=typer.Option(False,"--model"),full:bool=typer.Option(False,"--full"),pause:bool=typer.Option(False,"--pause"),pipeline:Path|None=None,seconds:int|None=None,calls:int|None=None):
+def mission(project: ProjectID,
+            action: str = typer.Option("list", help="create, list, edit, approve, reject, resume, discard, or replan."),
+            key: str = typer.Option("", help="Mission ID. Needed for every action except create and list."),
+            goal: str = typer.Option("", help="What to build or check, up to 1,200 characters."),
+            recipe: str = typer.Option("analysis", help="analysis, autonomous, notifications, or inventory."),
+            model: bool = typer.Option(False,"--model",help="Use hosted AI. Required by autonomous, which pays for planning on create."),
+            full: bool = typer.Option(False,"--full",help="Run the project's tests in Docker."),
+            pause: bool = typer.Option(False,"--pause",help="Stop before verification, so you can look first. Local missions only."),
+            pipeline: Path | None = typer.Option(None, help="JSON plan that replaces the proposed one, for edit."),
+            seconds: int | None = typer.Option(None, help="Active time limit in seconds. No limit by default."),
+            calls: int | None = typer.Option(None, help="Highest number of AI requests. No limit by default.")):
     """Create, list, edit, approve, reject, resume, discard or replan. --recipe autonomous --model uses paid planning batches on create. Use --key for mission ID."""
     from .missions import transact
     with workspace() as engine:
@@ -426,23 +452,23 @@ def mission(project:str,action:str="list",key:str="",goal:str="",recipe:str="ana
         typer.echo(json.dumps(item,ensure_ascii=False,indent=2))
 
 @orchestrator.command()
-def create(goal: str,
+def create(goal: str = typer.Argument(..., help="The change you want, in one sentence."),
            folder: str = typer.Option(..., "--folder", help="Existing local project folder to link and write to."),
-           model: bool = typer.Option(False, "--model", help="Allow hosted AI. Sends eligible source in paid batches; uses budget."),
-           calls: int | None = typer.Option(None, min=5, help="Hosted request ceiling."),
+           model: bool = typer.Option(False, "--model", help="Use AI. Sends your source code to the AI service and uses your budget."),
+           calls: int | None = typer.Option(None, min=5, help="Highest number of AI requests. The lowest value is 5."),
            seconds: int | None = typer.Option(None, min=1, help="Optional active time limit in seconds.")):
     """Describe a change. Plan, approve, verify, then confirm the disk write. Three separate decisions."""
     from .workspace_cli import create_flow
     create_flow(goal, folder, model, calls, seconds)
 
 @orchestrator.command("apply")
-def apply_run(run_id:str):
+def apply_run(run_id: RunID):
     """Apply the complete verified diff to the local snapshot only."""
     with workspace() as engine:
         typer.echo(json.dumps(engine.store.apply(run_id)['application']))
 
 @orchestrator.command("rollback")
-def rollback_run(run_id:str):
+def rollback_run(run_id: RunID):
     """Revert the most recent applied snapshot revision."""
     with workspace() as engine:
         typer.echo(json.dumps(engine.store.rollback(run_id)['application']))

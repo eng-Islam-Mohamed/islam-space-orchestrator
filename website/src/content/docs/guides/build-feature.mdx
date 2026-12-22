@@ -1,0 +1,75 @@
+---
+title: Build a feature
+description: Describe what you want, approve the plan, and get code with tests.
+---
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+Describe a feature in your own words. The AI writes a plan first, and nothing is built until you approve it. This needs [AI on](/start/ai-or-free/).
+
+<Tabs syncKey="where">
+<TabItem label="Browser">
+
+<Steps>
+
+1. **Describe it.** Open **Build a feature**, write what you want, and press **Make a plan**. Making the plan already uses some of your AI budget.
+
+   ![The Build a feature page with a description of a discount code](../../../assets/shots/new-feature.jpg)
+
+2. **Read the plan.** It lists the files that will change, the new files, the agents and how success is judged.
+
+   ![The plan waits for approval, with Approve and build and Reject buttons](../../../assets/shots/missions.jpg)
+
+3. **Decide.** Press **Approve and build**, or **Reject**. The agents can only touch the files in the approved plan.
+
+4. **Read the result.** If you like it, [save it](/guides/save-fixes/).
+
+</Steps>
+
+</TabItem>
+<TabItem label="Command">
+
+One command does it all: it links the folder, makes the plan, asks you to approve it, builds, tests, and asks again before it writes.
+
+```sh
+islam space orchestrator create "Add a function that applies a discount code, with tests" --folder "D:\Projects\shop" --model
+```
+
+To do the steps one by one, on a project that is already open:
+
+```sh
+islam space orchestrator mission PROJECT_ID --action create --recipe autonomous --model --goal "Add a discount code, with tests"
+islam space orchestrator mission PROJECT_ID --action approve --key MISSION_ID
+```
+
+The first command prints the mission ID and the plan.
+
+</TabItem>
+</Tabs>
+
+## Describe it well
+
+A good description says what goes in, what comes out, and what happens when something is wrong.
+
+> Add a discount code to the checkout. `SAVE10` takes 10% off. An unknown code shows an error and leaves the total as it was. Add tests for both.
+
+- Ask for one thing at a time. Small plans give better results.
+- Name the file if you know where the code should go.
+- Say what the tests should prove. Every plan includes at least one new test file.
+- You can write up to 1,200 characters.
+
+## Limits you can set
+
+| Option | What it does |
+|---|---|
+| `--calls 20` | Stops after 20 AI requests. The lowest value is 5. |
+| `--seconds 600` | Stops after 10 minutes of work. |
+| `--full` | Runs your tests in Docker, before and after. |
+
+Approve a plan on the day you made it. The day ends at midnight UTC.
+
+## Without AI
+
+Two small templates work for free. They show how plans and approval work:
+
+- `--recipe notifications` adds a small Python inbox with a test.
+- `--recipe inventory` adds a list of your source files.

@@ -12,7 +12,8 @@ def wire_size(value):
 
 def batches(items, context, edit=False):
     # Count both JSON layers, including escaping in the gateway envelope.
-    available = min(30000, 34600 - wire_size(context))
+    # The gateway also limits the decoded request to 32,000 bytes. A full context leaves less room for source.
+    available = min(30000, 34600 - wire_size(context), 31600 - len(encode(context).encode()))
     if edit:
         available = min(available, 10500)
     if available < 2048:

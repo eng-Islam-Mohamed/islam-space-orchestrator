@@ -1,0 +1,73 @@
+---
+title: Run your tests in Docker
+description: Let the app run your project's own tests before and after the fixes, in a closed box.
+---
+import { Steps } from '@astrojs/starlight/components';
+
+Without tests, the app can check that code is written correctly, but not that it still works. If your project has tests, the app can run them before and after the fixes.
+
+The tests run in Docker, in a closed box with no internet. They cannot touch your computer.
+
+## Set it up once
+
+<Steps>
+
+1. **Install and open Docker Desktop.** Wait until it says that the engine is running.
+
+2. **Download the image for your language.**
+
+   | Your tests | Command |
+   |---|---|
+   | Python | `docker pull python:3.12-slim` |
+   | JavaScript | `docker pull node:22-slim` |
+   | Java with Maven | `docker pull maven:3-eclipse-temurin-21` |
+   | C with Make | `docker pull gcc:14` |
+
+3. **Start an analysis.** **Run the project's own tests** turns on by itself when everything is ready. If it is off, the text next to it says what is missing.
+
+</Steps>
+
+On the command line, add `--full`:
+
+```sh
+islam space orchestrator run --project PROJECT_ID --model --full
+```
+
+## Python projects that use packages
+
+If your project has a `requirements.txt`, its tests need those packages. First see the list, then build an image with them:
+
+```sh
+islam space orchestrator workspace deps PROJECT_ID
+islam space orchestrator workspace deps PROJECT_ID --build
+```
+
+The packages are installed only in the Docker image, never on your computer. The internet is used only for this build. When you change `requirements.txt`, build again.
+
+:::note[JavaScript and Java packages]
+This works only for Python today. Tests that need packages from npm or Maven cannot run, unless you prepare your own Docker image and [tell the app to use it](/reference/settings/#environment-variables).
+:::
+
+## Which tests are found
+
+| Language | The app looks for | It runs |
+|---|---|---|
+| Python | Files named `test_*.py` | `pytest` if your project uses it, otherwise `unittest` |
+| JavaScript | Files named `*.test.js` or `*.test.mjs` | `node --test` |
+| Java | A `pom.xml` file | `mvn test`, offline |
+| C | A `Makefile` with a `test` target | `make test` |
+
+For other languages, the app checks the code but cannot run tests.
+
+## Reading the result
+
+- **Passed**: the tests pass.
+- **Failed**: at least one test fails. Open **Checks** to read its output.
+- **Blocked**: the tests could not run, for example because Docker is closed or they took longer than 90 seconds.
+- **Skipped**: there are no tests, or you did not ask for them.
+
+Tests that already failed before the changes are reported. The fixer corrects itself only when its own change broke something that worked.
+
+## Choose when tests run
+
+Open **Settings** and choose **When Docker is ready**, **Always** or **Never**.

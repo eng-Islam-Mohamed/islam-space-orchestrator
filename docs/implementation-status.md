@@ -1,6 +1,6 @@
 # Studio 0.3.0 • Local verification record
 
-The original baseline 4db3130 passed 27 tests. On Windows, the local branch feature/engineering-studio passed 78 tests separately under Python 3.12 and 3.13 and passed the same 78 tests on WSL Ubuntu 3.12 with one Starlette deprecation warning. This record concerns the local candidate only. Files in the last column are in Proof-0.3.0.zip. Run examples from the extracted source directory with the new environment on PATH. The prefix ISO below means `islam space orchestrator`. Replace PID with a project identifier.
+The original baseline 4db3130 passed 27 tests. On Windows, the local branch feature/engineering-studio passed 78 tests separately under Python 3.12 and 3.13 and passed the same 78 tests on WSL Ubuntu 3.12 with one Starlette deprecation warning. This is a historical record of version 0.3.0 and concerns that local candidate only. The current behaviour is described in the README. Files in the last column are in Proof-0.3.0.zip. Run examples from the extracted source directory with the new environment on PATH. The prefix ISO below means `islam space orchestrator`. Replace PID with a project identifier.
 
 | Stage | Local status and files | Reproduce | Evidence and boundaries |
 |---|---|---|---|

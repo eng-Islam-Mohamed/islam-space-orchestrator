@@ -44,6 +44,9 @@ const esc = value => String(value ?? "").replace(/[&<>"']/g, char => ({
   "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;",
 }[char]));
 const icon = key => `<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${drawings[key] || drawings.file}</svg>`;
+// One fixed format: the page is in English, whatever the language of the computer is.
+const dated = value => new Date(value).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+const clock = value => new Date(value).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
 const pretty = key => String(key || "pending").replaceAll("_"," ").replace(/^\w/, char=>char.toUpperCase());
 const badge = key => `<span class="badge ${esc(key)}">${esc(pretty(key))}</span>`;
 const button = (action, caption, art, style="", attr="") =>
@@ -144,7 +147,7 @@ function activity(run) {
     <div class="activity" role="region" aria-label="Agent activity feed" tabindex="0">${events.length ? events.map(event => {
       const title = state.data.stages.find(stage => stage.id === event.stage)?.title || ({tests:"Test Generator",judge:"Judge"}[event.stage]||"Run");
       return `<div class="activity-row">
-        <time datetime="${esc(event.at)}">${esc(new Date(event.at).toLocaleTimeString([], {hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false}))}</time>
+        <time datetime="${esc(event.at)}">${esc(clock(event.at))}</time>
         <div class="activity-detail"><span class="signal ${esc(event.status)}" aria-hidden="true"></span>
           <div><strong>${esc(title)}</strong><p>${esc(event.message)}</p></div>
         </div></div>`;
@@ -236,7 +239,7 @@ function overview() {
     [icon("test"),checks?metrics.passed+" / "+checks+" checks passed":"No checks completed"],
     [icon("layers"),run.model==="local"?"Local":"Hosted AI"]
   ]:[];
-  if(run?.quality?.after!=null)details.push([icon("shield"),"Quality "+run.quality.after+"/100 · "+(run.quality.passed?"PASS":"HOLD")]);
+  if(run?.quality?.after!=null)details.push([icon("shield"),"Grade "+run.quality.after+"/100 · "+(run.quality.passed?"PASS":"HOLD")]);
   const info=run?`<div class="subtitle">${details.map(([i,v])=>`<span>${i}${esc(v)}</span>`).join("")}</div>`:"";
   return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?flowTitle(run):current?.name||"Workspace")}</h1>${run?badge(run.status):""}${diskBadge()}</div>${info}</div>
     <div class="hero-actions">${run?.finished?`<a class="button" href="/api/runs/${esc(run.id)}/report">${icon("download")} Export report</a>`:button("projects","Switch project","folder")}${actions}</div></header>
@@ -296,9 +299,9 @@ function mapPage() {
 
 function historyPage() {
   return head("Past runs","Open an earlier analysis to see its results.",button("run","Start analysis","play","primary"))
-    +`<section class="panel page-list">${panelHead("Workspace runs",state.data.runs.length+" recorded runs")}
+    +`<section class="panel page-list">${panelHead("Saved runs",`${state.data.runs.length} run${state.data.runs.length===1?"":"s"}`)}
     ${state.data.runs.length?`<div class="row-list">${state.data.runs.map(run=>`<div class="row"><div><h3><button type="button" class="link" data-action="select-run" data-value="${esc(run.id)}">${esc(run.project_name)} · ${esc(flowTitle(run))}</button></h3>
-    <p><span class="mono">#${esc(run.id.slice(0,8))}</span> · ${esc(new Date(run.created).toLocaleString())} · ${esc(run.metrics.files??0)} file${run.metrics.files===1?"":"s"} · ${run.metrics.elapsed_ms==null?"In progress":duration(run.metrics.elapsed_ms)}</p></div>${badge(run.status)}</div>`).join("")}</div>`:empty("Runs will appear here after they start.")}</section>`;
+    <p><span class="mono">#${esc(run.id.slice(0,8))}</span> · ${esc(dated(run.created))} · ${esc(run.metrics.files??0)} file${run.metrics.files===1?"":"s"} · ${run.metrics.elapsed_ms==null?"In progress":duration(run.metrics.elapsed_ms)}</p></div>${badge(run.status)}</div>`).join("")}</div>`:empty("Runs will appear here after they start.")}</section>`;
 }
 
 function settings() {

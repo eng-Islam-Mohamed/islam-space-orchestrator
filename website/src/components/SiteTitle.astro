@@ -1,0 +1,16 @@
+---
+import Default from '@astrojs/starlight/components/SiteTitle.astro';
+import { version } from '../../package.json';
+const base = import.meta.env.BASE_URL.replace(/\/$/, '');
+---
+<div class="site-name">
+  <Default><slot /></Default>
+  <a class="version" href={`${base}/project/whats-new/`} aria-label={`Version ${version}, see what is new`}>{version}</a>
+</div>
+
+<style>
+  .site-name { display: flex; align-items: center; gap: 0.6rem; min-width: 0; }
+  .version { font-family: var(--sl-font-mono); font-size: var(--sl-text-xs); color: var(--sl-color-gray-3); text-decoration: none; }
+  .version:hover { color: var(--sl-color-text-accent); text-decoration: underline; }
+  @media (max-width: 50rem) { .version { display: none; } }
+</style>

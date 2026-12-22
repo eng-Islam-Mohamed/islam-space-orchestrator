@@ -1,0 +1,118 @@
+---
+title: Your first analysis
+description: Open a project, start the agents, read the fixes and save them. Step by step, with pictures.
+---
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+You will open a project, let the agents check it, and look at what they found. Nothing in your folder changes until the last step, and that step is optional.
+
+:::tip[Nothing to try it on?]
+Any small project works. The browser version also opens with a sample result, so you can look around first.
+:::
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+<Steps>
+
+1. **Open the app.**
+
+   ```sh
+   islam space orchestrator
+   ```
+
+2. **Sign in, or continue without AI.** Paste your access token and choose **Sign in**. No token? Choose **Continue free without AI**.
+
+   ![The welcome window asks for an access token and offers to continue free without AI](../../../assets/shots/term-welcome.jpg)
+
+3. **Choose your project.** Press <kbd>3</kbd> and paste the path of your folder.
+
+   ![The start screen with three steps: the project, AI agents, and start](../../../assets/shots/term-start.jpg)
+
+4. **Start.** Press <kbd>1</kbd>, keep **Find and fix problems**, and press **Start analysis**. The first time you use AI, the app explains what is sent and what it costs, and asks you to agree.
+
+   ![The Start analysis window with the project, the kind of check, and AI agents turned on](../../../assets/shots/term-window.jpg)
+
+5. **Read the result.** The bottom line says what happened. Press <kbd>D</kbd> to see every changed line.
+
+   ![A finished run. The bottom line says: Done, 5 files fixed](../../../assets/shots/term-done.jpg)
+
+6. **Save, if you like the fixes.** Press <kbd>8</kbd>, choose **Preview changes**, then confirm. **Undo last save** puts everything back.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Browser">
+
+<Steps>
+
+1. **Open the app.**
+
+   ```sh
+   islam space orchestrator --web
+   ```
+
+   Open the address it prints. Keep the terminal window open while you work.
+
+2. **Sign in, or continue without AI.** Paste your access token and choose **Sign in**. No token? Choose **Continue free without AI**.
+
+   ![The welcome window in the browser](../../../assets/shots/welcome.jpg)
+
+3. **Choose your project.** Press **Open project** and paste the path of your folder. To be able to save fixes later, choose **open it with saving** in that window.
+
+   ![The Start here card with its three steps](../../../assets/shots/start-here.jpg)
+
+4. **Start.** Press **Start analysis** and keep **Find and fix problems**. The first time you use AI, the app explains what is sent and what it costs. Press **I agree, start**.
+
+   ![The Start analysis window with the first-time AI notice](../../../assets/shots/ai-notice.jpg)
+
+5. **Read the result.** The card at the top says what happened. Press **See the changes** to read every changed line.
+
+   ![A finished run. The card at the top says: 5 files were fixed](../../../assets/shots/overview.jpg)
+
+6. **Save, if you like the fixes.** Press **Save to my folder**, look at the preview, then confirm. **Undo this save** puts everything back.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Command">
+
+<Steps>
+
+1. **Run a free local check.**
+
+   ```sh
+   islam space orchestrator run --repo ./my-project
+   ```
+
+2. **Or let the AI agents do it.** Sign in once, then add `--model`.
+
+   ```sh
+   islam space orchestrator login
+   islam space orchestrator run --repo ./my-project --model
+   ```
+
+3. **Read the fixes.** This prints every changed line of the latest run.
+
+   ```sh
+   islam space orchestrator patch
+   ```
+
+</Steps>
+
+To save from the command line, link the folder first. See [Save fixes to your folder](/guides/save-fixes/).
+
+</TabItem>
+</Tabs>
+
+## How long it takes
+
+The free local check takes a second or two on a small project. With AI, a small project of about 20 files takes around 4 minutes, and one of about 100 files takes 10 to 15 minutes. You can watch the agents work while you wait.
+
+![The agents at work: reviewers on the left, the fixer, tester and judge on the right, and an eye in the middle that follows the active agent](../../../assets/shots/mesh-web-live.jpg)
+
+## Next steps
+
+- [Understand the result and the grade](/guides/read-results/)
+- [Save the fixes to your folder](/guides/save-fixes/)
+- [Know what is sent to the AI](/how-it-works/privacy/)

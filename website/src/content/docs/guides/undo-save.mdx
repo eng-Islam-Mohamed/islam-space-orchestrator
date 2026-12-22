@@ -1,0 +1,59 @@
+---
+title: Undo a save
+description: Put your files back exactly as they were before a save, or recover after an interruption.
+---
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+Before each save, the app keeps a copy of every file it will change. Undo puts those files back exactly as they were, and removes files that the save created.
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+Press <kbd>8</kbd>, then **Undo last save**. Look at what will be restored, then confirm.
+
+</TabItem>
+<TabItem label="Browser">
+
+Press **Undo this save** on the result card. The app shows what will be restored before you agree.
+
+![The undo preview lists the files that will be restored](../../../assets/shots/rollback-preview.jpg)
+
+</TabItem>
+<TabItem label="Command">
+
+Find the save, look at the preview, then undo it:
+
+```sh
+islam space orchestrator workspace history PROJECT_ID
+islam space orchestrator workspace rollback TRANSACTION_ID --dry-run
+islam space orchestrator workspace rollback TRANSACTION_ID --preview PREVIEW_ID
+```
+
+</TabItem>
+</Tabs>
+
+## When undo is refused
+
+- **You edited one of the files after the save.** The app will not erase your work. Nothing is changed.
+- **There was a later save.** Undo the latest one first.
+
+In both cases your restore points are still on the disk. If you use Git, you can also go back with Git.
+
+## After an interruption
+
+If the computer stops in the middle of a save, the app says **Recovery required**. Press **Recover**, or run:
+
+```sh
+islam space orchestrator workspace recover PROJECT_ID
+```
+
+It puts back the files of the unfinished save. If another program changed one of them meanwhile, that file is kept and listed for you. When you have looked at it, finish with:
+
+```sh
+islam space orchestrator workspace recover PROJECT_ID --resolve
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+:::caution
+Do not delete restore points while the app says **Recovery required**.
+:::

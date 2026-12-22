@@ -1,0 +1,57 @@
+---
+title: AI or free check
+description: Compare the AI agents with the free local check, sign in with a token, and turn AI on or off.
+---
+
+A badge at the top of the app always says **AI ON** or **AI OFF**.
+
+| | AI on | Free local check |
+|---|---|---|
+| **Finds** | Logic mistakes and deep security problems | Syntax errors and known risky patterns |
+| **Fixes** | Writes real fixes | Simple fixes only, such as a missing colon in Python |
+| **Your code** | Is sent to an outside AI service | Stays on your computer |
+| **Cost** | Counts against your daily budget | Free |
+| **Token** | Needed | Not needed |
+| **Time** | Minutes | Seconds |
+
+## Get a token
+
+A token is given to you by the person who runs the AI service you use. There is no public sign-up. If you have no token, use the free local check: everything else in the app still works.
+
+A token starts with `iso_usr_`. It is like a password, so do not share it or put it in a file.
+
+## Sign in
+
+Paste the token in the welcome window. You can also use a command, which hides what you paste:
+
+```sh
+islam space orchestrator login
+```
+
+The token is stored in your system's password store, such as Windows Credential Manager. A new token works on one computer.
+
+## Turn AI off or on
+
+Open **Settings** (<kbd>6</kbd> in the console) and change **AI agents**. The console and the browser share this choice.
+
+The `run` command is different on purpose: it uses AI only when you add `--model`, so a script never spends money by surprise.
+
+## See what you have used
+
+```sh
+islam space orchestrator usage
+```
+
+It prints today's runs and spending, and your limits. The day changes at midnight UTC.
+
+## Sign out
+
+```sh
+islam space orchestrator logout
+```
+
+This removes the token from this computer.
+
+:::note[Before you turn AI on]
+Read [what is sent to the AI](/how-it-works/privacy/), especially if the code belongs to your employer or a client.
+:::

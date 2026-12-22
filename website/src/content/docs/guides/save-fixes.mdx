@@ -1,0 +1,133 @@
+---
+title: Save fixes to your folder
+description: Link a real folder, preview the exact changes, and write them after you confirm.
+---
+import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+
+The agents work on a copy. This page shows how to bring their fixes into your real folder.
+
+The app asks you twice: once to look at the preview, and once to confirm the save. It keeps a restore point, so you can [undo the save](/guides/undo-save/).
+
+:::caution[First, save your open files]
+Save or close the project's files in your editor. The app cannot see changes that you have not saved yet.
+:::
+
+<Tabs syncKey="where">
+<TabItem label="Console">
+
+<Steps>
+
+1. **Open the folder.** Press <kbd>3</kbd> and paste its path. The folder is linked.
+
+2. **Run an analysis.** Press <kbd>1</kbd> and choose **Find and fix problems**.
+
+3. **Open the save window.** Press <kbd>8</kbd>, then **Preview changes**. The app checks the final files once more and lists each one.
+
+   ![The Save fixes to your folder window. Cancel is selected by default](../../../assets/shots/term-save.jpg)
+
+4. **Confirm.** The button now says exactly what it will do, for example **Write 5 files to my-shop**. Press it.
+
+</Steps>
+
+</TabItem>
+<TabItem label="Browser">
+
+<Steps>
+
+1. **Allow saving.** In **Open project**, choose **Folder**, then **open it with saving**. The page asks for a code. Get it in a terminal on the same computer:
+
+   ```sh
+   islam space orchestrator workspace pair
+   ```
+
+   Type the code and press **Allow saving**. The code works once and lasts 15 minutes. It stops other websites and people from changing your files.
+
+   ![The window that asks for the code from the terminal](../../../assets/shots/pairing.jpg)
+
+2. **Choose the folder.** Paste its path, press **Check folder** to see what will be read, then press **Open**.
+
+   ![The folder window shows what was found before it is opened](../../../assets/shots/link-folder.jpg)
+
+3. **Run an analysis** with **Find and fix problems**.
+
+4. **Preview.** Press **Save to my folder** on the result card. You see the folder, each file, the number of lines, and the checks on these exact files.
+
+   ![The preview lists each file with its added and removed lines](../../../assets/shots/disk-preview.jpg)
+
+5. **Confirm.** Tick that your files are saved in your editor, then press the button that names your folder, for example **Write 5 files to my-shop**.
+
+   ![The saved files with a reference number and an Undo button](../../../assets/shots/written.jpg)
+
+</Steps>
+
+</TabItem>
+<TabItem label="Command">
+
+<Steps>
+
+1. **Link the folder.** This makes a new project and prints its ID.
+
+   ```sh
+   islam space orchestrator workspace link "D:\Projects\shop"
+   ```
+
+2. **Run an analysis on that project.**
+
+   ```sh
+   islam space orchestrator run --project PROJECT_ID --model
+   ```
+
+3. **Preview.** This writes nothing. It prints a preview ID.
+
+   ```sh
+   islam space orchestrator workspace preview RUN_ID
+   ```
+
+4. **Write.** The command asks you to type a sentence, such as `Write 2 files to shop`. Press Enter without typing to cancel.
+
+   ```sh
+   islam space orchestrator workspace apply RUN_ID --preview PREVIEW_ID
+   ```
+
+</Steps>
+
+Saving always needs a person at a terminal. There is no option to skip the question.
+
+</TabItem>
+</Tabs>
+
+A preview is valid for 10 minutes and works once. If it expires, make a new one.
+
+## If the save is refused
+
+| The app says | Why | What to do |
+|---|---|---|
+| **Copy only** | This project is not linked to a folder. | Open the folder with saving, then run again. |
+| **Changed on disk** | You or another program changed the folder after it was read. | Read the folder again, then run again. |
+| **Snapshot edited** | The copy has edits that are not in your folder. | Read the folder again and replace the copy. |
+| **Recovery required** | A save was interrupted, for example by a power cut. | Use **Recover**. See [Undo a save](/guides/undo-save/#after-an-interruption). |
+| **Saving is blocked** | A test or check failed on the final files, or the changes add a serious problem. The reasons are in the list. | Open **Checks**, or export the changes as a [patch](/guides/read-results/#share-a-result). |
+| **Protected path** | You protected one of these files. | See [Project rules](/guides/project-rules/#protect-a-file). |
+
+Problems that were already in your code do not stop a save. The preview tells you how many are left.
+
+To read the folder again:
+
+```sh
+islam space orchestrator workspace refresh PROJECT_ID
+```
+
+## Files that are never written
+
+Only source and test files can be saved. These are always refused:
+
+- settings and documents, such as `package.json`, `.yml` and `.md` files
+- hidden folders, `.github`, `.vscode`, `node_modules` and `migrations`
+- `setup.py`, `conftest.py`, `manage.py` and similar tools
+- any file you [protected](/guides/project-rules/#protect-a-file)
+
+The app does not delete or rename files. [How saving stays safe](/how-it-works/saving/).
+
+## Keep in workspace is different
+
+**Keep in workspace** in the browser, and the commands `apply` and `rollback`, change only the copy inside the app. Your folder stays as it was.

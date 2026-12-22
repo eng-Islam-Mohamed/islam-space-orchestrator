@@ -1,0 +1,46 @@
+---
+title: Use it in VS Code
+description: Install the VS Code extension and check a file, a selection or the whole folder from the editor.
+---
+import { Steps } from '@astrojs/starlight/components';
+
+The extension runs the free local check from inside VS Code and shows the proposed changes next to your code. It is not in the VS Code Marketplace, so you install it from a file.
+
+## Install
+
+<Steps>
+
+1. Download `islam-space-studio-0.3.0.vsix` from the [0.3.0 release](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/releases/tag/v0.3.0).
+
+2. In VS Code, open the command palette with <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>P</kbd> and choose **Extensions: Install from VSIX**.
+
+3. Find the full path of the app. In PowerShell:
+
+   ```powershell
+   (Get-Command islam).Source
+   ```
+
+   On Linux or macOS, use `which islam`.
+
+4. In the VS Code settings, search for `islamSpace.executable` and paste that path.
+
+</Steps>
+
+The extension works only in a folder that you have marked as trusted.
+
+## Commands
+
+Open the command palette and type "Islam Space".
+
+| Command | What it does |
+|---|---|
+| **Analyze Selection** | Checks only the selected text |
+| **Analyze File** | Checks the open file |
+| **Analyze Workspace** | Checks the whole folder |
+| **Show Diff** | Shows the first proposed change next to your code |
+| **Accept Change** | Puts that change in the open file, without saving it |
+| **Generate Tests** | Shows new tests as a preview |
+| **Open Dashboard** | Opens the browser version |
+| **Cancel** | Stops the current check |
+
+**Accept Change** works only if the file is still open and has not changed since the check. You decide when to save the file.

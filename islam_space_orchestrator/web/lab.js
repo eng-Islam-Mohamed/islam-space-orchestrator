@@ -70,16 +70,20 @@ async function labMount(){
  }
  if(state.tab==='memory'){
    let items=await api(base+'/memory',{}),key='';
+   const kinds={rule:'Rule',protect:'Protected',note:'Note',suggestion:'Suggestion'};
+   const about=i=>[i.kind==='suggestion'?(i.approved?'Suggestion, used as a rule':'Suggestion, not used yet'):kinds[i.kind],'Changed '+dated(i.updated),...(i.expires?[(Date.parse(i.expires)<Date.now()?'Ended ':'Ends ')+dated(i.expires)]:[])].join(' · ');
    function paint(){
-    el.innerHTML=`<div class="labgrid"><div class="stack"><div class="tools">${btn('export','Export rules')}<small>${items.length} RECORDS</small></div>
-    ${items.map(i=>`<article><small>${esc(i.kind)} / ${i.approved?'PINNED':'PENDING'} · ${esc(i.updated)}</small><h3>${esc(i.text)}</h3>${esc(i.expires)}<div class="tools">${i.approved?'':btn('pin:'+i.id,'Pin')}${btn('edit:'+i.id,'Edit')}${btn('forget:'+i.id,'Forget')}</div></article>`).join('')||empty('No rules yet.')}</div>
-    <aside><h2>New rule</h2>${labSelect('kind',[['rule','Rule to follow'],['protect','File to protect'],['note','Note'],['suggestion','Suggestion']])}<textarea id="decision" placeholder="e.g. Keep prices in EUR. To protect a file, type its path."></textarea><input id="expiry" placeholder="Optional UTC expiry (ISO 8601)">${btn('add','Save rule',true)}<p>Agents are told to follow your rules. A protected file cannot be changed at all.</p></aside></div>`;
+    el.innerHTML=`<div class="labgrid"><div class="stack"><div class="tools">${btn('export','Export rules')}<small>${items.length} saved</small></div>
+    ${items.map(i=>`<article><small>${esc(about(i))}</small><h3>${esc(i.text)}</h3><div class="tools">${i.kind==='suggestion'&&!i.approved?btn('pin:'+i.id,'Use as a rule'):''}${btn('edit:'+i.id,'Edit')}${btn('forget:'+i.id,'Delete')}</div></article>`).join('')||empty('No rules yet.')}</div>
+    <aside><h2>${key?'Edit':'New rule'}</h2>${labSelect('kind',[['rule','Rule to follow'],['protect','File or folder to protect'],['note','Note for yourself'],['suggestion','Suggestion']])}<textarea id="decision" placeholder="e.g. Keep prices in EUR. To protect a file, type its path."></textarea><label>Stop using it after (optional)<input id="expiry" type="date"></label>${btn('add','Save rule',true)}<p>The agents get your rules in every AI analysis. A protected file is never changed. Notes are only for you.</p></aside></div>`;
    } paint();bind(async a=>{
     if(a==='export')return labSave(items,'project-decisions');
     const [op,id]=a.split(':');
-    if(op==='edit'){key=id;const i=items.find(i=>i.id===id);find('#decision').value=i.text;find('#kind').value=i.kind;find('#expiry').value=i.expires;return}
-    if(op==='forget'&&!confirm('Forget this decision?'))return;
-    items=await api(base+'/memory',{op:op==='add'&&key?'edit':op,key:id||key,kind:find('#kind').value,text:find('#decision').value,expires:find('#expiry').value});key='';paint()
+    // The form asks for a day. The rule stays in use until the end of that day.
+    const until=()=>{const day=find('#expiry').value,old=items.find(i=>i.id===key)?.expires||'';return day&&old.startsWith(day)?old:day&&day+'T23:59:59+00:00'};
+    if(op==='edit'){key=id;paint();const i=items.find(i=>i.id===id);find('#decision').value=i.text;find('#kind').value=i.kind;find('#expiry').value=i.expires.slice(0,10);find('#decision').focus();return}
+    if(op==='forget'&&!confirm('Delete this entry?'))return;
+    items=await api(base+'/memory',{op:op==='add'&&key?'edit':op,key:id||key,kind:find('#kind').value,text:find('#decision').value,expires:until()});key='';paint()
    });return
  }
  if(state.tab==='pipeline')return pipelineStudio(el,base,bind);

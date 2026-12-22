@@ -141,9 +141,10 @@ class Engine:
         if version is not None and version!=project["version"]:
             raise ValueError("Project revision changed.")
         plan=plans.compile_plan(workflow,raw=plan,hosted=model)
-        from .decisions import active,remember
+        from .decisions import active,guidance,remember
         policies=active(remember(self.store,project_id))
         record = {
+            **guidance(policies),
             "focus":focus or [],"limits":limits or {},"active_seconds":0,
             "local_decisions":[p["id"] for p in policies],
             "plan":plan, "pipeline_name":plan["name"],
@@ -222,6 +223,14 @@ class Engine:
             checkpoint()
             current_stage = stage
             event(stage, "running", message)
+
+        def permitted(proposal: dict, stage: str) -> dict:
+            """Leave protected files as they are, so the other fixes of the run can still be saved."""
+            from .decisions import guarded
+            kept = sorted(path for path in proposal if guarded(path, run.get("protected", [])))
+            if kept:
+                event(stage, "completed", "Left unchanged because you protected it: " + ", ".join(kept))
+            return {path: text for path, text in proposal.items() if path not in kept}
 
         workflow = run["workflow"]
         changes = {}
@@ -361,7 +370,7 @@ class Engine:
                             event("tests","completed" if tests else "skipped",f"Proposed {len(tests)} test files")
                     elif generate:
                         event("tests","skipped","Local repair uses syntax verification")
-                    changes = {path: value for path, value in changes.items() if files.get(path) != value}
+                    changes = permitted({path: value for path, value in changes.items() if files.get(path) != value}, "repair")
                     run["attempts"] = int(bool(changes))
                     if run["stages"]["repair"] != "blocked":
                         event("repair", "completed" if changes else "skipped",
@@ -415,7 +424,7 @@ class Engine:
                         break
                 else:
                     break
-                correction = {path: value for path, value in correction.items() if combined.get(path) != value}
+                correction = permitted({path: value for path, value in correction.items() if combined.get(path) != value}, "repair")
                 if not correction:
                     break
                 changes.update(correction)

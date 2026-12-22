@@ -21,7 +21,7 @@ from . import __version__, account
 from .banner import BACKGROUND, astronaut, lettering
 from .engine import WORKFLOWS, Engine
 from .pipeline_display import PipelineReadout, fit, readout as pipeline_readout, render as render_pipeline, width_for
-from .quality import explain
+from .quality import attention, explain
 from .terminal_editor import CodeEditor
 from .terminal_home import NOTICE, Dialog, HomePanel, SignInDialog, Tick, open_location
 from .terminal_intro import LaunchScreen
@@ -671,7 +671,9 @@ class Terminal(App):
         signature = (self.run_id, self.project_id, self.mode, self.size.width, self.size.height < 30,
                      self.query_one("#progress", Static).size.width, self.query_one("#pipeline-title", Static).size.width,
                      len(run["events"]) if run else 0,
-                     run["status"] if run else "idle", bool(run and run["finished"]))
+                     run["status"] if run else "idle", bool(run and run["finished"]),
+                     # Lines are wrapped when they are written, so a new width needs a new writing.
+                     self.query_one("#stream", RichLog).size.width)
         if signature == self.state_key:
             return
         self.state_key = signature
@@ -702,9 +704,11 @@ class Terminal(App):
                 return "Saved to your folder", "Press 1 to check again · 8 can undo it", GREEN
             return (f"Done · {count} file{'s' if count != 1 else ''} fixed",
                     "D shows changes · " + ("8 saves to your folder" if linked else "B exports them from the web"), GREEN)
-        if status == "completed":
-            return "Done", "No changes were needed · 4 shows the full results", GREEN
-        if status == "needs_review":
+        if status == "completed" and not attention(run):
+            small = len(run["findings"])
+            return "Done", (f"{small} small thing{'' if small == 1 else 's'} may deserve a look · 4 shows {'it' if small == 1 else 'them'}" if small
+                            else "Nothing had to be changed · 4 shows the full results"), GREEN
+        if status in {"completed", "needs_review"}:
             found = explain(run)
             return (found["title"], ("1 can fix them · 4 shows them · " if found["fixable"] else "4 shows why · ") + found["detail"], GOLD)
         if status == "cancelled":
@@ -818,9 +822,11 @@ class Terminal(App):
             if run.get("quality"):
                 gate = run["quality"]
                 if gate["after"] is None:
-                    stream.write(Text("Gate HOLD - " + gate["reasons"][0], GOLD))
+                    stream.write(Text("No grade. " + gate["reasons"][-1], GOLD))
                 else:
-                    stream.write(Text(f"Quality {gate['after']}/100   Gate {'PASS' if gate['passed'] else 'HOLD'}", CYAN))
+                    stream.write(Text(f"Grade {gate['after']}/100   {'PASS' if gate['passed'] else 'HOLD'}", CYAN))
+                    for reason in gate["reasons"]:
+                        stream.write(Text("- " + reason, GOLD))
             if "ai_cost" in run:
                 stream.write(Text(f"Hosted AI  {run['model_calls']} calls  USD {run['ai_cost']:.8f}", CYAN))
                 for stage, stats in run.get("coverage", {}).items():
