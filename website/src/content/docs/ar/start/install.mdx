@@ -6,7 +6,7 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## ما الذي تحتاجه
 
-- **Python 3.12 أو أحدث.** تحقق بالأمر `python --version`.
+- **Python من 3.12 إلى 3.15.** تحقق بالأمر `python --version`.
 - **Git**، فقط إن أردت فتح مشاريع من رابط Git.
 - **Docker Desktop**، فقط إن أردت أن يشغّل البرنامج اختبارات مشروعك. يمكنك إضافته لاحقًا.
 
@@ -52,10 +52,30 @@ pip install --upgrade islam-space-orchestrator
 
 ## إذا حدثت مشكلة
 
-**الأمر `islam` غير موجود.** مجلد سكربتات Python ليس في PATH لديك. هذا الأمر يعمل دائمًا:
+**الأمر `islam` غير موجود.** مجلد سكربتات Python ليس في PATH لديك. إن ثبّتَّ Python على Windows بمدير تثبيت Python، فشغّل هذا الأمر ثم افتح طرفية جديدة:
+
+```sh
+py install --refresh
+```
+
+وهذا الأمر يعمل دائمًا:
 
 ```sh
 python -m islam_space_orchestrator.cli space orchestrator
+```
+
+**الأمر `pip` غير موجود.** اكتب `python -m pip` بدل `pip`:
+
+```sh
+python -m pip install islam-space-orchestrator
+```
+
+**يظهر `Failed building wheel` مع رسالة عن Microsoft Visual C++&lrm;.** إصدار Python لديك أحدث مما تدعمه مكتبة يحتاجها البرنامج. لا تحتاج إلى Visual C++&lrm;. ثبّت البرنامج على Python 3.14 وافتحه منه:
+
+```sh
+py install 3.14
+py -3.14 -m pip install islam-space-orchestrator
+py -3.14 -m islam_space_orchestrator.cli space orchestrator
 ```
 
 **يظهر `WinError 32` أثناء التحديث.** البرنامج ما زال مفتوحًا، ولا يستطيع Windows استبدال ملف قيد الاستخدام. أغلقه وأعد التحديث.

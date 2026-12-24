@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "islam-space-orchestrator"
-version = "0.7.1"
+version = "0.7.2"
 readme = "README.md"
 description = "Local workspace for code analysis, verified repair, and agent runs"
 requires-python = ">=3.12"
 dependencies = [
-  "tree-sitter>=0.25,<0.26",
+  "tree-sitter>=0.25,<0.28",
   "tree-sitter-c>=0.23,<0.25",
   "tree-sitter-java>=0.23,<0.24",
   "tree-sitter-javascript>=0.23,<0.26",

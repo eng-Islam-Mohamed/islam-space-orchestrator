@@ -6,9 +6,9 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 **[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)** · [العربية](https://eng-islam-mohamed.github.io/islam-space-orchestrator/ar/) · [Français](https://eng-islam-mohamed.github.io/islam-space-orchestrator/fr/)
 
-## Engineering Studio 0.7.1
+## Engineering Studio 0.7.2
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12+). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.1/docs/direct-workspace-editing.md).
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. Install with `python -m pip install --upgrade islam-space-orchestrator` (Python 3.12 to 3.15). See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.2/docs/direct-workspace-editing.md).
 
 Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 
@@ -43,7 +43,7 @@ islam space orchestrator rollback RUN_ID
 
 In the desktop web dashboard choose **Build a feature**, describe it and press **Make a plan**. Review the plan before approving the run. Applying the result changes the stored snapshot only. The application never publishes changes on its own.
 
-## Install the published branch with Python 3.12+ and Git
+## Install the published branch with Python 3.12 to 3.15 and Git
 
 ```sh
 pipx install git+https://github.com/eng-Islam-Mohamed/islam-space-orchestrator.git

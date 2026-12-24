@@ -6,7 +6,7 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## Ce qu'il vous faut
 
-- **Python 3.12 ou plus récent.** Vérifiez avec `python --version`.
+- **Python 3.12 à 3.15.** Vérifiez avec `python --version`.
 - **Git**, seulement si vous voulez ouvrir des projets depuis un lien Git.
 - **Docker Desktop**, seulement si vous voulez que l'application lance les tests de votre projet. Vous pouvez l'ajouter plus tard.
 
@@ -52,10 +52,30 @@ L'application ne se met jamais à jour toute seule. La console affiche sa versio
 
 ## En cas de problème
 
-**La commande `islam` est introuvable.** Le dossier des scripts de Python n'est pas dans votre PATH. Ceci fonctionne toujours :
+**La commande `islam` est introuvable.** Le dossier des scripts de Python n'est pas dans votre PATH. Si vous avez installé Python avec le gestionnaire d'installation Python sous Windows, lancez cette commande, puis ouvrez un nouveau terminal :
+
+```sh
+py install --refresh
+```
+
+Ceci fonctionne toujours :
 
 ```sh
 python -m islam_space_orchestrator.cli space orchestrator
+```
+
+**La commande `pip` est introuvable.** Écrivez `python -m pip` à la place de `pip` :
+
+```sh
+python -m pip install islam-space-orchestrator
+```
+
+**`Failed building wheel`, avec un message sur Microsoft Visual C++.** Votre version de Python est trop récente pour une bibliothèque dont l'application a besoin. Vous n'avez pas besoin de Visual C++. Installez l'application avec Python 3.14 et ouvrez-la avec lui :
+
+```sh
+py install 3.14
+py -3.14 -m pip install islam-space-orchestrator
+py -3.14 -m islam_space_orchestrator.cli space orchestrator
 ```
 
 **`WinError 32` pendant une mise à jour.** L'application est encore ouverte, et Windows ne peut pas remplacer un fichier utilisé. Fermez-la et relancez la mise à jour.

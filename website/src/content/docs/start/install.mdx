@@ -6,7 +6,7 @@ import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## What you need
 
-- **Python 3.12 or newer.** Check with `python --version`.
+- **Python 3.12 to 3.15.** Check with `python --version`.
 - **Git**, only if you want to open projects from a Git link.
 - **Docker Desktop**, only if you want the app to run your project's own tests. You can add it later.
 
@@ -52,10 +52,30 @@ The app never updates by itself. The console shows its version at the top right.
 
 ## If something goes wrong
 
-**The command `islam` is not found.** Python's scripts folder is not on your PATH. This always works:
+**The command `islam` is not found.** Python's scripts folder is not on your PATH. If you installed Python with the Python install manager on Windows, run this command, then open a new terminal:
+
+```sh
+py install --refresh
+```
+
+This always works:
 
 ```sh
 python -m islam_space_orchestrator.cli space orchestrator
+```
+
+**The command `pip` is not found.** Write `python -m pip` instead of `pip`:
+
+```sh
+python -m pip install islam-space-orchestrator
+```
+
+**`Failed building wheel`, with a message about Microsoft Visual C++.** Your Python version is too new for a library that the app needs. You do not need Visual C++. Install the app with Python 3.14 and open it from there:
+
+```sh
+py install 3.14
+py -3.14 -m pip install islam-space-orchestrator
+py -3.14 -m islam_space_orchestrator.cli space orchestrator
 ```
 
 **`WinError 32` during an update.** The app is still open, and Windows cannot replace a file in use. Close it and run the update again.
