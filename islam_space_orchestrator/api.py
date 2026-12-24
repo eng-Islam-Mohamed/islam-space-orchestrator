@@ -2,12 +2,13 @@
 
 from pathlib import Path
 
-from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
-from fastapi.staticfiles import StaticFiles
-from pydantic import BaseModel, Field
+from starlette.requests import Request
+from starlette.responses import FileResponse, PlainTextResponse
+from starlette.staticfiles import StaticFiles
 
+from .checked import Field, Model
 from .engine import Engine
+from .local_api import JSONResponse, LocalApp
 from .reporting import html_report
 from .sources import archive_files, checked_files, folder_files, repository_files
 from .store import Conflict
@@ -16,21 +17,21 @@ ASSETS = Path(__file__).with_name("web")
 CSP = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; frame-ancestors 'none'; base-uri 'none'"
 
 
-class ProjectInput(BaseModel):
+class ProjectInput(Model):
     source: str = Field(max_length=20)
     name: str = Field("", max_length=80)
     location: str = Field("", max_length=1024)
     branch: str = Field("", max_length=100)
     archive: str = Field("", max_length=10_667_000)
-    files: dict[str, str] = Field(default_factory=dict)
+    files: dict[str, str] = {}
 
 
-class ProjectEdit(BaseModel):
+class ProjectEdit(Model):
     version: int = Field(ge=1)
     files: dict[str, str]
 
 
-class MissionInput(BaseModel):
+class MissionInput(Model):
     seconds:int|None=None
     calls:int | None=None
     op:str="list"
@@ -42,29 +43,29 @@ class MissionInput(BaseModel):
     pause:bool=False
     plan:dict|None=None
 
-class MemoryInput(BaseModel):
+class MemoryInput(Model):
     op:str="list"
     text:str=""
     key:str=""
     kind:str="rule"
     expires:str=""
 
-class Goal(BaseModel):
+class Goal(Model):
     goal:str
     model:bool=False
 
-class SignInInput(BaseModel):
+class SignInInput(Model):
     token: str = Field(max_length=200)
     project_id: str | None = Field(None, max_length=24)
 
 
-class ChoiceInput(BaseModel):
+class ChoiceInput(Model):
     ai: bool | None = None
     docker: bool | None = None
     notice: bool | None = None
 
 
-class RunInput(BaseModel):
+class RunInput(Model):
     project_id: str = Field(max_length=24)
     workflow: str = Field("repair", max_length=40)
     goal: str = Field("", max_length=1800)
@@ -75,8 +76,8 @@ class RunInput(BaseModel):
     version: int | None = None
 
 
-def web_app(engine: Engine, *, container=False) -> FastAPI:
-    app = FastAPI(title="Islam Space Orchestrator", docs_url=None, redoc_url=None, openapi_url=None)
+def web_app(engine: Engine, *, container=False) -> LocalApp:
+    app = LocalApp()
 
     @app.middleware("http")
     async def loopback(request: Request, call_next):
@@ -110,7 +111,7 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
     async def local_error(request: Request, error: OSError):
         return JSONResponse({"detail": "The file or folder could not be read."}, 400)
 
-    @app.get("/", include_in_schema=False)
+    @app.get("/")
     def home():
         return FileResponse(ASSETS / "index.html")
 
@@ -130,7 +131,7 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
 
     @app.post("/api/projects/{pid}/memory")
     def memory(pid:str,data:MemoryInput):
-        return remember(engine.store,pid,**data.model_dump())
+        return remember(engine.store,pid,**data.dump())
 
     @app.post("/api/projects/{pid}/plan")
     def planner(pid:str,data:Goal):
@@ -141,7 +142,7 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
         from .missions import transact
         if container and (data.model or data.tests or data.op=="approve"):
             raise ValueError("Run missions from the desktop installation.")
-        return transact(engine,pid,**data.model_dump())
+        return transact(engine,pid,**data.dump())
 
     @app.post("/api/validate")
     def validate_plan(data:dict):
@@ -174,7 +175,7 @@ def web_app(engine: Engine, *, container=False) -> FastAPI:
 
     @app.post("/api/session/choices")
     def choices(data: ChoiceInput):
-        account.remember(engine, **data.model_dump(exclude_unset=True))
+        account.remember(engine, **data.dump(given_only=True))
         return {**account.status(engine), "container": container}
 
     @app.get("/api/projects/{identifier}/tests")
@@ -260,7 +261,7 @@ class SessionRequired(Exception):
     """A disk route was called without a paired, unexpired local session."""
 
 
-def attach_disk(app: FastAPI, engine: Engine, container: bool):
+def attach_disk(app: LocalApp, engine: Engine, container: bool):
     """Separate namespace. Hosted tokens and local imports grant no disk permission."""
     import secrets
     import time

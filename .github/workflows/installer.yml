@@ -1,11 +1,11 @@
 name: Installer
 on:
   push:
-    paths: ["website/public/install.*", ".github/workflows/installer.yml"]
+    paths: ["website/public/*install.*", ".github/workflows/installer.yml", ".github/checks/**", "pyproject.toml"]
   workflow_dispatch:
     inputs:
       live:
-        description: Use the published command instead of the files in this repository
+        description: Use the published command and the published app instead of the files in this repository
         type: boolean
         default: true
 permissions:
@@ -15,34 +15,65 @@ env:
   SITE: https://eng-islam-mohamed.github.io/islam-space-orchestrator
 jobs:
   windows:
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-2025, protected: true }
+          - { os: windows-11-arm, protected: true }
+          - { os: windows-2025, protected: false }
+          - { os: windows-2022, protected: false }
+    name: ${{ matrix.os }}${{ matrix.protected && ' with Smart App Control' || '' }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    env:
+      SCRIPT: ${{ inputs.live && 'irm $env:SITE/install.ps1' || 'Get-Content -Raw website/public/install.ps1' }}
+      REMOVE: ${{ inputs.live && 'irm $env:SITE/uninstall.ps1' || 'Get-Content -Raw website/public/uninstall.ps1' }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Build the app from this repository
+        shell: powershell
+        run: |
+          python -m pip wheel --quiet --no-deps --wheel-dir wheel .
+          python -m pip install --quiet --no-deps (Get-Item wheel\*.whl).FullName
+          Copy-Item (Get-Command islam).Source "$env:RUNNER_TEMP\unsigned.exe"
+          python -m pip uninstall --quiet --yes islam-space-orchestrator
+          if ('${{ inputs.live }}' -ne 'true') { "ISLAM_PACKAGE=$((Get-Item wheel\*.whl).FullName)" >> $env:GITHUB_ENV }
+          Set-Content "$env:RUNNER_TEMP\path.txt" ([Environment]::GetEnvironmentVariable('Path', 'User'))
+      - name: Turn on the protection
+        if: matrix.protected
+        shell: powershell
+        run: ./.github/checks/protect.ps1
       - name: Install from the Command Prompt, on a computer without Python
         shell: cmd
-        env:
-          SCRIPT: ${{ inputs.live && 'irm $env:SITE/install.ps1' || 'Get-Content -Raw website/public/install.ps1' }}
         run: |
           set PATH=C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0
           where python && exit 1
           powershell -ExecutionPolicy ByPass -c "%SCRIPT% | iex"
       - name: Use it in a new window
         shell: powershell
-        run: &use |
-          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
-          (Get-Command islam).Source
-          if ((Get-Command islam).Source -ne "$HOME\.local\bin\islam.exe") { throw 'Another copy opens first' }
-          Set-Content demo.py 'value = 3'
-          cmd /d /c "islam space orchestrator run --repo demo.py --gate"
-          if ($LASTEXITCODE) { throw 'The analysis failed' }
+        run: ./.github/checks/use.ps1
       - name: Install again, to update
-        shell: powershell
-        run: |
-          powershell -ExecutionPolicy ByPass -c "Get-Content -Raw website/public/install.ps1 | iex"
-          if ($LASTEXITCODE) { throw 'The update failed' }
+        shell: cmd
+        run: powershell -ExecutionPolicy ByPass -c "%SCRIPT% | iex"
       - name: Use it after the update
         shell: powershell
-        run: *use
+        run: ./.github/checks/use.ps1
+      - name: Remove it
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy ByPass -c "$env:REMOVE | iex"
+          if ($LASTEXITCODE) { throw 'It was not removed' }
+          if (Test-Path "$env:LOCALAPPDATA\Programs\IslamSpace") { throw 'Files are left' }
+          $before = (Get-Content -Raw "$env:RUNNER_TEMP\path.txt").Trim(); $after = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if ("$after".TrimEnd(';') -ne $before.TrimEnd(';')) { throw "PATH changed from '$before' to '$after'" }
+      - name: What Windows blocked
+        if: always() && matrix.protected
+        shell: powershell
+        run: |
+          Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-CodeIntegrity/Operational'; Id = 3077 } -ErrorAction SilentlyContinue | ForEach-Object {
+            [xml]$event = $_.ToXml(); ($event.Event.EventData.Data | Where-Object Name -eq 'File Name').'#text' -replace '^\\Device\\HarddiskVolume\d+'
+          } | Group-Object | Sort-Object Name | ForEach-Object { '{0,3} x {1}' -f $_.Count, $_.Name }
   unix:
     strategy:
       fail-fast: false
@@ -53,6 +84,11 @@ jobs:
       SCRIPT: ${{ inputs.live && 'curl -LsSf $SITE/install.sh' || 'cat website/public/install.sh' }}
     steps:
       - uses: actions/checkout@v7.0.1
+      - name: Build the app from this repository
+        if: ${{ !inputs.live }}
+        run: |
+          pipx run build --wheel --outdir wheel .
+          echo "ISLAM_PACKAGE=$(ls "$PWD"/wheel/*.whl)" >> "$GITHUB_ENV"
       - name: Install
         run: eval "$SCRIPT" | env PATH=/usr/bin:/bin:/usr/sbin:/sbin sh
       - name: Use it in a new terminal
@@ -61,4 +97,4 @@ jobs:
           new() { env -i HOME="$HOME" USER="$USER" TERM=xterm PATH=/usr/bin:/bin:/usr/sbin:/sbin "$1" -lic 'command -v islam && islam space orchestrator run --repo demo.py --gate'; }
           if [ "$RUNNER_OS" = macOS ]; then new zsh; else new bash; fi
       - name: Install again, to update
-        run: sh website/public/install.sh
+        run: eval "$SCRIPT" | sh

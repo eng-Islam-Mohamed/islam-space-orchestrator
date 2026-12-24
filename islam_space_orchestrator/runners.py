@@ -9,6 +9,7 @@ import tempfile
 import uuid
 
 from .analysis import syntax_checks
+from .syntax_index import available, grammar_kind
 from .sources import HIDE_WINDOW, checked_files
 
 SENSITIVE = re.compile(r"(?i)(?:api[_-]?key|password|secret|token)\s*[:=]\s*['\"][^'\"\s]{8,}['\"]")
@@ -127,6 +128,10 @@ def docker_check(files: dict[str, str], name: str, image: str, command: str) -> 
 def verify(files: dict[str, str], include_tests: bool) -> list[dict]:
     result = [{"name": item["path"], "status": "passed" if item["passed"] else "failed",
                "output": item["message"]} for item in syntax_checks(files)]
+    blocked = sorted({kind for path in files if (kind := grammar_kind(path)) in {"JavaScript", "TypeScript", "TSX"} and not available(kind)})
+    if blocked:
+        result.append({"name": " and ".join(blocked) + " syntax", "status": "skipped",
+                       "output": "Windows blocked the parser on this computer (Smart App Control)."})
     if include_tests:
         commands = available_checks(files)
         result.extend(docker_check(files, *command) for command in commands)

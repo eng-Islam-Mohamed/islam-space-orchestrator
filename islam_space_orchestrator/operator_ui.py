@@ -3,14 +3,15 @@
 import secrets
 import time
 from pathlib import Path
-from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse, FileResponse
+from starlette.requests import Request
+from starlette.responses import FileResponse
 from .api import CSP
+from .local_api import JSONResponse, LocalApp
 from .admin import control
 
 
 def operator_app(port, session, gateway=control):
-    app = FastAPI(docs_url=None, redoc_url=None, openapi_url=None)
+    app = LocalApp()
     host = f"127.0.0.1:{port}"
     expires = time.monotonic() + 900
     assets = Path(__file__).with_name("web")

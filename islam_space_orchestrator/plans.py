@@ -1,20 +1,16 @@
 """Validate a constrained DAG. Never interpret user-supplied expressions."""
 
 from concurrent.futures import ThreadPoolExecutor
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
 from typing import Literal
+from .checked import Field, Invalid, Model
 
 REVIEWS = ("review", "security", "performance", "architecture")
 ORDER = ("intake", *REVIEWS, "repair", "tests", "verify", "judge")
 POOL = ThreadPoolExecutor(max_workers=4, thread_name_prefix="iso-review")
 
 
-class Strict(BaseModel):
-    model_config = ConfigDict(extra="forbid", strict=True)
-
-
-class Node(Strict):
-    id: str = Field(pattern=r"^[a-zA-Z][a-zA-Z0-9_-]{0,39}$")
+class Node(Model, strict=True):
+    id: str = Field(pattern=r"[a-zA-Z][a-zA-Z0-9_-]{0,39}")
     stage: str
     needs: list[str] = Field(max_length=9)
     when: Literal["always", "findings", "clean", "tests_failed", "quality_below"] = (
@@ -23,7 +19,7 @@ class Node(Strict):
     optional: bool = False
 
 
-class Plan(Strict):
+class Plan(Model, strict=True):
     schema_version: Literal[1]
     name: str = Field(min_length=1, max_length=70)
     mode: Literal["local", "hosted"] = "local"
@@ -34,9 +30,9 @@ class Plan(Strict):
 
 def validate(raw, hosted=False):
     try:
-        plan = Plan.model_validate(raw)
-    except ValidationError as exc:
-        raise ValueError("Invalid plan field: " + str(exc.errors()[0]["loc"])) from None
+        plan = Plan.check(raw)
+    except Invalid as exc:
+        raise ValueError("Invalid plan field: " + str(exc.loc)) from None
     if (plan.mode == "hosted") != hosted:
         raise ValueError("Plan mode and explicit hosted choice must agree.")
     by_id = {n.id: n for n in plan.nodes}
@@ -82,7 +78,7 @@ def validate(raw, hosted=False):
         if n.stage in ("intake", "verify") and n.when != "always":
             raise ValueError("Required barrier cannot be conditional.")
     plan.nodes = sorted_nodes
-    return plan.model_dump()
+    return plan.dump()
 
 
 def compile_plan(workflow="repair", agents="", raw=None, hosted=False):

@@ -1,64 +1,136 @@
-# Installs Islam Space Orchestrator on Windows and opens it. Run it again to update.
+# Installs Islam Space Orchestrator on Windows and opens it. Run it again to update or repair.
 #
 #   powershell -ExecutionPolicy ByPass -c "irm https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.ps1 | iex"
 #
-# Nothing is needed first. uv (https://docs.astral.sh/uv/) brings a private copy of
-# Python, so the Python already on the computer is neither used nor changed.
-# No administrator rights are needed.
+# Nothing is needed first, and no administrator rights. The app gets its own copy of the
+# official Python from python.org. That copy is signed, so Windows runs it even with
+# Smart App Control on. The Python already on the computer is neither used nor changed.
+#
+# Everything goes into one folder: %LOCALAPPDATA%\Programs\IslamSpace
 #
 # ISLAM_NO_OPEN=1        installs without opening the app
-# UV_NO_MODIFY_PATH=1    leaves PATH alone
+# ISLAM_NO_PATH=1        leaves PATH alone
+# ISLAM_INSTALL_DIR      another folder
+# ISLAM_PACKAGE          another package or file than the published one, for tests
 
 function Install-IslamSpace {
     $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-    function Find-Uv {
-        $places = @()
-        if ($env:UV_INSTALL_DIR) { $places += Join-Path $env:UV_INSTALL_DIR 'uv.exe' }
-        $places += Join-Path $HOME '.local\bin\uv.exe'
-        $places += @(Get-Command uv.exe -All -CommandType Application -ErrorAction SilentlyContinue | ForEach-Object { $_.Source })
-        foreach ($place in $places) {
-            # An older uv does not know Python 3.14 or does not tell Windows about a new PATH.
-            if ((Test-Path -LiteralPath $place) -and ((& $place --version) -match '^uv (\d+\.\d+)') -and ([version]$Matches[1] -ge [version]'0.10')) { return $place }
+    $version = '3.14.11'
+    $builds = @{
+        AMD64 = 'amd64', '3cc72b5a42e613a1927f9fcf8c595760164fb488ec86db37bda4d6c6f0e75d6e'
+        ARM64 = 'arm64', '4aebca86f3c049fbea42fc3b22991b5e8db01e6f9ec705e9d7b1253c649039af'
+    }
+    $package = if ($env:ISLAM_PACKAGE) { $env:ISLAM_PACKAGE } else { 'islam-space-orchestrator' }
+    $root = if ($env:ISLAM_INSTALL_DIR) { $env:ISLAM_INSTALL_DIR } else { Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Programs\IslamSpace' }
+    $private = Join-Path $root 'python'
+    $python = Join-Path $private 'python.exe'
+    $bin = Join-Path $root 'bin'
+    $islam = Join-Path $bin 'islam.cmd'
+
+    # Runs the private Python apart from the settings of any other Python. True when it worked.
+    function Test-Python([string]$code) {
+        if (-not (Test-Path -LiteralPath $python)) { return $false }
+        try { & $python -I -c "import sys`ntry:`n $code`nexcept Exception: sys.exit(1)" | Out-Null; return $LASTEXITCODE -eq 0 } catch { return $false }
+    }
+
+    function Install-Python {
+        $machine = (Get-ItemProperty 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Environment').PROCESSOR_ARCHITECTURE
+        $build = $builds[$machine]
+        if (-not $build) { throw "The app needs a 64-bit Windows. This one is: $machine" }
+        $new = Join-Path $root 'new'
+        $zip = Join-Path $root 'python.zip'
+        if (Test-Path -LiteralPath $new) { Remove-Item -LiteralPath $new -Recurse -Force }
+        for ($try = 1; ; $try++) {
+            try {
+                Invoke-WebRequest -UseBasicParsing "https://www.python.org/ftp/python/$version/python-$version-$($build[0]).zip" -OutFile $zip
+                $hash = [Security.Cryptography.SHA256]::Create()
+                $stream = [IO.File]::OpenRead($zip)
+                try { $found = [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-', '').ToLower() } finally { $stream.Dispose() }
+                if ($found -ne $build[1]) { throw 'the file arrived damaged.' }
+                break
+            }
+            catch {
+                if ($try -ge 3) { throw "Python could not be downloaded from python.org: $($_.Exception.Message)`nCheck your internet connection, then run the same command again." }
+                Start-Sleep -Seconds (2 * $try)
+            }
         }
+        Add-Type -AssemblyName System.IO.Compression.FileSystem
+        [IO.Compression.ZipFile]::ExtractToDirectory($zip, $new)
+        Remove-Item -LiteralPath $zip -Force
+        if (Test-Path -LiteralPath $private) { Remove-Item -LiteralPath $private -Recurse -Force }
+        Move-Item -LiteralPath $new -Destination $private
+        try { & $python -I -c 'import ssl, sqlite3, ctypes' | Out-Host }
+        catch { throw "Windows did not let Python start: $($_.Exception.Message)" }
+        if ($LASTEXITCODE -ne 0) { throw ('Windows did not let Python start. Error 0x{0:x8}.' -f $LASTEXITCODE) }
+    }
+
+    function Install-Package([string[]]$names) {
+        & $python -I -m pip --isolated install --quiet --no-cache-dir --disable-pip-version-check --no-warn-script-location --retries 5 --upgrade --only-binary :all: @names | Out-Host
+        return $LASTEXITCODE -eq 0
     }
 
     Write-Host ''
     Write-Host 'Installing Islam Space Orchestrator. This takes a minute or two.' -ForegroundColor Cyan
-
-    $uv = Find-Uv
-    if (-not $uv) {
-        # A separate process, because this installer refuses to run under the default execution policy.
-        & powershell.exe -NoProfile -ExecutionPolicy ByPass -Command 'irm https://astral.sh/uv/install.ps1 | iex' | Out-Host
-        $uv = Find-Uv
-        if (-not $uv) { throw 'uv could not be installed. Check your internet connection, then run the same command again.' }
-    }
-
-    $bin = (& $uv tool dir --bin | Out-String).Trim()
-    $islam = Join-Path $bin 'islam.exe'
-    $folder = Join-Path (& $uv tool dir | Out-String).Trim() 'islam-space-orchestrator'
+    if ([Environment]::OSVersion.Version.Major -lt 10) { throw 'The app needs Windows 10 or Windows 11.' }
 
     # Windows cannot replace files in use: updating an open app would break it.
-    if (Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$folder\", 'OrdinalIgnoreCase') }) {
+    if (Get-Process | Where-Object { $_.Path -and $_.Path.StartsWith("$root\", 'OrdinalIgnoreCase') }) {
         throw "The app is still open, so nothing was changed. Close it. If the browser version is running, stop it with: islam server stop`nThen run the same command again."
     }
+    New-Item -ItemType Directory -Force $bin | Out-Null
+
+    $works = 'import islam_space_orchestrator.cli, islam_space_orchestrator.api, islam_space_orchestrator.server, islam_space_orchestrator.terminal'
+    $fresh = $false
+    for ($try = 1; ; $try++) {
+        if (-not (Test-Python "import ssl, pip; sys.exit(sys.version.split()[0] != '$version')")) {
+            Write-Host '  1 of 3  Python'
+            Install-Python
+            $fresh = $true
+        }
+        Write-Host '  2 of 3  The app and its libraries'
+        $installed = Install-Package $package
+        if ($installed -and (Test-Python $works)) { break }
+        # A damaged copy is replaced once. A new copy that fails would fail again.
+        if ($fresh) {
+            if (-not $installed) { throw "The app could not be installed. The reason is above. Check your internet connection, then run the same command again." }
+            & $python -I -c $works | Out-Host
+            throw 'The app was installed, but it does not start. The reason is above.'
+        }
+        Remove-Item -LiteralPath $private -Recurse -Force
+    }
+
+    Write-Host '  3 of 3  Checking'
+    # Smart App Control blocks files that few people have used yet. Older versions of these two
+    # are usually allowed. The app also works without them.
+    if (-not (Test-Python 'import PIL.ImageDraw, PIL._imagingft')) { [void](Install-Package 'pillow<12.2') }
+    if (-not (Test-Python 'import tree_sitter')) { [void](Install-Package 'tree-sitter<0.26') }
+
+    # A text file, because Windows can block a new program file. The "goto" ends the script before
+    # Python starts, so that Ctrl+C does not ask "Terminate batch job (Y/N)?".
+    [IO.File]::WriteAllText($islam, "@goto #end 2>nul || `"%~dp0..\python\python.exe`" -I -X utf8 -m islam_space_orchestrator.cli %*`r`n", [Text.Encoding]::ASCII)
 
     if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$bin;$env:Path" }
-    $install = 'tool', 'install', '--managed-python', '--python', '3.14', '--upgrade', 'islam-space-orchestrator'
-    & $uv @install | Out-Host
-    # The second try replaces a damaged copy, or one that another tool put in the same place.
-    if ($LASTEXITCODE -ne 0) { & $uv @install --force | Out-Host }
-    if ($LASTEXITCODE -ne 0) { throw 'The installation did not finish. Check your internet connection, then run the same command again.' }
-
-    if (-not $env:UV_NO_MODIFY_PATH) {
-        & $uv tool update-shell | Out-Host
-        if ($LASTEXITCODE -ne 0) { throw "Windows could not be told where the app is. Add this folder to PATH: $bin" }
-        # What a new window will find first. An older copy can hide the new one.
-        $path = [Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User'))
-        $first = $path -split ';' | Where-Object { $_ } | ForEach-Object { $_.Trim('"').TrimEnd('\') + '\islam.exe' } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+    if (-not $env:ISLAM_NO_PATH) {
+        # Written directly, because the usual way would freeze the variables inside PATH.
+        $key = [Microsoft.Win32.Registry]::CurrentUser.OpenSubKey('Environment', $true)
+        $old = [string]$key.GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+        $others = @($old -split ';' | Where-Object { $_ -and $_.TrimEnd('\') -ne $bin })
+        $path = @($bin) + $others -join ';'
+        if ($path -ne $old) {
+            $key.SetValue('Path', $path, 'ExpandString')
+            # Setting and removing any variable tells open programs to read PATH again.
+            [Environment]::SetEnvironmentVariable('ISLAM_SPACE_SETUP', '1', 'User')
+            [Environment]::SetEnvironmentVariable('ISLAM_SPACE_SETUP', $null, 'User')
+        }
+        $key.Close()
+        # What a new window will find first. A copy installed for all users can hide this one.
+        $all = [Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $path)
+        $first = $all -split ';' | Where-Object { $_ } | ForEach-Object { $folder = $_.Trim('"').TrimEnd('\'); "$folder\islam.exe", "$folder\islam.cmd" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
         if ($first -and $first -ne $islam) {
-            Write-Host "An older copy is also installed and opens first: $first" -ForegroundColor Yellow
+            Write-Host "Another copy is also installed and opens first: $first" -ForegroundColor Yellow
             Write-Host 'Remove it with: pip uninstall islam-space-orchestrator' -ForegroundColor Yellow
         }
     }

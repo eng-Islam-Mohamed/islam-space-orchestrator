@@ -49,8 +49,10 @@ def syntax_checks(files: dict[str, str]) -> list[dict]:
     for path, text in files.items():
         suffix = PurePosixPath(path).suffix.lower()
         if language(path) in {"JavaScript", "TypeScript"}:
-            from .syntax_index import parse_tree
+            from .syntax_index import available, parse_tree
             kind = "TSX" if suffix == ".tsx" else language(path)
+            if not available(kind):
+                continue
             node = parse_tree(kind, text).root_node
             # The grammar rejects a bare "&" in JSX text ("Review & Submit"), which JSX allows.
             # Neutralize it only on reported error lines, then parse again.

@@ -1,5 +1,5 @@
 import json
-from fastapi.testclient import TestClient
+from starlette.testclient import TestClient
 from islam_space_orchestrator.api import web_app
 from islam_space_orchestrator.cli import main
 from islam_space_orchestrator.engine import Engine

@@ -4,7 +4,10 @@ from dataclasses import dataclass
 from datetime import datetime
 from functools import lru_cache
 
-from PIL import Image, ImageDraw, ImageFilter, ImageFont
+try:
+    from PIL import Image, ImageDraw, ImageFilter, ImageFont
+except (ImportError, OSError):  # Windows can refuse to load it (Smart App Control). The console then uses text.
+    Image = None
 
 WIDTH, HEIGHT = 1010, 192
 SCALE = 2
@@ -238,7 +241,7 @@ def striped_progress(plate: Plate, percent: float, stripe_offset: int, right: in
 
 
 def render(labels: tuple[tuple[str, str], ...], data: PipelineReadout,
-           *, fill: float | None = None, stripe_offset: int = 0, width: int = WIDTH) -> Image.Image:
+           *, fill: float | None = None, stripe_offset: int = 0, width: int = WIDTH) -> "Image.Image":
     plate = Plate(width=width)
     right = width - 507  # The progress bar takes the room left by the fixed readouts beside it.
     plate.rounded((1, 1, width - 2, HEIGHT - 2), 13, outline="#365666", width=2)

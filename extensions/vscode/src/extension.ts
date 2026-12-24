@@ -1,7 +1,8 @@
 import * as v from 'vscode';
-import {spawn,ChildProcess} from 'node:child_process';
+import {spawn,ChildProcess,SpawnOptionsWithoutStdio} from 'node:child_process';
 import * as path from 'node:path';
 import {homedir} from 'node:os';
+import {existsSync} from 'node:fs';
 
 export function activate(ctx:v.ExtensionContext){
  const issues=v.languages.createDiagnosticCollection('Islam Space');
@@ -25,10 +26,20 @@ export function activate(ctx:v.ExtensionContext){
   if(name!=='islam'&&!path.isAbsolute(name))throw Error('Set an absolute CLI path.');
   return name;
  }
+ // On Windows the app is started by a text file, islam.cmd, which cannot run without a shell. Start its Python directly.
+ function start(args:string[],options:SpawnOptionsWithoutStdio){
+  const name=exe();
+  if(process.platform==='win32'){
+   const places=path.isAbsolute(name)?[name]:(process.env.PATH||'').split(';').filter(Boolean).flatMap(p=>['.exe','.cmd'].map(end=>path.join(p.replace(/"/g,''),name+end)));
+   const found=places.find(p=>existsSync(p));
+   if(found?.toLowerCase().endsWith('.cmd'))return spawn(path.join(path.dirname(found),'..','python','python.exe'),['-I','-X','utf8','-m','islam_space_orchestrator.cli',...args],options);
+  }
+  return spawn(name,args,options);
+ }
  function launch(args:string[],input:string){
   if(child)throw Error('Cancel the current run first.');
   return new Promise<any>((resolve,reject)=>{
-   const proc=spawn(exe(),['space','orchestrator',...args],{shell:false,windowsHide:true,cwd:homedir(),env:{...process.env,PYTHONUTF8:'1'}});
+   const proc=start(['space','orchestrator',...args],{shell:false,windowsHide:true,cwd:homedir(),env:{...process.env,PYTHONUTF8:'1'}});
    child=proc;let data='';
    proc.stdout.on('data',b=>{data+=b;if(data.length>32000000)proc.kill()}).setEncoding('utf8');
    proc.stderr.resume();proc.stdin.on('error',()=>{});proc.stdin.end(input);
@@ -92,7 +103,7 @@ export function activate(ctx:v.ExtensionContext){
  command('cancel',async()=>child?.kill());
  command('openDashboard',async()=>{
   if(server)throw Error('Dashboard already started.');
-  server=spawn(exe(),['space','orchestrator','--web'],{cwd:homedir(),windowsHide:true,shell:false});
+  server=start(['space','orchestrator','--web'],{cwd:homedir(),windowsHide:true,shell:false});
   server.on('error',()=>v.window.showErrorMessage('CLI unavailable'));server.on('close',()=>server=undefined);
   server.stdout?.resume();server.stderr?.resume()
  })

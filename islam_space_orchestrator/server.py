@@ -8,8 +8,9 @@ import time
 import uuid
 from http.client import HTTPConnection
 
-from fastapi import Request, Response
 from filelock import FileLock, Timeout
+from starlette.requests import Request
+from starlette.responses import Response
 import typer
 import uvicorn
 
@@ -77,7 +78,7 @@ def launch(port):
     if os.name == "nt":
         options = {"creationflags":subprocess.CREATE_NO_WINDOW | subprocess.CREATE_NEW_PROCESS_GROUP}
     with (root / "server.log").open("ab") as log:
-        proc = subprocess.Popen([sys.executable,"-m","islam_space_orchestrator.server"],
+        proc = subprocess.Popen([sys.executable,*(["-I"] if sys.flags.isolated else []),"-m","islam_space_orchestrator.server"],
                                 cwd=root, stdin=subprocess.DEVNULL, stdout=log, stderr=log,
                                 env={**os.environ, "ISO_SERVICE":json.dumps(cfg),
                                      "ISLAM_ORCHESTRATOR_HOME":str(base_directory().resolve())}, **options)

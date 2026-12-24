@@ -6,7 +6,7 @@ import re
 import subprocess
 
 import pytest
-from fastapi.testclient import TestClient
+from starlette.testclient import TestClient
 from typer.testing import CliRunner
 
 from islam_space_orchestrator import environments, workspace_cli

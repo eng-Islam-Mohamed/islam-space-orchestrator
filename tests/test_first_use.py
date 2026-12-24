@@ -4,7 +4,7 @@ import asyncio
 import re
 
 import pytest
-from fastapi.testclient import TestClient
+from starlette.testclient import TestClient
 from textual.widgets import Button, Input
 
 from islam_space_orchestrator import access, account, admin, runners

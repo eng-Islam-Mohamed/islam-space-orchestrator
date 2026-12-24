@@ -463,7 +463,7 @@ class Engine:
                     event("judge", "completed", run["ai_notes"]["judge"])
             elif "judge" in stages:
                 event("judge","skipped","Hosted judge disabled or condition not met")
-            missing_suite=run.get("planner") and run["tests_requested"] and any(item["status"]=="skipped" for item in candidate_checks)
+            missing_suite=run.get("planner") and run["tests_requested"] and any(item["name"]=="Project test suite" and item["status"]=="skipped" for item in candidate_checks)
             # An agent that could not finish never reports "completed", but its partial results are kept.
             run["status"] = "needs_review" if failed or blocked or missing_suite or issues or advisories else "completed"
             run["quality"] = quality.evaluate(run)

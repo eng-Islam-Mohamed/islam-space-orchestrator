@@ -7,7 +7,7 @@ import time
 import zipfile
 
 import pytest
-from fastapi.testclient import TestClient
+from starlette.testclient import TestClient
 from rich.console import Console
 from textual.widgets import Select, Static, TextArea
 from textual_image._terminal import CellSize

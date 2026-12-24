@@ -40,10 +40,18 @@ def parse(path, text):
     )
 
 
+def parser_version(path):
+    """Results are kept per parser, so that a better one replaces what was read from the text."""
+    from .syntax_index import available, grammar_kind
+
+    kind = grammar_kind(path)
+    return "4" if kind is None or available(kind) else "4-text"
+
+
 def graph(store, project, external=None):
     files = project["files"]
     keys = {
-        p: hashlib.sha256(("4" + p + "\0" + s).encode()).hexdigest()
+        p: hashlib.sha256((parser_version(p) + p + "\0" + s).encode()).hexdigest()
         for p, s in files.items()
     }
     entries = {}

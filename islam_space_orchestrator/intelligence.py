@@ -1,15 +1,14 @@
 """Translate a hosted recommendation into an allow-listed, reviewable mission."""
 
 import json
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from .checked import Field, Invalid, Model
 from .hosted import Hosted, SECRET, SENSITIVE
 from .plans import REVIEWS, compile_plan
 from .sources import language, safe_name, test_file
 from .decisions import guidance, protect, records
 
 
-class Advice(BaseModel):
-    model_config = ConfigDict(strict=True, extra="forbid")
+class Advice(Model, strict=True):
     agents: list[str] = Field(min_length=4, max_length=7)
     focus: list[str] = Field(min_length=1)
     outputs: list[str]
@@ -36,8 +35,8 @@ def propose_ai(store, p, item, calls):
         "planner", p["files"], json.dumps(item["evidence"], ensure_ascii=False)
     )
     try:
-        idea = Advice.model_validate(answer)
-    except ValidationError:
+        idea = Advice.check(answer)
+    except Invalid:
         raise ValueError(
             "Invalid planner schema. Review usage before retrying."
         ) from None

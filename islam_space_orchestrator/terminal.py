@@ -43,8 +43,14 @@ ART_RATIO, WORDMARK_RATIO = 267 / 132, 743 / 61
 def terminal_image_widget() -> type[Widget] | None:
     if not (sys.stdin and sys.stdout and sys.stdin.isatty() and sys.stdout.isatty()) or "NO_COLOR" in os.environ:
         return None
-    from textual_image.renderable import Image as Renderable, SixelImage as Sixel, TGPImage as TGP
-    from textual_image.widget import SixelImage, TGPImage
+    try:
+        from textual_image.renderable import Image as Renderable, SixelImage as Sixel, TGPImage as TGP
+        from textual_image.widget import SixelImage, TGPImage
+
+        # Draw once. Windows can refuse to load any part of the picture library (Smart App Control).
+        render_pipeline(PIPELINE_LABELS, pipeline_readout(None, ("pending",) * len(PIPELINE_LABELS)))
+    except (ImportError, OSError):
+        return None
 
     if Renderable is Sixel or (sys.platform == "win32" and os.environ.get("WT_SESSION")):
         return SixelImage

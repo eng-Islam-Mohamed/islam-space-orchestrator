@@ -34,7 +34,7 @@ main() {
     fi
 
     bin=$("$uv" tool dir --bin)
-    set -- tool install --managed-python --python 3.14 --upgrade islam-space-orchestrator
+    set -- tool install --managed-python --python 3.14 --upgrade "${ISLAM_PACKAGE:-islam-space-orchestrator}"
     # The second try replaces a damaged copy, or one that another tool put in the same place.
     PATH="$bin:$PATH" "$uv" "$@" || PATH="$bin:$PATH" "$uv" "$@" --force ||
         fail 'The installation did not finish. Check your internet connection, then run the same command again.'

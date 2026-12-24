@@ -1,7 +1,7 @@
 import json
 import threading
 import pytest
-from fastapi.testclient import TestClient
+from starlette.testclient import TestClient
 from typer.testing import CliRunner
 from islam_space_orchestrator import plans, analysis, access
 from islam_space_orchestrator.api import web_app
