@@ -89,6 +89,7 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 | **The linked folder was moved or replaced. Link it again.** | Open the folder again from its new place. |
 | **Only a completed, verified run can be written to disk.** | The run did not finish, or a check failed. Open **Checks** to see why. |
 | **appeared on disk after the preview**, **no longer exists on disk** | The folder changed. Read it again and run again. |
+| **is open in another program, or the app may not change it** | Close the file in the other program, then save again. Your file was not changed. |
 | **is not an eligible source or test file.** | The app [does not write this kind of file](/guides/save-fixes/#files-that-are-never-written). Export a patch and apply it yourself. |
 | **Protected path: …** | You protected this file. See [Project rules](/guides/project-rules/#protect-a-file). |
 | **The rules of one project can hold 3,000 characters together.** | Remove or shorten a rule, then add the new one. |

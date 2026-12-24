@@ -4,6 +4,7 @@ import asyncio
 import hashlib
 import re
 import subprocess
+import threading
 
 import pytest
 from starlette.testclient import TestClient
@@ -15,7 +16,7 @@ from islam_space_orchestrator.cli import app as cli_app
 from islam_space_orchestrator.engine import Engine
 from islam_space_orchestrator.terminal import Terminal
 from islam_space_orchestrator.terminal_disk import DiskDialog
-from islam_space_orchestrator.workspace import Workspace
+from islam_space_orchestrator.workspace import Workspace, filesystem
 
 
 def digest(path):
@@ -202,6 +203,46 @@ def test_terminal_disk_dialog_previews_then_writes(served, home):
             await pilot.press("escape")
 
     asyncio.run(exercise())
+
+
+def test_a_file_that_another_program_reads_is_saved_a_moment_later(served, home):
+    """Windows refuses to replace a file that an editor or an antivirus has open. That is usually over in a moment."""
+    engine, space, pid, run = served
+    preview = space.preview(run["id"])
+    reader = (home / "invoice.py").open()
+    timer = threading.Timer(.7, reader.close)
+    timer.start()
+    assert space.commit(preview["id"], preview["confirmation"])["status"] == "committed"
+    timer.join()
+    assert (home / "invoice.py").read_text().startswith("def total(items):")
+    undo = space.rollback_preview(space.status(pid)["transactions"][0]["id"])
+    reader = (home / "invoice.py").open()
+    timer = threading.Timer(.7, reader.close)
+    timer.start()
+    assert space.rollback(undo["id"], undo["confirmation"])["status"] == "committed"
+    timer.join()
+    assert (home / "invoice.py").read_text().startswith("def total(items)\n")
+
+
+def test_a_file_that_stays_open_or_changes_while_waiting_is_never_overwritten(tmp_path, monkeypatch):
+    target = tmp_path / "a.py"
+    target.write_bytes(b"old")
+    monkeypatch.setattr(filesystem, "PATIENCE", .3)
+    monkeypatch.setattr(filesystem.os, "name", "nt")
+
+    def busy(source, destination):
+        raise PermissionError(13, "in use", str(destination))
+    monkeypatch.setattr(filesystem.os, "replace", busy)
+    with pytest.raises(OSError, match="a.py is open in another program"):
+        filesystem.replace(target, b"new", None)
+
+    def edited(source, destination):
+        target.write_bytes(b"typed by a person")
+        raise PermissionError(13, "in use", str(destination))
+    monkeypatch.setattr(filesystem.os, "replace", edited)
+    with pytest.raises(OSError, match="changed on disk"):
+        filesystem.replace(target, b"new", None)
+    assert target.read_bytes() == b"typed by a person" and [p.name for p in tmp_path.iterdir()] == ["a.py"]
 
 
 def test_environment_requirements_are_strict():

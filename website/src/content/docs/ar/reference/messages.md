@@ -89,6 +89,7 @@ tableOfContents:
 | **The linked folder was moved or replaced. Link it again.** | نُقل المجلد أو استُبدل. افتحه مرة أخرى من مكانه الجديد. |
 | **Only a completed, verified run can be written to disk.** | لم ينتهِ التحليل، أو فشل فحص. افتح **Checks** (الفحوصات) لتعرف السبب. |
 | **appeared on disk after the preview**، **no longer exists on disk** | تغيّر المجلد. اقرأه من جديد وأعد التحليل. |
+| **is open in another program, or the app may not change it** | أغلق الملف في البرنامج الآخر، ثم احفظ مرة أخرى. لم يتغير ملفك. |
 | **is not an eligible source or test file.** | البرنامج [لا يكتب هذا النوع من الملفات](/guides/save-fixes/#files-that-are-never-written). صدّر ملف patch وطبّقه بنفسك. |
 | **Protected path: …** | أنت حميت هذا الملف. انظر [قواعد المشروع](/guides/project-rules/#protect-a-file). |
 | **The rules of one project can hold 3,000 characters together.** | احذف قاعدة أو اختصرها، ثم أضف الجديدة. |

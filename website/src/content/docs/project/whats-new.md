@@ -5,10 +5,12 @@ description: The changes in the latest version of Islam Space Orchestrator.
 
 To update, close the app and run the [install command](/start/install/#install) again.
 
-## 0.7.4
+## 0.7.5
 
 24 December 2026
 
+- If another program has your file open for a moment, saving to your folder waits for it. If the file stays open, the app says which one.
+- After an update, the installer says when you need a new window.
 - `islam start` opens the app. `islam status` says whether your account is active or blocked, and what you have used today. See [all short commands](/reference/commands/#short-commands).
 - After the installation, the command works in the same window.
 - If your account cannot use AI, the app says why everywhere, and runs the free check in place of AI. Before, the agents stopped with an error.

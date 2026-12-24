@@ -71,6 +71,11 @@ function Install-IslamSpace {
         if ($LASTEXITCODE -ne 0) { throw ('Windows did not let Python start. Error 0x{0:x8}.' -f $LASTEXITCODE) }
     }
 
+    # The copy of the app that opens with these folders in PATH.
+    function Find-App([string]$path) {
+        $path -split ';' | Where-Object { $_ } | ForEach-Object { $folder = $_.Trim('"').TrimEnd('\'); "$folder\islam.exe", "$folder\islam.cmd" } | Where-Object { [IO.File]::Exists($_) } | Select-Object -First 1
+    }
+
     function Install-Package([string[]]$names) {
         & $python -I -m pip --isolated install --quiet --no-cache-dir --disable-pip-version-check --no-warn-script-location --retries 5 --upgrade --only-binary :all: @names | Out-Host
         return $LASTEXITCODE -eq 0
@@ -117,16 +122,17 @@ function Install-IslamSpace {
     [IO.File]::WriteAllText($islam, "@goto #end 2>nul || `"%~dp0..\python\python.exe`" -I -X utf8 -m islam_space_orchestrator.cli %*`r`n", [Text.Encoding]::ASCII)
 
     # A window reads PATH once, when it opens. This copy is for the windows that are open now.
-    $now = $false
     if (-not $env:ISLAM_NO_PATH -and -not $env:ISLAM_INSTALL_DIR -and ($env:Path -split ';' | ForEach-Object { $_.Trim('"').TrimEnd('\') }) -contains $open) {
         $other = Get-ChildItem -Path "$open\islam.*" -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $here -or (Get-Content -Raw -LiteralPath $here) -notmatch 'IslamSpace' }
         if (-not $other) {
             try {
                 [IO.File]::WriteAllText($here, "@goto #end 2>nul || `"%LOCALAPPDATA%\Programs\IslamSpace\python\python.exe`" -I -X utf8 -m islam_space_orchestrator.cli %*`r`n", [Text.Encoding]::ASCII)
-                $now = $true
             } catch { }  # Without it the command works in every new window.
         }
     }
+
+    # An older copy, for example from pip, can come first in the window that is open now.
+    $now = (Find-App $env:Path) -in $here, $islam
 
     if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$bin;$env:Path" }
     if (-not $env:ISLAM_NO_PATH) {
@@ -144,7 +150,7 @@ function Install-IslamSpace {
         $key.Close()
         # What a new window will find first. A copy installed for all users can hide this one.
         $all = [Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $path)
-        $first = $all -split ';' | Where-Object { $_ } | ForEach-Object { $folder = $_.Trim('"').TrimEnd('\'); "$folder\islam.exe", "$folder\islam.cmd" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+        $first = Find-App $all
         if ($first -and $first -ne $islam -and $first -ne $here) {
             Write-Host "Another copy is also installed and opens first: $first" -ForegroundColor Yellow
             Write-Host 'Remove it with: pip uninstall islam-space-orchestrator' -ForegroundColor Yellow

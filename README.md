@@ -6,9 +6,9 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 **[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)** · [العربية](https://eng-islam-mohamed.github.io/islam-space-orchestrator/ar/) · [Français](https://eng-islam-mohamed.github.io/islam-space-orchestrator/fr/)
 
-## Engineering Studio 0.7.4
+## Engineering Studio 0.7.5
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.4/docs/direct-workspace-editing.md).
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.5/docs/direct-workspace-editing.md).
 
 One command installs the app and opens it. Python is not needed first. On Windows, in PowerShell or the Command Prompt:
 

@@ -3,8 +3,35 @@
 import os
 from pathlib import Path
 import tempfile
+import time
 
 from .manifest import digest
+
+PATIENCE = 3  # Seconds.
+
+
+def patiently(action, target: Path):
+    """Windows refuses while another program, such as an antivirus or an editor, has the file open.
+
+    That is usually over in a moment. If the file changes meanwhile, it belongs to that program and stays.
+    """
+    before, end = current_hash(target), time.monotonic() + PATIENCE
+    while True:
+        try:
+            return action()
+        except PermissionError as error:
+            if os.name != "nt":
+                raise
+            if time.monotonic() > end:
+                raise OSError(f"{target.name} is open in another program, or the app may not change it. "
+                              "Close it there, then save again.") from error
+        time.sleep(.05)
+        try:
+            changed = current_hash(target) != before
+        except PermissionError:
+            continue
+        if changed:
+            raise OSError(f"{target.name} changed on disk during the write.")
 
 
 def current_hash(path: Path) -> str | None:
@@ -49,7 +76,7 @@ def replace(target: Path, data: bytes, mode: int | None):
     """Replace one existing file with the platform's atomic rename."""
     staged = stage(target, data, mode)
     try:
-        os.replace(staged, target)
+        patiently(lambda: os.replace(staged, target), target)
     except BaseException:
         staged.unlink(missing_ok=True)
         raise
@@ -61,7 +88,7 @@ def create(target: Path, data: bytes, mode: int | None = None):
     staged = stage(target, data, mode)
     try:
         if os.name == "nt":
-            os.rename(staged, target)  # Fails when the destination exists.
+            patiently(lambda: os.rename(staged, target), target)  # Fails when the destination exists.
         else:
             os.link(staged, target)  # Fails when the destination exists.
             staged.unlink()
@@ -69,6 +96,10 @@ def create(target: Path, data: bytes, mode: int | None = None):
         staged.unlink(missing_ok=True)
         raise
     sync_directory(target.parent)
+
+
+def remove(target: Path):
+    patiently(target.unlink, target)
 
 
 def make_parents(root: Path, target: Path) -> list[str]:

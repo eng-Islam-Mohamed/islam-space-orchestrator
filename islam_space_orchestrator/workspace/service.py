@@ -459,7 +459,7 @@ class Workspace:
                 mutated = True
                 data = payload[op["path"]]
                 if data is None:
-                    target.unlink()
+                    fs.remove(target)
                     fs.remove_empty(root, op["cleanup"])
                 elif op["before_sha"] is not None:
                     fs.replace(target, data, op["mode"])
@@ -522,7 +522,7 @@ class Workspace:
                     pass
                 elif current == op["after_sha"]:
                     if op["before_sha"] is None:
-                        target.unlink()
+                        fs.remove(target)
                     else:
                         data = self.backup(op)
                         if data is None:

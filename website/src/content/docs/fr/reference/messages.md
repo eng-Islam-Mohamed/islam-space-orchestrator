@@ -89,6 +89,7 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 | **The linked folder was moved or replaced. Link it again.** | Le dossier a été déplacé ou remplacé. Ouvrez-le de nouveau depuis son nouvel emplacement. |
 | **Only a completed, verified run can be written to disk.** | L'analyse ne s'est pas terminée, ou une vérification a échoué. Ouvrez **Checks** (vérifications) pour voir pourquoi. |
 | **appeared on disk after the preview**, **no longer exists on disk** | Le dossier a changé. Relisez-le et relancez une analyse. |
+| **is open in another program, or the app may not change it** | Fermez le fichier dans l'autre programme, puis enregistrez à nouveau. Votre fichier n'a pas été modifié. |
 | **is not an eligible source or test file.** | L'application [n'écrit pas ce type de fichier](/guides/save-fixes/#files-that-are-never-written). Exportez un patch et appliquez-le vous-même. |
 | **Protected path: …** | Vous avez protégé ce fichier. Voir [Règles du projet](/guides/project-rules/#protect-a-file). |
 | **The rules of one project can hold 3,000 characters together.** | Supprimez ou raccourcissez une règle, puis ajoutez la nouvelle. |

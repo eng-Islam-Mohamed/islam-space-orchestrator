@@ -5,10 +5,12 @@ description: Les changements de la dernière version d'Islam Space Orchestrator.
 
 Pour mettre à jour, fermez l'application et relancez la [commande d'installation](/start/install/#install).
 
-## 0.7.4
+## 0.7.5
 
 24 décembre 2026
 
+- Si un autre programme ouvre votre fichier un instant, l'enregistrement dans votre dossier l'attend. Si le fichier reste ouvert, l'application dit lequel.
+- Après une mise à jour, l'installateur dit quand il faut une nouvelle fenêtre.
 - `islam start` ouvre l'application. `islam status` dit si votre compte est actif ou bloqué, et ce que vous avez utilisé aujourd'hui. Voir [toutes les commandes courtes](/reference/commands/#short-commands).
 - Après l'installation, la commande marche dans la même fenêtre.
 - Si votre compte ne peut pas utiliser l'IA, l'application dit pourquoi partout, et lance la vérification gratuite à la place de l'IA. Avant, les agents s'arrêtaient avec une erreur.

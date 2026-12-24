@@ -42,8 +42,8 @@ main() {
         "$uv" tool update-shell || printf 'Add this folder to PATH: %s\n' "$bin"
     fi
 
-    # A terminal reads PATH once, when it opens.
-    case ":$PATH:" in *":$bin:"*) next='type' ;; *) next='open a new terminal and type' ;; esac
+    # A terminal reads PATH once, when it opens. An older copy can also come first in it.
+    if [ "$(command -v islam || true)" = "$bin/islam" ]; then next='type'; else next='open a new terminal and type'; fi
     printf '\nInstalled. To open it next time, %s:\n  islam start\n\n' "$next"
     # The script itself arrives through standard input, so the app needs the real keyboard.
     if [ -z "${ISLAM_NO_OPEN:-}" ] && [ -t 1 ] && (: </dev/tty) 2>/dev/null; then
