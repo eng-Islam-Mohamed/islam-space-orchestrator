@@ -587,7 +587,7 @@ class Terminal(App):
         self.refresh_state()
 
     def tick_mesh(self):
-        if self.screen_stack and not isinstance(self.screen, ModalScreen) and self.screen.has_class("meshing"):
+        if self.is_running and self.screen_stack and not isinstance(self.screen, ModalScreen) and self.screen.has_class("meshing"):
             self.query_one("#mesh", AgentMesh).refresh()
 
     def action_browser(self):
@@ -639,7 +639,8 @@ class Terminal(App):
 
     def refresh_state(self):
         from .store import state_directory
-        if self.engine.switching:
+        # While the app closes, its widgets disappear one by one and a timer can still fire.
+        if self.engine.switching or not self.is_running:
             return
         if self.engine.local_root and self.engine.local_root!=state_directory():
             self.exit()
@@ -743,7 +744,7 @@ class Terminal(App):
 
     def paint_pipeline(self) -> None:
         pipeline = self.pipeline_key
-        if pipeline is None or not self.screen_stack or isinstance(self.screen, ModalScreen) or not self.screen.query("#progress"):
+        if pipeline is None or not self.is_running or not self.screen_stack or isinstance(self.screen, ModalScreen) or not self.screen.query("#progress"):
             return
         now = monotonic()
         fill = round(self.progress_fill(now), 1)

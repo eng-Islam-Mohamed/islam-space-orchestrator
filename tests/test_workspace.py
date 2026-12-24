@@ -194,6 +194,30 @@ def test_graphical_pipeline_updates_and_switches_to_text(engine, monkeypatch):
     asyncio.run(exercise())
 
 
+def test_timers_do_nothing_while_the_terminal_closes(engine, monkeypatch):
+    async def exercise():
+        app = Terminal(engine, "http://127.0.0.1:8765", motion=False)
+        close, ticks = app._close_all, []
+
+        async def closing():
+            closed = asyncio.create_task(close())
+            while not closed.done():
+                # A new window size in the last moment: every part has to be painted again.
+                app.verdict_frame = app.state_key = app.pipeline_frame = None
+                for tick in (app.refresh_state, app.paint_pipeline, app.tick_mesh):
+                    tick()
+                    ticks.append(tick)
+                await asyncio.sleep(0)
+            await closed
+
+        monkeypatch.setattr(app, "_close_all", closing)
+        async with app.run_test(size=(120, 30)):
+            app.screen.add_class("meshing")
+        assert ticks
+
+    asyncio.run(exercise())
+
+
 def test_terminal_intro_and_code_studio_run_a_typed_snippet(engine):
     async def exercise():
         app = Terminal(engine, "http://127.0.0.1:8765")
