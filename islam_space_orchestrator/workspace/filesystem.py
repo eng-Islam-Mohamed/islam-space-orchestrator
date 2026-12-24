@@ -7,6 +7,7 @@ import time
 
 from .manifest import digest
 
+WINDOWS = os.name == "nt"
 PATIENCE = 3  # Seconds.
 
 
@@ -20,7 +21,7 @@ def patiently(action, target: Path):
         try:
             return action()
         except PermissionError as error:
-            if os.name != "nt":
+            if not WINDOWS:
                 raise
             if time.monotonic() > end:
                 raise OSError(f"{target.name} is open in another program, or the app may not change it. "
@@ -87,7 +88,7 @@ def create(target: Path, data: bytes, mode: int | None = None):
     """Create a new file without clobbering anything that appeared concurrently."""
     staged = stage(target, data, mode)
     try:
-        if os.name == "nt":
+        if WINDOWS:
             patiently(lambda: os.rename(staged, target), target)  # Fails when the destination exists.
         else:
             os.link(staged, target)  # Fails when the destination exists.

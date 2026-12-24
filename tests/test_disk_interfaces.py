@@ -228,7 +228,7 @@ def test_a_file_that_stays_open_or_changes_while_waiting_is_never_overwritten(tm
     target = tmp_path / "a.py"
     target.write_bytes(b"old")
     monkeypatch.setattr(filesystem, "PATIENCE", .3)
-    monkeypatch.setattr(filesystem.os, "name", "nt")
+    monkeypatch.setattr(filesystem, "WINDOWS", True)
 
     def busy(source, destination):
         raise PermissionError(13, "in use", str(destination))
