@@ -4,6 +4,8 @@ import * as path from 'node:path';
 import {homedir} from 'node:os';
 import {existsSync} from 'node:fs';
 
+const MISSING='Islam Space was not found on this computer. Install it, then restart VS Code. If it is in another place, set islamSpace.executable.';
+
 export function activate(ctx:v.ExtensionContext){
  const issues=v.languages.createDiagnosticCollection('Islam Space');
  const out=v.window.createOutputChannel('Islam Space');
@@ -12,14 +14,14 @@ export function activate(ctx:v.ExtensionContext){
   const uri=v.Uri.from({scheme:'iso-preview',path:'/'+name,query:String(previews.size)});
   previews.set(uri.toString(),contents);return uri;
  };
- let child:ChildProcess|undefined,server:ChildProcess|undefined;
+ let child:ChildProcess|undefined,server:ChildProcess|undefined,address='';
  let proposal:{document:v.TextDocument,version:number,after:string,before:string,editable:boolean,path:string,previewed:boolean}|undefined;
  ctx.subscriptions.push(issues,out,v.workspace.registerTextDocumentContentProvider('iso-preview',{provideTextDocumentContent:u=>previews.get(u.toString())||''}),{dispose(){child?.kill();server?.kill();previews.clear()}});
  const command=(id:string,fn:()=>Promise<unknown>)=>ctx.subscriptions.push(v.commands.registerCommand('iso.'+id,async()=>{
   try{
    if(!v.workspace.isTrusted)throw Error('Trust this workspace to use Islam Space.');
    return await fn();
-  }catch(e){console.error(String(e));void v.window.showErrorMessage(String(e));return false}
+  }catch(e){console.error(String(e));void v.window.showErrorMessage(e instanceof Error?e.message:String(e));return false}
  }));
  function exe(){
   const name=v.workspace.getConfiguration('islamSpace').get<string>('executable','islam');
@@ -32,7 +34,11 @@ export function activate(ctx:v.ExtensionContext){
   if(process.platform==='win32'){
    const places=path.isAbsolute(name)?[name]:(process.env.PATH||'').split(';').filter(Boolean).flatMap(p=>['.exe','.cmd'].map(end=>path.join(p.replace(/"/g,''),name+end)));
    const found=places.find(p=>existsSync(p));
-   if(found?.toLowerCase().endsWith('.cmd'))return spawn(path.join(path.dirname(found),'..','python','python.exe'),['-I','-X','utf8','-m','islam_space_orchestrator.cli',...args],options);
+   if(found?.toLowerCase().endsWith('.cmd')){
+    // The file sits beside its Python, or in a folder that every window searches. Then Python is in the usual place.
+    const beside=path.join(path.dirname(found),'..','python','python.exe'),usual=path.join(process.env.LOCALAPPDATA||path.join(homedir(),'AppData','Local'),'Programs','IslamSpace','python','python.exe');
+    return spawn(existsSync(beside)?beside:usual,['-I','-X','utf8','-m','islam_space_orchestrator.cli',...args],options);
+   }
   }
   return spawn(name,args,options);
  }
@@ -40,16 +46,16 @@ export function activate(ctx:v.ExtensionContext){
   if(child)throw Error('Cancel the current run first.');
   return new Promise<any>((resolve,reject)=>{
    const proc=start(['space','orchestrator',...args],{shell:false,windowsHide:true,cwd:homedir(),env:{...process.env,PYTHONUTF8:'1'}});
-   child=proc;let data='';
+   child=proc;let data='',trouble='';
    proc.stdout.on('data',b=>{data+=b;if(data.length>32000000)proc.kill()}).setEncoding('utf8');
-   proc.stderr.resume();proc.stdin.on('error',()=>{});proc.stdin.end(input);
-   proc.on('error',()=>reject(Error('Install Islam Space 0.3 and set islamSpace.executable.')));
+   proc.stderr.setEncoding('utf8').on('data',b=>{trouble=(trouble+b).slice(-2000)});proc.stdin.on('error',()=>{});proc.stdin.end(input);
+   proc.on('error',()=>reject(Error(MISSING)));
    proc.on('close',code=>{
     child=undefined;
     if(proc.killed)return reject(Error('Cancelled'));
     try{const reply=JSON.parse(data);if(input&&reply.version!==1)throw Error();
      const run=input?reply.run:reply;if(!run.id||!run.findings)throw Error();resolve(run)
-    }catch{reject(Error('Check CLI version 0.3 and supported source files. Exit '+code))}
+    }catch{reject(Error(trouble.replace(/\s+/g,' ').trim()||'Islam Space gave no result (exit code '+code+'). Update it, then try again.'))}
    })
   })
  }
@@ -102,9 +108,11 @@ export function activate(ctx:v.ExtensionContext){
  });
  command('cancel',async()=>child?.kill());
  command('openDashboard',async()=>{
-  if(server)throw Error('Dashboard already started.');
+  // A second click opens the page again.
+  if(server){if(address)await v.env.openExternal(v.Uri.parse(address));return}
+  address='';
   server=start(['space','orchestrator','--web'],{cwd:homedir(),windowsHide:true,shell:false});
-  server.on('error',()=>v.window.showErrorMessage('CLI unavailable'));server.on('close',()=>server=undefined);
-  server.stdout?.resume();server.stderr?.resume()
+  server.on('error',()=>v.window.showErrorMessage(MISSING));server.on('close',()=>server=undefined);
+  server.stdout?.on('data',b=>{address=/http:\/\/127\.0\.0\.1:\d+/.exec(String(b))?.[0]||address});server.stderr?.resume()
  })
 }

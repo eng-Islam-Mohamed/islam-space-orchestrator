@@ -3,7 +3,7 @@
   "displayName": "Islam Space Orchestrator",
   "publisher": "islam-space-local",
   "description": "Local review, diagnostics and proposed changes for a trusted workspace.",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "engines": {
     "vscode": "^1.95.0"
   },

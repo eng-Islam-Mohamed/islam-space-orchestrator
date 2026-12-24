@@ -11,29 +11,40 @@ tableOfContents:
 
 | الرسالة | ماذا تفعل |
 |---|---|
-| **Run Islam space orchestrator login first.** | لم تسجل الدخول. سجّل الدخول برمزك: `islam space orchestrator login`. |
+| **Sign in first. Run: islam login** | سجّل الدخول بالرمز الذي أُعطي لك: `islam login`. |
+| **This account is blocked.** | من أعطاك الرمز أوقف الحساب. اطلب منه أن يعيد تفعيله، ثم سجّل الدخول مرة أخرى بالرمز نفسه. ويبقى الفحص المجاني يعمل. |
 | **This token is not valid.** | الرمز غير صالح. انسخ الرمز كاملًا مرة أخرى دون مسافات. وإن لم ينجح، فاطلب رمزًا جديدًا. |
+| **This token does not work any more.** | حُذف الحساب، أو صار له رمز جديد. اطلب الرمز الجديد. الفحص المجاني يبقى يعمل، وملفاتك تبقى على حاسوبك. |
 | **This token is already used on another computer.** | يعمل الرمز على حاسوب واحد. اطلب ممن أعطاك إياه أن يفصل الحاسوب القديم. |
 | **This account is waiting for the operator's approval.** | الحساب ينتظر الموافقة. انتظرها، ثم سجّل الدخول مرة أخرى. |
 | **This token has expired.** | انتهت صلاحية الرمز. اطلب رمزًا جديدًا. |
 | **This is an operator token.** | لصقت رمزًا مخصصًا لإدارة الحسابات. الصق رمز مستخدم. |
 | **Sign in again on this computer.** | انتهت جلستك. سجّل الدخول بالرمز نفسه. |
-| **Enable an OS credential store to use hosted access.** | ليس في النظام مخزن كلمات مرور، وهذا شائع في خوادم Linux. ثبّت واحدًا، مثل GNOME Keyring، أو استخدم الفحص المجاني. |
+| **This computer has no password store, so it cannot keep a token.** | ليس في النظام مخزن كلمات مرور، وهذا شائع في خوادم Linux. ثبّت واحدًا، مثل GNOME Keyring، أو استخدم الفحص المجاني. |
 | **Wait for the current analysis to finish, then sign in.** | لا يمكنك تغيير الحساب أثناء التحليل. |
+| **The account was changed in another window.** | تنتقل النوافذ الأخرى إلى الحساب الجديد وحدها. وإن طلبت الرسالة الانتظار، فاترك التحليل حتى ينتهي. |
 
 ## التحليلات بالذكاء الاصطناعي
 
 | الرسالة | ماذا تفعل |
 |---|---|
-| **Daily AI budget reached** | انتهت الميزانية اليومية. انتظر حتى منتصف الليل بتوقيت UTC، أو اطلب ميزانية أكبر. وتبقى الفحوصات المجانية تعمل. |
-| **Daily run quota reached**، **Monthly run quota reached** | بلغت عدد التحليلات المسموح به لليوم أو للشهر. انتظر، أو اطلب حدًا أعلى. |
-| **Hosted AI is paused by the operator** | الخدمة متوقفة للجميع. حاول لاحقًا. |
-| **Another AI request from this account is still running** | ما زال طلب آخر يعمل. انتظر نحو دقيقتين وحاول مرة أخرى. |
-| **Hosted input contains a potential secret.** | يبدو أن في هدفك كلمة مرور أو مفتاحًا. احذفه. |
-| **No eligible source in the approved scope.** | استُبعدت كل الملفات، مثلًا لأن كلًا منها يبدو أن فيه سرًا. تأكد أن في المشروع ملفات كود. |
-| **AI provider temporarily unavailable** | حدثت مشكلة في خدمة الذكاء الاصطناعي. بقيت النتائج الأخرى محفوظة. أعد التحليل لاحقًا. |
-| **Gateway unreachable or invalid response.** | تحقق من اتصالك بالإنترنت، ثم حاول مرة أخرى. |
-| **invalid JSON response**، **empty response** | أعطى الذكاء الاصطناعي جوابًا غير سليم مرتين لجزء من المشروع. بقي الباقي محفوظًا. أعد التحليل إن كان ذلك الجزء مهمًا. |
+| **AI was not used.** | شغّل البرنامج الفحص المحلي المجاني بدل الذكاء الاصطناعي. والكلمات التي بعد هذه الجملة تذكر السبب، ويعرض `islam status` حالة حسابك. |
+| **AI could not finish.** | فقد حسابك صلاحيته والذكاء الاصطناعي يعمل. الكلمات التي بعدها تذكر السبب. وقد أنجز الفحص المحلي المجاني العمل. |
+| **Today's AI budget is used up.** | انتهت الميزانية اليومية. انتظر حتى منتصف الليل بتوقيت UTC، أو اطلب ميزانية أكبر. وتبقى الفحوصات المجانية تعمل. |
+| **You have used all your AI runs for today.** | استخدمت كل تحليلات اليوم. انتظر، أو اطلب حدًا أعلى. |
+| **You have used all your AI runs for this month.** | استخدمت كل تحليلات الشهر. انتظر الشهر القادم، أو اطلب حدًا أعلى. |
+| **You have used all the AI runs of this account.** | استخدمت كل تحليلات هذا الحساب. اطلب حدًا أعلى. |
+| **This account has no AI runs.** | ليس في هذا الحساب أي تحليل بالذكاء الاصطناعي. اطلب ممن أعطاك الرمز أن يرفع الحد. |
+| **This account has no AI budget.** | ليس لهذا الحساب أي ميزانية. اطلب ممن أعطاك الرمز أن يرفعها. |
+| **The operator has paused AI for everyone.** | الخدمة متوقفة للجميع. حاول لاحقًا. |
+| **Another AI request from this account is still running.** | ما زال طلب آخر يعمل. انتظر نحو دقيقتين وحاول مرة أخرى. |
+| **The AI service did not answer.** | لم تجب الخدمة. تحقق من اتصالك بالإنترنت، ثم حاول مرة أخرى. |
+| **The AI service has a problem.** | في الخدمة مشكلة. حاول بعد بضع دقائق. وإن استمرت، فاسأل من أعطاك الرمز. |
+| **the AI service is not available for the moment** | حدثت مشكلة في خدمة الذكاء الاصطناعي. بقيت النتائج الأخرى محفوظة. أعد التحليل لاحقًا. |
+| **the AI gave an answer that cannot be used**، **the AI answer was empty or cut short** | أعطى الذكاء الاصطناعي جوابًا غير سليم مرتين لجزء من المشروع. بقي الباقي محفوظًا. أعد التحليل إن كان ذلك الجزء مهمًا. |
+| **the AI suggested changes that do not fit your code** | اقترح الذكاء الاصطناعي تعديلات لا تناسب كودك، فتُركت. كودك سليم. أعد التحليل إن كان ذلك الجزء مهمًا. |
+| **Nothing was sent to the AI, because the text looks like it holds a password or a key.** | لم يُرسل شيء، لأن النص يبدو أن فيه كلمة مرور أو مفتاحًا. احذفه من هدفك أو من ملفك. |
+| **There is no code file here that can be sent to the AI.** | استُبعدت كل الملفات، مثلًا لأن كلًا منها يبدو أن فيه سرًا. تأكد أن في المشروع ملفات كود. |
 
 ## فتح مشروع
 
@@ -91,10 +102,15 @@ tableOfContents:
 
 | الرسالة | ماذا تفعل |
 |---|---|
+| **Islam Space is not running** | الصفحة مفتوحة، لكن البرنامج مغلق. افتحه من جديد: `islam start`. |
 | **No runs yet.** | لا توجد تحليلات بعد. ابدأ واحدًا بالأمر `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | تبدأ عدة تحليلات بهذه الأحرف. اكتب أحرفًا أكثر من المعرّف. |
 | **This run has no proposed changes.** | لا يوجد ما يُصدَّر. لم يغيّر الوكلاء شيئًا. |
-| **Could not start dashboard.** | ربما يستخدم برنامج آخر المنفذ. جرّب `islam server start --port 9100`، أو اقرأ `islam server logs`. |
+| **No automatic check could read this code** | ليس في البرنامج فحص لهذه اللغة، فتكون النتيجة **HOLD** حتى لو أصلحها الذكاء الاصطناعي جيدًا. اقرأ التغييرات، ثم احفظها إن كانت صحيحة. انظر [اللغات المدعومة](/reference/languages/). |
+| **The dashboard could not start.** | ربما يستخدم برنامج آخر المنفذ. جرّب `islam server start --port 9100`، أو اقرأ `islam server logs`. |
+| **The saved data was damaged** | تلف ملف من ملفات البرنامج، بسبب انقطاع الكهرباء مثلًا. يبدأ البرنامج من جديد بقائمة فارغة ويحتفظ بالملف القديم، والرسالة تذكر مكانه. ولا تُمس مشاريعك. |
+| **The disk is full.** | القرص ممتلئ. أفرغ بعض المساحة، ثم أعد التحليل. |
+| **The app may not write in the folder where it keeps its data.** | لا يستطيع البرنامج الكتابة في مجلد بياناته. تحقق من أذونات المجلد. انظر [أين يحفظ البرنامج بياناته](/how-it-works/storage/). |
 | **Snapshot changed. Create a new mission.** | تغيّر المشروع بعد إنشاء الخطة. أنشئ خطة جديدة. |
 
 رسالتك ليست هنا؟ [اطلب المساعدة](/project/help/).

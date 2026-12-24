@@ -44,15 +44,15 @@ def test_no_admin_fallback(tmp_path, monkeypatch):
     assert r["status"] == "failed" and r["model_calls"] == 0
 
 
-def test_budget_denial_stops_run(tmp_path, monkeypatch):
+def test_a_refused_account_gets_the_whole_free_check(tmp_path, monkeypatch):
     def deny(*args, **kwargs):
         raise ValueError("budget_limit")
     monkeypatch.setattr(access, "credential", lambda: "test-token")
     monkeypatch.setattr(access, "request", deny)
     r = run_job(tmp_path)
-    # One refused call stops further paid calls; the run keeps local results and names the reason.
-    assert r["status"] == "needs_review" and r["model_calls"] == 1
-    assert any("budget_limit" in event["message"] for event in r["events"])
+    assert r["model"] == "local" and r["model_calls"] == 0 and "ai_notes" not in r
+    assert "AI budget is used up" in r["notice"] and r["quality"]["reasons"][0] == r["notice"]
+    assert "blocked" not in r["nodes"].values() and not r["quality"]["passed"]
 
 
 def test_create_user_arguments(monkeypatch):
@@ -66,7 +66,7 @@ def test_create_user_arguments(monkeypatch):
 
 
 def test_reject_malformed_token():
-    with pytest.raises(ValueError,match="Invalid token format"):
+    with pytest.raises(ValueError,match="invalid_token"):
         access.request("me",token="not-a-token")
 
 
@@ -114,7 +114,7 @@ def test_worker_limit_preserves_independent_work(tmp_path, monkeypatch, stop):
     r = run_job(tmp_path)
     assert r["status"] == "needs_review" and not r["quality"]["passed"]
     assert r["usage_unconfirmed"] and not r["changes"] and trace.count(stop)==1
-    assert r["nodes"][stop] == "blocked" and "546" in r["events"][-1]["message"]
+    assert r["nodes"][stop] == "blocked" and "not sent again" in r["events"][-1]["message"]
     assert {"performance","architecture","security"} <= r["ai_notes"].keys()
     assert r["checks"]["after"] and "judge" in trace
     if stop == "review":

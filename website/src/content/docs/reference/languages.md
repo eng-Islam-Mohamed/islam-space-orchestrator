@@ -15,6 +15,8 @@ description: What the app can do in each programming language.
 
 JSON files are also checked for mistakes in how they are written.
 
+In the languages with "No" under "Checks that the code can be read", the AI agents still review and fix the code, but nothing checks how the result is written. The app then says **No automatic check could read this code**. Read the changes before you save them.
+
 ## With the free local check
 
 Without AI, the [known risky patterns](/guides/check-security/#what-the-free-check-finds) are searched in every language above. The only automatic fix is for a missing colon in Python.

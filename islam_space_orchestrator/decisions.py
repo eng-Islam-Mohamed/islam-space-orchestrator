@@ -26,7 +26,7 @@ def remember(store, pid, op="list", text="", key="", kind="rule", expires=""):
             return items
         old = next((i for i in items if i["id"] == key), None)
         if op != "add" and not old:
-            raise ValueError("Unknown memory.")
+            raise ValueError("This rule was not found.")
         if op == "forget":
             db.execute(
                 "delete from journal where project=? and kind='memory' and id=?",
@@ -51,13 +51,13 @@ def remember(store, pid, op="list", text="", key="", kind="rule", expires=""):
                     or SECRET.search(text)
                     or SENSITIVE.search(text)
                 ):
-                    raise ValueError("Use a short, non-sensitive project decision.")
+                    raise ValueError("Write a short rule, without passwords or keys.")
                 if kind == "protect":
                     text = safe_name(text.rstrip("/"))
                 if expires:
                     expiry = datetime.fromisoformat(expires)
                     if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
-                        raise ValueError("Use a future timestamp with timezone.")
+                        raise ValueError("Choose a day in the future.")
                     expires = expiry.astimezone(timezone.utc).isoformat(
                         timespec="milliseconds"
                     )
@@ -117,7 +117,7 @@ def propose(store, pid, goal, hosted=False):
     project = store.project(pid)
     g = graph(store, project)
     if not goal.strip() or len(goal) > 1200 or SECRET.search(goal):
-        raise ValueError("Provide a short goal without credentials.")
+        raise ValueError("Write a short goal, without passwords or keys.")
     q = goal.casefold()
     choices = [
         (

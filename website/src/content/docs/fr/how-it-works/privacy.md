@@ -43,9 +43,9 @@ Sans jeton, l'application n'envoie rien d'elle-même. Elle n'utilise internet qu
 
 ## Garder le contrôle
 
-- Le badge en haut indique toujours **AI ON** (IA activée) ou **AI OFF** (IA désactivée).
+- Le badge en haut indique **AI ON** (IA activée) ou **AI OFF** (IA désactivée), ou pourquoi votre compte ne peut pas utiliser l'IA.
 - Avant votre première analyse avec IA, l'application explique tout cela et demande votre accord.
 - La commande `run` n'utilise l'IA qu'avec `--model`.
-- Désactivez l'IA dans **Settings** (réglages), ou déconnectez-vous avec `islam space orchestrator logout`.
+- Désactivez l'IA dans **Settings** (réglages), ou déconnectez-vous avec `islam logout`.
 
 Si le code appartient à votre employeur ou à un client, demandez-leur avant d'activer l'IA.

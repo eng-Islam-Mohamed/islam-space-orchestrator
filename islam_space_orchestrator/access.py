@@ -1,6 +1,8 @@
 """Pinned HTTPS endpoint. Admin credentials are never used for inference."""
+from http.client import HTTPException
 import json
 import re
+import secrets
 import threading
 import time
 from urllib.error import HTTPError, URLError
@@ -38,27 +40,57 @@ def credential(slot="user", value=None):
         elif keyring.get_password(SERVICE, slot):
             keyring.delete_password(SERVICE, slot)
     except KeyringError as error:
-        raise ValueError("Enable an OS credential store to use hosted access.") from error
+        raise ValueError("no_password_store") from error
+
+
+def saved_device(path):
+    try:
+        text = path.read_text(encoding="ascii").strip()
+    except (FileNotFoundError, UnicodeDecodeError):
+        return ""
+    return text if re.fullmatch("[0-9a-f]{32}", text) else ""
+
+
+def this_device() -> str:
+    """The random name of this computer. Made once, and again when its file is damaged."""
+    from filelock import FileLock
+    from .store import base_directory
+    device = base_directory() / ".device"
+    try:
+        device.parent.mkdir(parents=True, exist_ok=True)
+        if not saved_device(device):
+            with FileLock(str(device) + ".lock", timeout=5):
+                if not saved_device(device):
+                    new = device.with_name(".device-" + secrets.token_hex(4))
+                    new.write_text(secrets.token_hex(16), encoding="ascii")
+                    new.replace(device)
+        return saved_device(device)
+    except OSError:
+        raise ValueError("folder_locked") from None
+
+
+def usable(op, reply) -> bool:
+    """Whether an answer has what the app reads from it. A broken service must not break the app."""
+    def number(name):
+        return type(reply.get(name)) in (int, float)
+    if not isinstance(reply, dict):
+        return False
+    if op in {"me", "login"}:
+        return isinstance(reply.get("name"), str) and all(map(number, ("used", "quota", "spent", "budget")))
+    if op in {"infer", "poll"}:
+        return isinstance(reply.get("pending"), str) or isinstance(reply.get("content"), str) and number("cost") and number("tokens")
+    listed = {"users": "users", "logs": "events"}.get(op)
+    return not listed or isinstance(reply.get(listed), list)
 
 
 def request(op, *, admin=False, token=None, **fields):
     token = token or credential("admin" if admin else "user")
     if not token:
-        raise ValueError("Admin credential unavailable." if admin else "Run Islam space orchestrator login first.")
+        raise ValueError("admin_required" if admin else "Sign in first. Run: islam login")
     if not re.fullmatch(r"iso_(adm|usr)_[0-9a-f]{64}", token):
-        raise ValueError("Invalid token format.")
+        raise ValueError("invalid_token")
     if not admin:
-        import secrets
-        from .store import base_directory
-        root=base_directory()
-        root.mkdir(parents=True,exist_ok=True)
-        device=root/".device"
-        if not device.exists():
-            from filelock import FileLock
-            with FileLock(str(device)+".lock",timeout=5):
-                if not device.exists():
-                    device.write_text(secrets.token_hex(16),encoding="ascii")
-        fields.setdefault("device",device.read_text(encoding="ascii").strip())
+        fields.setdefault("device",this_device())
     if op == "infer":
         fields["background"] = True
     body = json.dumps({"op": op, **fields}, ensure_ascii=False, separators=(",", ":")).encode()
@@ -78,7 +110,12 @@ def request(op, *, admin=False, token=None, **fields):
                 time.sleep(2 + attempt * 3)
 
     try:
-        return send()
+        reply = send()
+        if not usable(op, reply):
+            if op == "poll":
+                raise InferenceError("poll_unavailable", {})
+            raise ValueError("service_error")
+        return reply
     except HTTPError as exc:
         if op in {"infer","poll"} and exc.code == 546:
             exc.close()
@@ -88,13 +125,15 @@ def request(op, *, admin=False, token=None, **fields):
             message = receipt.get("error", "")
         except (ValueError, AttributeError):
             message = ""
+        if message == "invalid_token" and op != "login" and not admin:
+            message = "token_ended"  # It worked at the sign-in, so its account was removed or has a new token.
         if op in {"infer","poll"} and isinstance(message, str) and re.fullmatch("[a-z0-9_]{1,64}", message):
             raise InferenceError(message, receipt) from None
-        raise ValueError(message if re.fullmatch("[a-z0-9_]{1,64}", str(message)) else f"Gateway HTTP {exc.code}") from None
-    except (URLError, OSError, ValueError):
+        raise ValueError(message if re.fullmatch("[a-z0-9_]{1,64}", str(message)) else "service_error") from None
+    except (URLError, OSError, HTTPException, json.JSONDecodeError, UnicodeDecodeError, RecursionError):
         if op == "poll":
             raise InferenceError("poll_unavailable", {}) from None
-        raise ValueError("Gateway unreachable or invalid response. No automatic retry.") from None
+        raise ValueError("service_unreachable") from None
 
 
 def heartbeat():
@@ -104,12 +143,15 @@ def heartbeat():
             try:
                 if credential():
                     request("heartbeat")
-                stop.wait(45)
             except ValueError:
-                return
+                pass  # Offline or refused for now. The next pulse asks again.
+            stop.wait(45)
     threading.Thread(target=pulse, daemon=True).start()
     return stop
 
+
+
+LONGEST_ANSWER, LONGEST_SILENCE = 1800, 300  # Seconds between the questions. After that the answer is given up.
 
 
 def wait_for_result(result, token, checkpoint):
@@ -118,21 +160,25 @@ def wait_for_result(result, token, checkpoint):
         return result
     ticket = result["pending"]
     if not isinstance(ticket, str) or not re.fullmatch("[a-f0-9-]{36}", ticket):
-        raise ValueError("Invalid tracking ticket.")
-    delay = 1
-    while True:
+        raise ValueError("invalid_ticket")
+    delay, waited, silent = 1, 0, 0
+    while waited < LONGEST_ANSWER and silent < LONGEST_SILENCE:
         checkpoint()
         time.sleep(delay)
         checkpoint()
+        waited += delay
         try:
             reply = request("poll", token=token, ticket=ticket)
         except InferenceError as error:
             if str(error) not in {"worker_limit", "poll_unavailable", "gateway_unavailable"}:
                 raise
+            silent += delay
             delay = min(delay * 2, 10)
             continue
+        silent = 0
         if not isinstance(reply, dict) or "pending" not in reply:
             return reply
         if reply["pending"] != ticket:
-            raise ValueError("Tracking ticket changed.")
+            raise ValueError("invalid_ticket")
         delay = min(delay + 1, 2)
+    raise InferenceError("worker_interrupted", {})

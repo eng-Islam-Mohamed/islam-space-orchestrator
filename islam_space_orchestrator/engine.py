@@ -3,14 +3,18 @@
 from concurrent.futures import ThreadPoolExecutor, wait
 from copy import deepcopy
 from pathlib import Path
+import sqlite3
 from threading import Event, Lock
 import time
+
+from filelock import FileLock, Timeout
 
 from . import analysis, quality, plans
 from .runners import verify
 from .access import MODEL
 from .hosted import Hosted, IncompleteResponse, InterruptedStage
-from .sources import checked_files, language
+from .messages import explain
+from .sources import LANGUAGES, checked_files, language
 from .store import Store, new_id, now
 
 STAGES = [
@@ -94,7 +98,10 @@ class Engine:
         self.store = Store(root)
         self.executor = ThreadPoolExecutor(max_workers=2, thread_name_prefix="islam-run")
         self.cancellations: dict[str, Event] = {}
+        self.claims: dict[str, FileLock] = {}
         self.lock = Lock()
+        self.following = Lock()
+        self.close_abandoned()
         if seed:
             self.seed()
 
@@ -115,17 +122,71 @@ class Engine:
         with self.lock:
             return bool(self.cancellations)
 
+    def claim(self, identifier: str) -> FileLock:
+        """A lock that the system lets go of when this program ends, however it ends."""
+        folder = self.store.database.parent / "active"
+        folder.mkdir(exist_ok=True)
+        return FileLock(str(folder / f"{identifier}.lock"), timeout=0, thread_local=False)
+
+    def release(self, identifier: str):
+        with self.lock:
+            self.cancellations.pop(identifier, None)
+            held = self.claims.pop(identifier, None)
+        if held:
+            held.release()
+            Path(held.lock_file).unlink(missing_ok=True)
+
+    def close_abandoned(self):
+        """End the runs whose program was closed or stopped, so that they do not look active forever."""
+        for identifier in self.store.unfinished():
+            if identifier in self.cancellations:
+                continue
+            held = self.claim(identifier)
+            try:
+                held.acquire()
+            except Timeout:
+                continue  # Another window is still working on it.
+            try:
+                self.store.abandon(identifier, "The app was closed before this analysis finished. Nothing was changed.")
+            finally:
+                held.release()
+                Path(held.lock_file).unlink(missing_ok=True)
+
+    def stop(self):
+        """Stop what is running and wait for its last step."""
+        with self.lock:
+            for signal in self.cancellations.values():
+                signal.set()
+        self.executor.shutdown(wait=True)
+
     def switch(self, root: Path):
         """Point this running session at another account's workspace. Everything shares this store."""
         from .workspace import Workspace
         self.store.open(root)
         Workspace(self.store)  # Creates the disk journal in the new workspace.
         self.profile_root = self.local_root = root
+        self.close_abandoned()
         self.seed()
 
+    def follow(self) -> bool:
+        """Use the account that another window chose. True when it changed. An analysis finishes first."""
+        from .store import state_directory
+        with self.following:
+            root = state_directory()
+            if self.switching or not self.local_root or self.local_root == root or self.busy():
+                return False
+            self.switching = True
+            try:
+                self.switch(root)
+            finally:
+                self.switching = False
+            return True
+
     def overview(self) -> dict:
+        self.close_abandoned()
         data = self.store.overview()
         data["workflows"] = WORKFLOWS
+        data["checked"] = sorted(LANGUAGES)  # File endings that the agents read. Other files are only stored.
         data["stages"] = [{"id": key, "title": title, "description": description}
                           for key, title, description in STAGES]
         return data
@@ -136,10 +197,10 @@ class Engine:
             raise ValueError("Choose a supported workflow.")
         from .store import state_directory
         if self.local_root and self.local_root!=state_directory():
-            raise ValueError("Account changed. Restart this session.")
+            raise ValueError("The account was changed in another window. Close this and try again.")
         project = self.store.project(project_id)
         if version is not None and version!=project["version"]:
-            raise ValueError("Project revision changed.")
+            raise ValueError("The project changed in the meantime. Start again to use the newest version.")
         plan=plans.compile_plan(workflow,raw=plan,hosted=model)
         from .decisions import active,guidance,remember
         policies=active(remember(self.store,project_id))
@@ -159,29 +220,43 @@ class Engine:
         }
         if mission:
             record.update(planner=mission["planner"],outputs=mission["outputs"],criteria=mission["criteria"],model_calls=mission.get("calls_used",1))
-        cancel = Event()
-        with self.lock:
-            self.cancellations[record["id"]] = cancel
-        self.store.save_run(record)
+        cancel = self.begin(record["id"])
+        try:
+            self.store.save_run(record)
+        except Exception:
+            self.release(record["id"])
+            raise
         if background:
             self.executor.submit(self.execute, deepcopy(record), project["files"], cancel)
             return record
         self.execute(record, project["files"], cancel)
         return self.store.run(record["id"])
 
+    def begin(self, identifier: str) -> Event:
+        cancel, held = Event(), self.claim(identifier)
+        try:
+            held.acquire()
+        except Timeout:
+            raise ValueError("This run is already active in another window.") from None
+        with self.lock:
+            self.cancellations[identifier], self.claims[identifier] = cancel, held
+        return cancel
+
     def resume_candidate(self,identifier):
         """Claim a confirmed proposal once. No new AI call is allowed on this path."""
         from .store import Conflict
-        with self.store.connection(True) as db:
-            run=self.store.read(db,'runs',identifier)
-            project=self.store.read(db,'projects',run['project_id'])
-            if run['status']!='paused' or project['version']!=run['base_version']:
-                raise Conflict('Cannot resume a stale or active proposal.')
-            run.update(status='queued',finished=None,pause=False)
-            self.store.write(db,'runs',run)
-        cancel=Event()
-        with self.lock:
-            self.cancellations[identifier]=cancel
+        cancel=self.begin(identifier)
+        try:
+            with self.store.connection(True) as db:
+                run=self.store.read(db,'runs',identifier)
+                project=self.store.read(db,'projects',run['project_id'])
+                if run['status']!='paused' or project['version']!=run['base_version']:
+                    raise Conflict('Cannot resume a stale or active proposal.')
+                run.update(status='queued',finished=None,pause=False)
+                self.store.write(db,'runs',run)
+        except Exception:
+            self.release(identifier)
+            raise
         self.execute(run,project['files'],cancel)
         return self.store.run(identifier)
 
@@ -202,7 +277,7 @@ class Engine:
         def checkpoint():
             duration = run.get("limits", {}).get("seconds")
             if duration is not None and run.get("active_seconds",0)+time.monotonic()-started >= duration:
-                raise ValueError("Mission time limit reached.")
+                raise ValueError("The time limit of this plan is reached.")
             if cancel.is_set():
                 raise Cancelled()
 
@@ -232,7 +307,26 @@ class Engine:
                 event(stage, "completed", "Left unchanged because you protected it: " + ", ".join(kept))
             return {path: text for path, text in proposal.items() if path not in kept}
 
-        workflow = run["workflow"]
+        def refused():
+            """The account was refused before any AI work was done, so nothing of it is worth keeping."""
+            return (ai and ai.denial and not run.get("planner") and not run["ai_cost"]
+                    and not any(stats["completed"] for stats in run["coverage"].values()))
+
+        def fall_back():
+            """Finish as a complete free check. A refused account never gets less than a person without one."""
+            nonlocal ai
+            started = run.get("usage_unconfirmed")  # The access ended while the AI was already working.
+            run["notice"] = ("AI could not finish. " if started else "AI was not used. ") + ai.denial
+            run["model"] = "local"
+            for key in ("ai_notes", "ai_cost", "ai_tokens", "coverage", *(() if started else ("sent",))):
+                run.pop(key, None)
+            if not started:
+                run["model_calls"] = 0
+            ai = None
+            advisories.clear()
+            event("run", "blocked", run["notice"] + " The free local check does the work instead.")
+
+        ai = None
         changes = {}
         issues = []
         advisories = []  # Partial agent results: reported, but they never discard a verified candidate.
@@ -243,7 +337,7 @@ class Engine:
                 fix=False
                 stages={n['stage']:n for n in run['plan']['nodes']}
             else:
-                begin("intake", "Indexing the workspace snapshot")
+                begin("intake", "Reading the project")
                 ai = Hosted(run) if run["model"] == MODEL else None
                 if ai:
                     run["job_id"]=ai.job
@@ -292,6 +386,12 @@ class Engine:
                                 continue
                             futures[stage] = plans.POOL.submit(ai.ask, stage, files, notes=prior_notes)
                         wait(futures.values())
+                        if refused():
+                            fall_back()
+                            for stage in futures:
+                                found = sum(item["category"] == stage for item in run["findings"])
+                                event(stage, "completed", f"{found} {stage} findings")
+                            futures = {}
                         errors = []
                         for stage, task in futures.items():
                             current_stage = stage
@@ -326,26 +426,35 @@ class Engine:
                 generate=plans.enabled(stages.get("tests"),run["findings"])
                 if issues and (fix or generate):
                     if fix:
-                        event("repair", "skipped", "Incomplete review. No edits requested.")
+                        event("repair", "skipped", "The review did not finish, so nothing was changed.")
                     if generate:
-                        event("tests", "skipped", "Checking original files without generated tests.")
+                        event("tests", "skipped", "The review did not finish, so no tests were written.")
                     fix = generate = False
                 if fix or generate:
-                    begin("repair","Preparing a candidate in the workspace snapshot")
+                    begin("repair","Preparing the fixes")
                     if fix:
                         try:
                             changes=ai.ask("implement" if run.get("planner") else "repair",files) if ai else analysis.local_patch(files)
                         except (IncompleteResponse, ValueError) as error:
                             if run.get("planner") and not isinstance(error, IncompleteResponse):
                                 raise
-                            changes = {}
-                            issues.append(str(error))
-                            event("repair", "blocked", str(error))
-                            generate = False
-                            if "tests" in stages:
-                                event("tests","skipped","No candidate. Checking original files instead.")
+                            if refused():
+                                fall_back()
+                                changes = analysis.local_patch(files)
+                            elif not run.get("planner") and (free := analysis.local_patch(files)):
+                                # The AI repair failed, or the account was refused in the middle. The free repair still helps.
+                                advisories.append(str(error) if str(error).startswith("repair") else f"repair: {error}")
+                                event("repair", "running", f"{advisories[-1]} The free fix is used instead.")
+                                changes = free
+                            else:
+                                changes = {}
+                                issues.append(str(error))
+                                event("repair", "blocked", str(error))
+                                generate = False
+                                if "tests" in stages:
+                                    event("tests","skipped","There is no fix to test.")
                         if run.get("planner") and not issues:
-                            if not changes:raise ValueError("No implementation generated.")
+                            if not changes:raise ValueError("The AI did not write any code for this plan. Try again, or describe it in other words.")
                             run["focus"]=list(dict.fromkeys([*changes,*run["focus"]]))
                     if generate and (ai or not fix or run["plan"]["name"]!="repair"):
                         checkpoint()
@@ -361,15 +470,19 @@ class Engine:
                                 issues.append(str(error))
                             # Without a planner, generated tests are optional: keep the repair and continue.
                             tests = {}
-                            event("tests", "blocked", str(error))
-                        if run.get("planner") and not issues and not tests:raise ValueError("No new approved regression tests generated.")
+                            if refused():
+                                fall_back()
+                                tests = analysis.syntax_test({**files, **changes})
+                            else:
+                                event("tests", "blocked", str(error))
+                        if run.get("planner") and not issues and not tests:raise ValueError("The AI did not write the tests of this plan. Try again.")
                         if changes.keys() & tests.keys():
-                            raise ValueError("Conflicting test and repair proposals.")
+                            raise ValueError("The fixes and the new tests change the same file. Nothing was used. Try again.")
                         changes.update(tests)
                         if run["nodes"].get("tests") != "blocked":
                             event("tests","completed" if tests else "skipped",f"Proposed {len(tests)} test files")
                     elif generate:
-                        event("tests","skipped","Local repair uses syntax verification")
+                        event("tests","skipped","The free fix is checked with syntax checks")
                     changes = permitted({path: value for path, value in changes.items() if files.get(path) != value}, "repair")
                     run["attempts"] = int(bool(changes))
                     if run["stages"]["repair"] != "blocked":
@@ -380,14 +493,14 @@ class Engine:
                 from .missions import recipe_files
                 extra={} if issues else recipe_files(run["recipe"],files)
                 if changes.keys() & extra.keys():
-                    raise ValueError("Recipe conflict")
+                    raise ValueError("The template and the fixes change the same file. Nothing was used.")
                 changes.update(extra)
                 if extra:
                     event("repair","completed",f"Prepared {len(extra)} template files")
                     run["attempts"]=1
                 if run.get("pause") and not issues:
                     run.update(status="paused",candidate=changes)
-                    event("verify","paused","Candidate saved. Resume to verify.")
+                    event("verify","paused","The fixes are ready. Continue to check them.")
                     return
             if issues:
                 changes = {}
@@ -395,7 +508,7 @@ class Engine:
                 from .decisions import protect
                 with self.store.connection() as db:
                     protect(db,run["project_id"],changes)
-            begin("verify", "Measuring baseline and proposed change")
+            begin("verify", "Checking the code before and after the fixes")
             original_checks = verify(files, run["tests_requested"])
             run["checks"]["before"] = original_checks
             checkpoint()
@@ -420,7 +533,7 @@ class Engine:
                         correction = ai.ask(f"retry{run['attempts']}", combined, feedback)
                     except (IncompleteResponse, ValueError) as error:
                         # Keep the reviewed candidate for the user. A failed correction never discards it.
-                        event("repair", "blocked", f"Correction attempt incomplete ({error}). Kept the previous candidate.")
+                        event("repair", "blocked", f"The next try did not finish ({error}). The earlier fixes are kept.")
                         break
                 else:
                     break
@@ -441,7 +554,7 @@ class Engine:
                 for path, value in sorted(changes.items()) if files.get(path) != value
             ]
             if run.get("planner") and not issues and not set(run["outputs"]) <= changes.keys():
-                raise ValueError("Some approved output files were not generated.")
+                raise ValueError("The AI did not write all the files of this plan. Try again.")
             failed = sum(item["status"] == "failed" for item in candidate_checks)
             blocked = sum(item["status"] == "blocked" for item in candidate_checks)
             passed = sum(item["status"] == "passed" for item in candidate_checks)
@@ -450,7 +563,7 @@ class Engine:
             run["metrics"].update(passed=passed, failed=failed, blocked=blocked)
             if ai and plans.enabled(stages.get("judge"),run["findings"],failed,quality.score(run["snapshots"]["after"],candidate_checks)):
                 checkpoint()
-                event("verify", "running", "Reviewing candidate and local checks")
+                event("verify", "running", "Reviewing the fixes and the checks")
                 current_stage = "judge"
                 context = "Repair incomplete. Evaluate original source only. " if issues else ""
                 try:
@@ -462,7 +575,7 @@ class Engine:
                 else:
                     event("judge", "completed", run["ai_notes"]["judge"])
             elif "judge" in stages:
-                event("judge","skipped","Hosted judge disabled or condition not met")
+                event("judge","skipped","The final AI review was not needed" if ai else "The final AI review needs AI")
             missing_suite=run.get("planner") and run["tests_requested"] and any(item["name"]=="Project test suite" and item["status"]=="skipped" for item in candidate_checks)
             # An agent that could not finish never reports "completed", but its partial results are kept.
             run["status"] = "needs_review" if failed or blocked or missing_suite or issues or advisories else "completed"
@@ -473,7 +586,7 @@ class Engine:
                   f"{passed} passed, {failed} failed, {blocked} blocked"
                   + (f". {already} of the failures already failed before any change." if already else ""))
             if issues:
-                event("summary","blocked",issues[0]+" Local checks recorded. No changes applied.")
+                event("summary","blocked",issues[0]+" The local checks ran. Nothing was changed.")
             elif advisories:
                 event("summary","completed","All results kept. Notes: " + "; ".join(advisories)[:600])
         except IncompleteResponse as error:
@@ -484,10 +597,10 @@ class Engine:
             event(current_stage or "run", "blocked", str(error))
         except Cancelled:
             run["status"] = "cancelled"
-            event(current_stage or "run", "cancelled", "Run cancelled at a stage boundary")
-        except (ValueError, OSError) as error:
+            event(current_stage or "run", "cancelled", "Stopped. Nothing was changed.")
+        except (ValueError, OSError, sqlite3.Error) as error:
             run["status"] = "failed"
-            event(current_stage or "run", "failed", str(error))
+            event(current_stage or "run", "failed", explain(error))
         except Exception:
             run["status"] = "failed"
             event(current_stage or "run", "failed", "The engine hit an unexpected error.")
@@ -499,7 +612,8 @@ class Engine:
             for key,val in run['nodes'].items():
                 if val in ('pending','running'):
                     run['nodes'][key]='cancelled' if run['status']=='cancelled' else 'skipped'
-            self.store.save_run(run)
-            with self.lock:
-                self.cancellations.pop(run["id"], None)
+            try:
+                self.store.save_run(run)
+            finally:  # Without this, a full disk would leave the app busy for ever.
+                self.release(run["id"])
 

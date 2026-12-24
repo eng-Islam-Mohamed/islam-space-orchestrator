@@ -37,7 +37,7 @@ Ouvrez un nouveau terminal, et l'application utilise le nouvel emplacement.
 
 ## Le supprimer
 
-1. Déconnectez-vous : `islam space orchestrator logout`.
+1. Déconnectez-vous : `islam logout`.
 2. Fermez l'application.
 3. Supprimez le dossier.
 

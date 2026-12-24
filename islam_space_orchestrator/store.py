@@ -5,8 +5,11 @@ from datetime import datetime, timezone
 import json
 import os
 from pathlib import Path
+import re
 import sqlite3
 import uuid
+
+from .messages import NotFound
 
 
 class Conflict(ValueError):
@@ -31,14 +34,12 @@ def base_directory() -> Path:
 
 def state_directory():
     root=base_directory()
-    pointer=root/'.active-profile'
-    if pointer.exists():
-        import re
-        name=pointer.read_text().strip()
-        if not re.fullmatch('[a-z][a-z0-9_-]{1,30}',name):
-            raise ValueError('Invalid workspace identity.')
-        return root/'profiles'/name
-    return root
+    try:
+        name=(root/'.active-profile').read_text(encoding='utf-8').strip()
+    except (FileNotFoundError,UnicodeDecodeError):
+        return root
+    # A damaged file means no account. Signing in again writes a new one.
+    return root/'profiles'/name if re.fullmatch('[a-z][a-z0-9_-]{1,30}',name) else root
 
 class Store:
     def __init__(self, root: Path):
@@ -47,7 +48,34 @@ class Store:
     def open(self, root: Path):
         root.mkdir(parents=True, exist_ok=True)
         self.database = root / "workspace.sqlite3"
+        self.damaged = None
+        try:
+            self.prepare()
+        except sqlite3.OperationalError:
+            raise  # In use, read-only or no space: the data itself is fine.
+        except sqlite3.DatabaseError:
+            self.damaged = self.set_aside()
+            self.prepare()
+
+    def set_aside(self) -> Path:
+        """Keep a damaged file under another name, so that the app can start again."""
+        kept = self.database.with_name(f"workspace-damaged-{datetime.now():%Y%m%d-%H%M%S}.sqlite3")
+        self.database.replace(kept)
+        for ending in ("-wal", "-shm"):
+            part = self.database.with_name(self.database.name + ending)
+            if part.exists():
+                part.replace(kept.with_name(kept.name + ending))
+        return kept
+
+    @property
+    def warning(self) -> str:
+        return (f"The saved data was damaged, so the app started with an empty workspace. The old file is kept: {self.damaged}"
+                if self.damaged else "")
+
+    def prepare(self):
         with self.connection() as db:
+            if db.execute("PRAGMA quick_check(1)").fetchone()[0] != "ok":
+                raise sqlite3.DatabaseError("damaged")
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS parsed(project TEXT,k TEXT,v TEXT,PRIMARY KEY(project,k));
@@ -71,7 +99,7 @@ class Store:
     def read(db, table: str, identifier: str) -> dict:
         row = db.execute(f"SELECT data FROM {table} WHERE id = ?", (identifier,)).fetchone()
         if row is None:
-            raise KeyError(identifier)
+            raise NotFound({"projects": "Project", "runs": "Run"}.get(table, "Item"), identifier)
         data = json.loads(row[0])
         if table == "runs" and data.get("model", "local") != "local":
             data["model"] = "hosted"
@@ -115,6 +143,26 @@ class Store:
     def run(self, identifier: str) -> dict:
         with self.connection() as db:
             return self.read(db, "runs", identifier)
+
+    def unfinished(self) -> list[str]:
+        with self.connection() as db:
+            return [row[0] for row in db.execute("SELECT id FROM runs WHERE json_extract(data, '$.finished') IS NULL")]
+
+    def abandon(self, identifier: str, reason: str):
+        """Close a run that nothing works on any more. One that has just finished stays as it is."""
+        with self.connection(write=True) as db:
+            run = self.read(db, "runs", identifier)
+            if run.get("finished"):
+                return
+            for steps in (run["stages"], run.get("nodes", {})):
+                steps.update({key: "cancelled" if value == "running" else "skipped"
+                              for key, value in steps.items() if value in {"running", "pending"}})
+            last = run["events"][-1]["at"] if run["events"] else run["created"]
+            run["events"].append({"seq": len(run["events"]) + 1, "stage": "run", "status": "cancelled", "message": reason, "at": last})
+            run.update(status="cancelled", finished=last)
+            worked = datetime.fromisoformat(last) - datetime.fromisoformat(run["created"])
+            run["metrics"]["elapsed_ms"] = round(worked.total_seconds() * 1000)
+            self.write(db, "runs", run)
 
     def overview(self) -> dict:
         with self.connection() as db:

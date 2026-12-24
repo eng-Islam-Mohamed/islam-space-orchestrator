@@ -20,6 +20,7 @@ DOCS = Path(__file__).parents[1] / "website/src/content/docs"
 PAGES = {"": DOCS / "reference/commands.md", "ar": DOCS / "ar/reference/commands.md", "fr": DOCS / "fr/reference/commands.md"}
 ROOT = "islam space orchestrator"
 GROUPS = [
+    ("Short commands", "These are enough for most people.", ["islam start", "islam status", "islam login", "islam logout", "islam stop", "islam"]),
     ("Open the app", "", [ROOT]),
     ("Check and fix", "", ["run", "status", "history", "projects", "patch", "report", "gate"]),
     ("Save to your folder", "These commands work on a linked folder. See [Save fixes to your folder](/guides/save-fixes/).",
@@ -33,6 +34,7 @@ GROUPS = [
     ("For editors", "", ["editor"]),
 ]
 EXAMPLES = {
+    "islam start": ["islam start", "islam start ./my-project", "islam start --web"],
     ROOT: ["islam space orchestrator", "islam space orchestrator --web", "islam space orchestrator --import ./my-project"],
     "run": ["islam space orchestrator run --repo ./my-project",
             'islam space orchestrator run --project PROJECT_ID --model --goal "Fix the checkout total"',
@@ -52,7 +54,7 @@ EXAMPLES = {
 TITLE = "Commands"
 DESCRIPTION = "Every command and option of Islam Space Orchestrator, generated from the code."
 INTRO = [
-    "Every command starts with `islam`. Most are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.",
+    "Every command starts with `islam`. All but the short commands are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.",
     "Words in capitals, such as `PROJECT_ID`, stand for your own values. `projects` lists the project IDs, and `history` lists the run IDs.",
 ]
 
@@ -102,7 +104,7 @@ def default(item, words):
 
 
 def section(name, command, words):
-    short = name if name == ROOT or name.startswith("islam server") else name.removeprefix(ROOT + " ")
+    short = name if name == ROOT else name.removeprefix(ROOT + " ")
     usage = [name]
     rows = []
     for item in options(command):
@@ -134,7 +136,7 @@ def page(language=""):
         if note:
             parts.append(words(note))
         for name in names:
-            full = name if name.startswith("islam ") else f"{ROOT} {name}"
+            full = name if name.split()[0] == "islam" else f"{ROOT} {name}"
             used.add(full)
             parts.append(section(full, known[full], words))
     if missing := set(known) - used:

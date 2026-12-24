@@ -37,7 +37,7 @@ setx ISLAM_ORCHESTRATOR_HOME "D:\IslamSpace"
 
 ## احذفه
 
-1. سجّل الخروج: `islam space orchestrator logout`.
+1. سجّل الخروج: `islam logout`.
 2. أغلق البرنامج.
 3. احذف المجلد.
 

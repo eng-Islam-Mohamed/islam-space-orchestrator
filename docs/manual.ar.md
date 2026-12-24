@@ -1,6 +1,6 @@
 ## ابدأ هنا • خريطة النظام
 
-أنت أمام نسخة الإصدار **0.7.3** من Islam Space Orchestrator. الغرض من هذا المرجع أن تبدأ من جهاز جديد وتصل إلى تشغيل يمكن مراجعته والتراجع عنه. يعمل هذا الملف وحده دون خادم أو اتصال بالإنترنت، وتُفتح الصور بالضغط عليها. من مربع البحث اكتب اسم أمر مثل `rotate` أو كلمة مثل «الموافقة». يرشّح البحث الفصول، ويمكنك استخدام Ctrl+F للوصول إلى كلمة داخل الفصل. استخدم زر الطباعة لحفظ نسخة PDF.
+أنت أمام نسخة الإصدار **0.7.4** من Islam Space Orchestrator. الغرض من هذا المرجع أن تبدأ من جهاز جديد وتصل إلى تشغيل يمكن مراجعته والتراجع عنه. يعمل هذا الملف وحده دون خادم أو اتصال بالإنترنت، وتُفتح الصور بالضغط عليها. من مربع البحث اكتب اسم أمر مثل `rotate` أو كلمة مثل «الموافقة». يرشّح البحث الفصول، ويمكنك استخدام Ctrl+F للوصول إلى كلمة داخل الفصل. استخدم زر الطباعة لحفظ نسخة PDF.
 
 ### من أنت؟
 
@@ -12,7 +12,7 @@
 
 ### افصل بين أربعة أشياء
 
-1. **الحزمة** هي البرنامج المثبت على جهازك. تحتاج إلى إصدار 0.7.3. يمكن تثبيته من PyPI أو من ملف wheel ضمن حزمة التسليم.
+1. **الحزمة** هي البرنامج المثبت على جهازك. تحتاج إلى إصدار 0.7.4. يمكن تثبيته من PyPI أو من ملف wheel ضمن حزمة التسليم.
 2. **مساحة العمل** قاعدة SQLite تحتوي نسخًا مستوردة وسجل تشغيل وقرارات. الملف الأصلي على القرص يبقى منفصلًا. التعديل الذي تقبله في VS Code استثناء موضّح في فصل الإضافة.
 3. **الخادم المحلي** يشغّل واجهة الويب على جهازك. عنوان 127.0.0.1 يشير إلى الجهاز الذي يفتح المتصفح. مشاركة هذا الرابط مع أحمد لن توصله إلى جهازك.
 4. **بوابة الخدمة المستضافة** تتحقق من التوكن والحصة وتنفذ الطلبات الخارجية التي تختارها. إنشاء حساب فيها لا يزامن ملفاتك. الصلاحيات الإدارية مستقلة عن توكن الاستخدام.
@@ -27,7 +27,7 @@
 
 ```powershell
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install --upgrade islam-space-orchestrator==0.7.3
+.\.venv\Scripts\python.exe -m pip install --upgrade islam-space-orchestrator==0.7.4
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\islam.exe space orchestrator
 .\.venv\Scripts\islam.exe space orchestrator --web
@@ -42,13 +42,13 @@ py -3.13 -m venv .venv
 ```powershell
 py -0p
 py -3.13 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install .\islam_space_orchestrator-0.7.3-py3-none-any.whl
+.\.venv\Scripts\python.exe -m pip install .\islam_space_orchestrator-0.7.4-py3-none-any.whl
 .\.venv\Scripts\python.exe -m pip check
 .\.venv\Scripts\python.exe -m pip show islam-space-orchestrator
 .\.venv\Scripts\islam.exe space orchestrator --help
 ```
 
-ابحث عن `Version: 0.7.3` وعن `No broken requirements found`. إن ظهرت أخطاء اتصال فالتثبيت الأول يحتاج تنزيل الاعتماديات. لتعمل الأوامر القصيرة في بقية الدليل، فعّل البيئة في نافذتك الحالية.
+ابحث عن `Version: 0.7.4` وعن `No broken requirements found`. إن ظهرت أخطاء اتصال فالتثبيت الأول يحتاج تنزيل الاعتماديات. لتعمل الأوامر القصيرة في بقية الدليل، فعّل البيئة في نافذتك الحالية.
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -64,7 +64,7 @@ islam space orchestrator run --help
 python3 --version
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install ./islam_space_orchestrator-0.7.3-py3-none-any.whl
+python -m pip install ./islam_space_orchestrator-0.7.4-py3-none-any.whl
 python -m pip check
 islam space orchestrator --help
 ```
@@ -161,7 +161,7 @@ islam space orchestrator usage
 ```powershell
 islam server status
 islam server stop
-islam space orchestrator logout
+islam logout
 ```
 
 إذا لم تكن الخدمة تعمل لا حاجة إلى stop. لإزالة البرنامج من بيئتك الحالية بعد الخروج شغّل `python -m pip uninstall islam-space-orchestrator`. لا يحذف ذلك البيانات المحلية تلقائيًا.
@@ -227,7 +227,7 @@ islam space orchestrator --web --port 9070 --no-browser
 
 - من اسم المشروع اختر Switch project لتبديل النسخة. شارة **AI ON** في الأعلى تفتح الإعدادات أو نافذة تسجيل الدخول. استخدم Ctrl+K أو Cmd+K للبحث السريع بين الشاشات والمشاريع والتشغيلات. زر الشمس أو القمر يبدل السمة.
 - **Open project** يفتح خمس طرق. Folder يقرأ المسار المحلي، Files يختار ملفات، Git link يطلب رابط HTTPS وفرعًا اختياريًا، ZIP يرفع أرشيفًا، وWrite code يبدأ بمحرر نص واسم ملف. لحفظ الإصلاحات في المجلد نفسه لاحقًا اختر open it with saving.
-- **Write code** يعرض قائمة ملفات النسخة. اختر ملفًا، عدّل النص، أضف ملفًا عبر Add file ثم اضغط Save revision. راقب رقم المراجعة. احفظ قبل الانتقال إلى تشغيل جديد حتى لا تحلل نسخة قديمة.
+- **Write code** يعرض قائمة ملفات النسخة. اختر ملفًا، عدّل النص، أضف ملفًا عبر Add file ثم اضغط Save. راقب رقم المراجعة. احفظ قبل الانتقال إلى تشغيل جديد حتى لا تحلل نسخة قديمة.
 - **Settings** يحفظ اختياراتك على هذا الجهاز للتيرمينال والويب. اختبارات المشروع تعمل تلقائيًا عندما يكون Docker جاهزًا، ولا يثبّت البرنامج Docker بنفسه.
 - **Overview** يعرض الهدف والمراحل والمدة والملفات والفحوصات. اضغط Start analysis، ثم حدد المسار والهدف. الذكاء الاصطناعي مفعّل مسبقًا. حقل الوكلاء داخل Advanced يتقدم على الاختيار العادي إذا ملأته، واتركه فارغًا للمسار المعتاد. بعد كل تشغيل تظهر بطاقة تشرح ما حدث والخطوة التالية.
 - أثناء التنفيذ اضغط على مرحلة لتصفية أحداثها ثم All events للعودة. بدّل بين Timeline وOrbit view. استخدم Stop لإيقاف جدولة العمل الآتي. لا يلغي الإيقاف كلفة طلب سبق إرساله.
@@ -875,10 +875,10 @@ islam server stop
 
 ## VS Code • التثبيت والمقارنة
 
-بعد تثبيت ملف wheel في البيئة، افتح VS Code وتحقق من أن المجلد محلي وتثق بمصدره. لا تعطل حماية Workspace Trust لأجل تشغيل الإضافة. في Extensions افتح قائمة النقاط ثم Install from VSIX واختر `islam-space-studio-0.3.1.vsix` المرفق. البديل من PowerShell داخل مجلد التسليم هو الأمر التالي.
+بعد تثبيت ملف wheel في البيئة، افتح VS Code وتحقق من أن المجلد محلي وتثق بمصدره. لا تعطل حماية Workspace Trust لأجل تشغيل الإضافة. في Extensions افتح قائمة النقاط ثم Install from VSIX واختر `islam-space-studio-0.3.2.vsix` المرفق. البديل من PowerShell داخل مجلد التسليم هو الأمر التالي.
 
 ```powershell
-code --install-extension .\islam-space-studio-0.3.1.vsix
+code --install-extension .\islam-space-studio-0.3.2.vsix
 (Get-Command islam.exe).Source
 ```
 
@@ -916,7 +916,7 @@ code --install-extension .\islam-space-studio-0.3.1.vsix
 |daily_limit|انتهت الحصة العددية. انتظر تجدد UTC أو اطلب تعديلها.|
 |budget_limit|قد تنفد ميزانية الحساب أو السقف العام أو لا يكفي المتبقي لحجز المرحلة. افحص usage وسجل الإدارة.|
 |Gateway unavailable أو timeout|تحقق من الإنترنت والحالة. لا تعاود طلبًا مدفوعًا مجهول النتيجة قبل مراجعة usage.|
-|Account changed|أغلق النافذة القديمة وشغّل جلسة من الحساب الحالي.|
+|The account was changed in another window|تغيّر الحساب في نافذة أخرى. أغلق النافذة الصغيرة وحاول مرة أخرى، فالبرنامج ينتقل إلى الحساب الجديد وحده.|
 |Protected path|راجع Project rules. لا تنسَ القاعدة إلا إن كنت تقصد السماح فعليًا.|
 |Conflict أو Snapshot changed|تغير الإصدار بعد التحليل. افتح المراجعة الأخيرة وأعد التحليل أو أنشئ مهمة جديدة.|
 |Missing dependency or cycle|راجع Depends on وتأكد أن كل معرّف موجود وأن المسار لا يعود لنفسه.|

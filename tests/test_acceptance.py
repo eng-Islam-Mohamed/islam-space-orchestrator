@@ -168,5 +168,5 @@ def test_block_and_ceiling(tmp_path, monkeypatch):
     e.executor.shutdown()
     # The ceiling stops paid calls; local results are kept for review instead of a bare failure.
     assert e.store.run(r)["status"] == "needs_review"
-    assert any("ceiling" in reason for reason in e.store.run(r)["quality"]["reasons"])
+    assert any("request limit" in reason for reason in e.store.run(r)["quality"]["reasons"])
     assert e.store.run(r)["model_calls"] == 0

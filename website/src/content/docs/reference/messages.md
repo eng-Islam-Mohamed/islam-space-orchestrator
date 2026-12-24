@@ -11,29 +11,40 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 
 | Message | What to do |
 |---|---|
-| **Run Islam space orchestrator login first.** | Sign in with your token: `islam space orchestrator login`. |
+| **Sign in first. Run: islam login** | Sign in with the token you were given: `islam login`. |
+| **This account is blocked.** | The person who gave you the token has blocked the account. Ask them to unblock it, then sign in again with the same token. The free check still works. |
 | **This token is not valid.** | Copy the whole token again, without spaces. If it still fails, ask for a new one. |
+| **This token does not work any more.** | The account was removed, or it has a new token. Ask for the new token. The free check still works, and your files stay on your computer. |
 | **This token is already used on another computer.** | A token works on one computer. Ask the person who gave it to you to disconnect the old one. |
 | **This account is waiting for the operator's approval.** | Wait for the approval, then sign in again. |
 | **This token has expired.** | Ask for a new token. |
 | **This is an operator token.** | You pasted a token for managing accounts. Paste a user token. |
 | **Sign in again on this computer.** | Your session ended. Sign in with the same token. |
-| **Enable an OS credential store to use hosted access.** | The system has no password store, which is common on Linux servers. Install one, such as GNOME Keyring, or use the free check. |
+| **This computer has no password store, so it cannot keep a token.** | The system has no password store, which is common on Linux servers. Install one, such as GNOME Keyring, or use the free check. |
 | **Wait for the current analysis to finish, then sign in.** | You cannot change account during a run. |
+| **The account was changed in another window.** | The other windows move to the new account by themselves. If the message says to wait, let the analysis finish first. |
 
 ## AI runs
 
 | Message | What to do |
 |---|---|
-| **Daily AI budget reached** | Wait until midnight UTC, or ask for a higher budget. Free checks still work. |
-| **Daily run quota reached**, **Monthly run quota reached** | The same: wait, or ask for a higher limit. |
-| **Hosted AI is paused by the operator** | The service is stopped for everyone. Try later. |
-| **Another AI request from this account is still running** | Wait about two minutes and try again. |
-| **Hosted input contains a potential secret.** | Your goal looks like it holds a password or key. Take it out. |
-| **No eligible source in the approved scope.** | Every file was left out, for example because each one looks like it holds a secret. Check that the project has source files. |
-| **AI provider temporarily unavailable** | The AI service had a problem. The other results are kept. Run it again later. |
-| **Gateway unreachable or invalid response.** | Check your internet connection, then try again. |
-| **invalid JSON response**, **empty response** | The AI answered badly twice for one part of the project. The rest is kept. Run it again if that part matters. |
+| **AI was not used.** | The app ran the free local check in place of AI. The words after it say why, and `islam status` shows your account. |
+| **AI could not finish.** | Your account lost its access while the AI was working. The words after it say why. The free local check did the work. |
+| **Today's AI budget is used up.** | Wait until midnight UTC, or ask for a higher budget. Free checks still work. |
+| **You have used all your AI runs for today.** | The same: wait, or ask for a higher limit. |
+| **You have used all your AI runs for this month.** | Wait for the next month, or ask for a higher limit. |
+| **You have used all the AI runs of this account.** | Ask for a higher limit. |
+| **This account has no AI runs.** | Ask the person who gave you the token to raise the limit. |
+| **This account has no AI budget.** | Ask the person who gave you the token to raise the budget. |
+| **The operator has paused AI for everyone.** | The service is stopped for everyone. Try later. |
+| **Another AI request from this account is still running.** | Wait about two minutes and try again. |
+| **The AI service did not answer.** | Check your internet connection, then try again. |
+| **The AI service has a problem.** | Try again in a few minutes. If it stays, ask the person who gave you the token. |
+| **the AI service is not available for the moment** | The AI service had a problem. The other results are kept. Run it again later. |
+| **the AI gave an answer that cannot be used**, **the AI answer was empty or cut short** | The AI answered badly twice for one part of the project. The rest is kept. Run it again if that part matters. |
+| **the AI suggested changes that do not fit your code** | Those changes were left out. Your code is safe. Run it again if that part matters. |
+| **Nothing was sent to the AI, because the text looks like it holds a password or a key.** | Take the password or key out of your goal or your file. |
+| **There is no code file here that can be sent to the AI.** | Every file was left out, for example because each one looks like it holds a secret. Check that the project has source files. |
 
 ## Opening a project
 
@@ -91,10 +102,15 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 
 | Message | What to do |
 |---|---|
+| **Islam Space is not running** | The page is open, but the app is closed. Open it again: `islam start`. |
 | **No runs yet.** | Start one with `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | Type more characters of the ID. |
 | **This run has no proposed changes.** | There is nothing to export. The agents changed nothing. |
-| **Could not start dashboard.** | Another program may use the port. Try `islam server start --port 9100`, or read `islam server logs`. |
+| **No automatic check could read this code** | The app has no check for this language, so the result says **HOLD** even when the AI fixed it well. Read the changes, then save them if they are right. See [supported languages](/reference/languages/). |
+| **The dashboard could not start.** | Another program may use the port. Try `islam server start --port 9100`, or read `islam server logs`. |
+| **The saved data was damaged** | A file of the app was broken, for example by a power cut. The app starts again with an empty list and keeps the old file. The message says where. Your own projects are not touched. |
+| **The disk is full.** | Free some space, then start the analysis again. |
+| **The app may not write in the folder where it keeps its data.** | Check the permissions of that folder. See [where the app keeps its data](/how-it-works/storage/). |
 | **Snapshot changed. Create a new mission.** | The project changed after the plan was made. Make a new plan. |
 
 Your message is not here? [Ask for help](/project/help/).

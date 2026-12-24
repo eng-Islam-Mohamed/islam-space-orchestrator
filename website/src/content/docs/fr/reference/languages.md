@@ -15,6 +15,8 @@ description: Ce que l'application peut faire dans chaque langage de programmatio
 
 Les fichiers JSON sont aussi vérifiés, pour trouver les erreurs d'écriture.
 
+Dans les langages marqués « Non » sous « Vérifie que le code est lisible », les agents IA relisent et corrigent le code, mais rien ne vérifie comment le résultat est écrit. L'application dit alors **No automatic check could read this code**. Lisez les changements avant de les enregistrer.
+
 ## Avec la vérification locale gratuite
 
 Sans IA, les [motifs dangereux connus](/guides/check-security/#what-the-free-check-finds) sont cherchés dans tous les langages ci-dessus. La seule correction automatique est l'ajout d'un deux-points manquant en Python.

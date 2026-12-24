@@ -57,7 +57,7 @@ def count(number, word):
 def evaluate(run, minimum=80):
     after = run["checks"]["after"]
     snapshots = run.get("snapshots")
-    reasons = []
+    reasons = [run["notice"]] if run.get("notice") else []
     if run["status"] != "completed":
         reasons.append(UNFINISHED)
     if not snapshots:
@@ -71,8 +71,8 @@ def evaluate(run, minimum=80):
         reasons.append(SERIOUS)
     if any(c["status"] in {"failed","blocked"} for c in after):
         reasons.append(FAILED)
-    if not any(c["status"]=="passed" for c in after):
-        reasons.append(UNCHECKED)
+    if left := unread(run):
+        reasons.append(left)
     suites = {"Python tests","JavaScript tests","Java Maven tests","C make test"}
     if run["tests_requested"] and not any(c["status"]=="passed" and c["name"] in suites for c in after):
         if any(c["name"] in suites for c in after):
@@ -86,12 +86,12 @@ def evaluate(run, minimum=80):
 
 
 UNFINISHED, LOW, SERIOUS = "The run did not finish cleanly", "The grade is below", "A serious problem is still in the code"
-FAILED, UNCHECKED, DESCRIBED = "A check failed or could not run", "No check passed", "The AI agents described problems in"
+FAILED, UNCHECKED, DESCRIBED = "A check failed or could not run", "No automatic check could read this code, so read it yourself before you use it", "The AI agents described problems in"
 # Reasons that repeat what the status, the counts or the grade already say.
 GENERAL = {UNFINISHED, SERIOUS, FAILED, UNCHECKED,
            # Results saved by versions before 0.7.1.
            "Run did not complete successfully", "Unresolved high-severity finding", "Failed or blocked verification",
-           "No successful checks"}
+           "No successful checks", "No check passed"}
 
 
 def severities(run, phase="after"):
@@ -104,6 +104,17 @@ def attention(run):
         return True
     found = severities(run)
     return run["status"] == "completed" and not run.get("changes") and bool(found["high"] or found["medium"] or remaining(run))
+
+
+def unread(run):
+    """Said when nothing checked the code, for example because the app has no check for its language."""
+    return "" if any(c["status"] in {"passed", "failed"} for c in run["checks"]["after"]) else UNCHECKED
+
+
+def unfixed(run):
+    """The serious problems that the changes of this run leave in the code."""
+    number = severities(run)["high"] if run.get("changes") else 0
+    return f"{count(number, 'serious problem')} {'is' if number == 1 else 'are'} still in the code" if number else ""
 
 
 def added(before, after):
@@ -162,7 +173,11 @@ def verdict(run):
         title, text = f"{count(changes, 'file')} {'was' if changes == 1 else 'were'} fixed", []
     else:
         title, text = "Nothing had to be changed", []
-    if snapshots and changes:
+    if unread(run) and not attention(run):
+        text.append(UNCHECKED + ".")
+        if changes:
+            text.append("The changes are proposals. They reach your folder only when you save them.")
+    elif snapshots and changes:
         first, last = sentence("before"), sentence("after")
         if first != last:
             text.append(f"Before the changes, the automatic checks found {first}. After the changes, they found {last}.")
@@ -173,6 +188,8 @@ def verdict(run):
         text.append("The changes are proposals. They reach your folder only when you save them.")
     elif snapshots and title == "Nothing had to be changed":
         text.append(f"The automatic checks found {sentence('after')}.")
+    if run.get("notice") and not attention(run):
+        text.insert(0, run["notice"])
     if final := described(run, ("judge",)):
         text.append(f"The final AI review has comments about {', '.join(final[:3])}{' and more' if len(final) > 3 else ''}. Read them below.")
     return {"title": title, "text": text}

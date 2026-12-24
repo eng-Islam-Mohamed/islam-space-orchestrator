@@ -5,15 +5,82 @@ tableOfContents:
   maxHeadingLevel: 3
 ---
 
-Every command starts with `islam`. Most are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.
+Every command starts with `islam`. All but the short commands are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.
 
 Words in capitals, such as `PROJECT_ID`, stand for your own values. `projects` lists the project IDs, and `history` lists the run IDs.
+
+## Short commands
+
+These are enough for most people.
+
+### islam start
+
+Open the app. The same as islam space orchestrator.
+
+```text
+islam start [FOLDER] [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `FOLDER` | Project to open: a folder, file, ZIP or HTTPS Git URL. |
+| `--web` | Open the app in the browser instead of this window. |
+
+```sh
+islam start
+islam start ./my-project
+islam start --web
+```
+
+### islam status
+
+Show your account, whether it can use AI now, and whether the dashboard runs in the background.
+
+```text
+islam status
+```
+
+### islam login
+
+Sign in to use AI. Asks for the token you were given, and keeps it in this computer's password store.
+
+```text
+islam login
+```
+
+### islam logout
+
+Sign out on this computer. The account and its projects stay.
+
+```text
+islam logout
+```
+
+### islam stop
+
+Stop the dashboard that runs in the background, if there is one.
+
+```text
+islam stop
+```
+
+### islam
+
+Islam Space finds and fixes problems in your code. Type islam start to open it.
+
+```text
+islam [OPTIONS]
+```
+
+| Option | What it does |
+|---|---|
+| `--version` | Show the installed version. |
 
 ## Open the app
 
 ### islam space orchestrator
 
-Open the live console or run a workspace command.
+Open the app, or run one command on a project.
 
 ```text
 islam space orchestrator [OPTIONS]
@@ -441,7 +508,7 @@ islam space orchestrator rollback RUN_ID
 
 ### login
 
-Save a user token in the OS credential store after validation.
+Sign in to use AI. Asks for the token you were given, and keeps it in this computer's password store.
 
 ```text
 islam space orchestrator login
@@ -449,7 +516,7 @@ islam space orchestrator login
 
 ### logout
 
-Forget this device's user credential.
+Sign out on this computer. The account and its projects stay.
 
 ```text
 islam space orchestrator logout
@@ -457,7 +524,7 @@ islam space orchestrator logout
 
 ### usage
 
-Show today's AI runs and spending for your account.
+Show whether your account is active, and today's AI runs and spending.
 
 ```text
 islam space orchestrator usage

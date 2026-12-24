@@ -5,12 +5,18 @@ description: Les changements de la dernière version d'Islam Space Orchestrator.
 
 Pour mettre à jour, fermez l'application et relancez la [commande d'installation](/start/install/#install).
 
-## 0.7.3
+## 0.7.4
 
 24 décembre 2026
 
-- L'application fonctionne maintenant sur les ordinateurs Windows avec Smart App Control. Avant, Windows bloquait certains de ses fichiers.
-- Si Windows bloque encore une bibliothèque d'images ou d'analyse, la console affiche du texte à la place des images, et l'application lit les noms dans le code lui-même.
-- [Une seule commande](/start/install/#install) installe l'application et l'ouvre, même sur un ordinateur sans Python.
+- `islam start` ouvre l'application. `islam status` dit si votre compte est actif ou bloqué, et ce que vous avez utilisé aujourd'hui. Voir [toutes les commandes courtes](/reference/commands/#short-commands).
+- Après l'installation, la commande marche dans la même fenêtre.
+- Si votre compte ne peut pas utiliser l'IA, l'application dit pourquoi partout, et lance la vérification gratuite à la place de l'IA. Avant, les agents s'arrêtaient avec une erreur.
+- Chaque message dit maintenant avec des mots simples ce qui s'est passé et quoi faire.
+- Si l'application est fermée alors que sa page est ouverte dans le navigateur, la page le dit.
+- Si la connexion, le service, le disque ou un fichier enregistré a un problème, l'application dit ce qui s'est passé et continue de marcher.
+- Quand vous changez de compte dans une fenêtre, les autres fenêtres suivent.
+- **Settings** (les réglages) contient **Sign out** (se déconnecter) et **Use another token** (utiliser un autre jeton).
+- Pour un langage que l'application ne peut pas vérifier elle-même, le résultat le dit et vous demande de lire les changements. Voir [les langages pris en charge](/reference/languages/).
 
 Tous les téléchargements, et les notes des versions précédentes, sont sur [GitHub](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/releases).

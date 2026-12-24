@@ -32,9 +32,9 @@ def validate(raw, hosted=False):
     try:
         plan = Plan.check(raw)
     except Invalid as exc:
-        raise ValueError("Invalid plan field: " + str(exc.loc)) from None
+        raise ValueError("This plan has a wrong field: " + str(exc.loc)) from None
     if (plan.mode == "hosted") != hosted:
-        raise ValueError("Plan mode and explicit hosted choice must agree.")
+        raise ValueError("The plan and your choice about AI do not agree. Turn AI on or off to match the plan.")
     by_id = {n.id: n for n in plan.nodes}
     stages = {n.stage: n for n in plan.nodes}
     if (
@@ -42,9 +42,9 @@ def validate(raw, hosted=False):
         or len(stages) != len(plan.nodes)
         or not set(stages) <= set(ORDER)
     ):
-        raise ValueError("Unknown or duplicate stage or ID.")
+        raise ValueError("An agent in this plan is unknown or used twice.")
     if not {"intake", "verify"} <= stages.keys():
-        raise ValueError("Intake and verification are required.")
+        raise ValueError("Every plan needs Reading first and the Tester.")
     done = set()
     sorted_nodes = []
     ancestors = {}
@@ -53,9 +53,9 @@ def validate(raw, hosted=False):
             (v for v in plan.nodes if v.id not in done and set(v.needs) <= done), None
         )
         if not n:
-            raise ValueError("Missing dependency or cycle.")
+            raise ValueError("An agent waits for one that is missing or that comes after it.")
         if len(set(n.needs)) != len(n.needs):
-            raise ValueError("Repeated dependency.")
+            raise ValueError("An agent waits for the same agent twice.")
         ancestors[n.stage] = set().union(
             *({by_id[k].stage} | ancestors[by_id[k].stage] for k in n.needs)
         )
@@ -72,11 +72,11 @@ def validate(raw, hosted=False):
         if n.when in ("findings", "clean") and (
             n.stage not in ("repair", "tests") or not deps.intersection(REVIEWS)
         ):
-            raise ValueError("Findings require an earlier review.")
+            raise ValueError("The condition on findings needs a reviewing agent before it.")
         if n.when in ("tests_failed", "quality_below") and n.stage != "judge":
-            raise ValueError("Check results are available only after verification.")
+            raise ValueError("A condition on check results works only after the Tester.")
         if n.stage in ("intake", "verify") and n.when != "always":
-            raise ValueError("Required barrier cannot be conditional.")
+            raise ValueError("Reading and the Tester always run. They cannot have a condition.")
     plan.nodes = sorted_nodes
     return plan.dump()
 
@@ -125,7 +125,7 @@ def waves(plan):
     while pending:
         batch = [n for n in pending if set(n["needs"]) <= done][: plan["max_parallel"]]
         if not batch:
-            raise ValueError("Unreachable review.")
+            raise ValueError("No later agent uses the result of one of the reviews.")
         yield batch
         done.update(n["id"] for n in batch)
         pending = [n for n in pending if n not in batch]

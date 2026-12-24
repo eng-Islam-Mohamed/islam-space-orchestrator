@@ -4,7 +4,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const btn=(op,label,name='')=>`<button data-op="${op}" data-name="${esc(name)}">${label}</button>`;
 async function call(op,name,value){
  const r=await fetch('/control',{method:'POST',headers:{'Content-Type':'application/json','X-Operator':key},body:JSON.stringify({op,name,value})});
- const d=await r.json();if(!r.ok)throw Error(d.error);return d
+ const d=await r.json();if(!r.ok)throw Object.assign(Error(d.error==='operator_session_required'?'This session has ended or the code is wrong. Run islam admin web again if needed.':d.error),{locked:r.status===403});return d
 }
 async function refresh(){
  const requestKey=key,d=await call('users'),log=await call('logs');if(!key||key!==requestKey)return;
@@ -44,6 +44,6 @@ panel.onclick=async e=>{
   await call(op,name,value);if(op==='lock')return fail(Error('Session ended. Restart from the terminal.'))
  }
  await refresh()
- }catch(err){fail(err)}
+ }catch(err){if(err.locked)fail(err);else $('#error').textContent=err.message}
 };
-setInterval(()=>{if(key&&!panel.hidden)refresh().catch(fail)},30000);
+setInterval(()=>{if(key&&!panel.hidden)refresh().catch(e=>e.locked?fail(e):$('#error').textContent=e.message)},30000);

@@ -40,7 +40,7 @@ def test_memory_profiles(tmp_path, monkeypatch):
     e = Engine(state_directory(), seed=False)
     assert remember(e.store, "stable")[0]["text"] == "alice"
     admin.switch_profile("bob")
-    with pytest.raises(ValueError, match="Account changed"):
+    with pytest.raises(ValueError, match="another window"):
         e.start("stable", "review", "", False, False)
     e.executor.shutdown()
 
@@ -49,7 +49,7 @@ def test_conflicting_profiles_and_account_events(tmp_path, monkeypatch):
     monkeypatch.setenv("ISLAM_ORCHESTRATOR_HOME", str(tmp_path))
     record = {}
     monkeypatch.setattr(
-        admin, "credential", lambda slot, value: record.update({slot: value})
+        admin, "credential", lambda slot, value=None: record.get(slot) if value is None else record.update({slot: value})
     )
     monkeypatch.setattr(
         admin, "request", lambda *a, **k: dict(name="user", used=5, quota=20)
@@ -89,8 +89,9 @@ def test_mission_stops_at_budget(tmp_path, monkeypatch):
     calls = []
     monkeypatch.setattr(access, "credential", lambda: "fixture")
 
-    def gateway(*args, **kwargs):
-        calls.append(1)
+    def gateway(op, **kwargs):
+        if op == "infer":  # Asking for the state of the account costs nothing.
+            calls.append(1)
         raise ValueError("budget_limit")
 
     monkeypatch.setattr(access, "request", gateway)

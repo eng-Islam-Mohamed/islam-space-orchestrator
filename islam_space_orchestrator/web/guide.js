@@ -11,19 +11,34 @@ const AGENT_NAMES = {intake:"Reading",review:"Auditor",security:"Security",perfo
 
 async function loadSession() {
   state.session=await api("/session");
+  if (state.session.warning) toast(state.session.warning,true);
   paintSession();
-  api("/session/usage").then(usage=>{guide.usage=usage;paintSession();}).catch(()=>{});
+  loadUsage();
 }
 
-function paintSession() {
-  const s=state.session, name=guide.usage.name||s.name;
-  const badge=get("#ai-badge");
-  badge.className="button ai-badge "+(s.ai?"ai-on":"ai-off");
-  badge.textContent=s.ai?"AI ON":"AI OFF";
-  badge.title=s.ai?"AI agents are on. Click to change.":s.signed_in?"AI is turned off. Click to turn it on.":"Sign in to use AI agents.";
-  get("#rail-account").textContent=s.signed_in?(name||"Signed in"):"Not signed in";
-  get("#rail-ai").textContent=s.ai?(guide.usage.budget!=null?`$${guide.usage.spent.toFixed(2)} of $${guide.usage.budget.toFixed(2)} used today`:"AI agents on"):"Free local check only";
+function loadUsage() {
+  api("/session/usage").then(usage=>{
+    const before=guide.usage.state;
+    guide.usage=usage;
+    paintSession();
+    if (usage.state!==before) refresh();
+  }).catch(()=>{});
 }
+setInterval(()=>{if (state.session?.signed_in && !document.hidden) loadUsage();},120000);
+
+function paintSession() {
+  const s=state.session, name=guide.usage.name||s.name, trouble=s.ai&&guide.usage.state;
+  const badge=get("#ai-badge");
+  badge.className="button ai-badge "+(trouble?"ai-refused":s.ai?"ai-on":"ai-off");
+  badge.textContent=trouble?"AI "+trouble.toUpperCase():s.ai?"AI ON":"AI OFF";
+  badge.title=trouble?guide.usage.error:s.ai?"AI agents are on. Click to change.":s.signed_in?"AI is turned off. Click to turn it on.":"Sign in to use AI agents.";
+  get(".local-dot").classList.toggle("refused",!!trouble);
+  get("#rail-account").textContent=s.signed_in?(name||"Signed in"):"Not signed in";
+  get("#rail-ai").textContent=trouble?guide.usage.error:s.ai?(guide.usage.budget!=null?`$${guide.usage.spent.toFixed(2)} of $${guide.usage.budget.toFixed(2)} used today`:"AI agents on"):"Free local check only";
+}
+
+/* AI is turned on and the account can use it now. */
+const aiReady = () => !!state.session?.ai&&!guide.usage.error;
 
 async function saveChoices(choices) {
   state.session=await api("/session/choices",choices);
@@ -31,12 +46,12 @@ async function saveChoices(choices) {
 }
 
 function signInDialog(welcome=false) {
-  modal(welcome?"Welcome to Islam Space":"Sign in to use AI",
-    welcome?"It checks your code, fixes problems and shows you every change. Nothing is saved to your folder until you say so.":"AI agents find and fix the most.",`
+  modal(welcome?"Welcome to Islam Space":state.session.signed_in?"Sign in with another token":"Sign in to use AI",
+    welcome?"It checks your code, fixes problems and shows you every change. Nothing is saved to your folder until you say so.":state.session.signed_in&&guide.usage.error||"AI agents find and fix the most.",`
     <form id="signin-form"><label class="field">Access token<input name="token" type="password" required autocomplete="off" spellcheck="false" maxlength="200" placeholder="iso_usr_…"></label>
     <p class="note">Paste the token you were given. No token? Ask the person who gave you Islam Space. The free local check works without one.</p>
     <p class="form-error" role="alert"></p>
-    <div class="dialog-foot"><button type="button" class="button" data-action="stay-local">Continue free without AI</button>
+    <div class="dialog-foot">${state.session.signed_in?"":'<button type="button" class="button" data-action="stay-local">Continue free without AI</button>'}
     <button type="submit" class="button primary">${icon("check")} Sign in</button></div></form>`);
   get("#signin-form input").focus();
 }
@@ -53,6 +68,18 @@ async function signInSubmit(form) {
   toast("Signed in. AI agents are on.");
 }
 
+async function signOut() {
+  if (!canLeave(null)||!window.confirm("Sign out on this computer? Your projects stay in the account and come back when you sign in again.")) return;
+  const session=await api("/session/sign-out",{});
+  Object.assign(state,{session,run:null,draft:null,projectId:null,step:null});
+  guide.usage={};
+  if (typeof disk!=="undefined") {disk.token=null;disk.project=null;}
+  await loadSession();
+  await refresh(true);
+  await route("overview");
+  toast("Signed out. The free local check still works. "+(session.left||""));
+}
+
 /* The sample never counts as the user's own project. */
 const ownProjects = () => (state.data?.projects||[]).filter(item=>item.source!=="example");
 const isSample = item => item?.source==="example";
@@ -62,11 +89,11 @@ function startGuide() {
   const step=(number,done,title,value,detail,action)=>`<li class="${done?"done":""}"><span class="guide-number" aria-hidden="true">${done?icon("check"):number}</span>
     <div><h3>${title} <span class="guide-value">${esc(value)}</span></h3><p>${esc(detail)}</p></div>${action}</li>`;
   return `<section class="panel guide-panel" aria-label="Start here"><header class="panel-head"><div><h2>Start here</h2><p>It checks your code and fixes problems. You approve every change.</p></div></header><ol class="guide-steps">
-    ${step(1,own,"Your project",own?.name||"not chosen yet",own?`${own.file_count} file${own.file_count===1?"":"s"}`:"A folder on this computer, a ZIP or a Git link.",
+    ${step(1,own,"Your project",own?.name||"not chosen yet",own?`${own.file_count} file${own.file_count===1?"":"s"}`:"A folder, a ZIP or a Git link.",
       button(own?"projects":"import",own?"Change":"Open project","folder",own?"":"primary"))}
-    ${step(2,s.ai,"AI agents",s.ai?"ON":"OFF",s.ai?"They review, fix and check your code together.":s.signed_in?"Only the free local check will run.":"Sign in to turn them on, or use the free local check.",
-      button("session",s.ai?"Change":s.signed_in?"Turn on":"Sign in","settings",own&&!s.ai?"primary":""))}
-    ${step(3,false,"Start","","The agents work, then you review what they changed.",button("run","Start analysis","play",own?"primary":"",own?"":"disabled"))}
+    ${step(2,aiReady(),"AI agents",s.ai?(guide.usage.state||"ON").toUpperCase():"OFF",s.ai&&guide.usage.error?guide.usage.error+" The free local check still runs.":s.ai?"They review, fix and check your code together.":s.signed_in?"Only the free local check will run.":"Sign in to turn them on, or use the free local check.",
+      button("session",s.ai&&guide.usage.sign_in?"Sign in":s.ai?"Change":s.signed_in?"Turn on":"Sign in","settings",own&&!s.ai?"primary":""))}
+    ${step(3,false,"Start","","You review every change.",button("run","Start analysis","play",own?"primary":"",own?"":"disabled"))}
   </ol></section>`;
 }
 
@@ -74,32 +101,38 @@ function sampleNote(run) {
   return isSample(project())&&run?`<p class="guide-note">${icon("alert")}<span><strong>This is a sample.</strong> It shows what a finished result looks like. Open your own project to begin.</span></p>`:"";
 }
 
+/* A run that asked for AI and could not use it says so before its results. */
+function aiNote(run) {
+  return run?.notice?`<p class="guide-note">${icon("alert")}<span>${esc(run.notice)} The free local check did the work.</span></p>`:"";
+}
+
 /* One sentence about what happened, and the one thing to do next. */
 function nextStep(run) {
   if (!run?.finished || isSample(project())) return "";
   const card=(tone,title,detail,actions="")=>`<section class="panel next-step ${tone}" aria-label="Next step"><div><h2>${esc(title)}</h2><p>${esc(detail)}</p></div><div class="hero-actions">${actions}</div></section>`;
+  const left=run.unfixed?` ${run.unfixed}. It is under Findings.`:run.unread?` ${run.unread}.`:"";
   const count=run.changes.length, see=button("see-changes","See the changes","code");
   if (run.status==="completed"&&count) {
     const title=`${count} file${count===1?" was":"s were"} fixed`;
     if (run.application) return card("good",title,"These fixes are already in your workspace.",see);
-    if (project()?.source!=="linked") return card("good",title,"This project was opened as a copy. Open its folder to save fixes back to it, or download them.",
+    if (project()?.source!=="linked") return card("good",title,"This project was opened as a copy. Open its folder to save fixes back to it, or download them."+left,
       see+button("disk-link","Open its folder","folder","primary"));
     const save=savedBy(run), blocked=diskReason(run), folder=disk.status?.state;
-    if (save) return card("good","Saved to your folder",`${title}. Try your app, then check it again whenever you like.`,see
+    if (save) return card("good","Saved to your folder",`${title}. Try your app, then check it again whenever you like.${left}`,see
       +(save.id===disk.status.transactions.find(t=>t.status==="committed")?.id?button("disk-rollback-preview","Undo this save","history","",`data-value="${esc(save.id)}"`):"")
       +button("run","Check again","play","primary"));
     if (blocked) return card("warn",title,blocked,see+(["changed_on_disk","snapshot_edited"].includes(folder)?button("disk-refresh","Read the folder again","history","primary")
       :folder==="recovery_required"?button("disk-recover","Recover interrupted change","alert","primary"):button("run","Start analysis","play","primary")));
-    return card("good",title,`Look at ${count===1?"it":"them"}, then save to your folder.`,see+button("disk-preview","Save to my folder","check","primary"));
+    return card("good",title,`Look at ${count===1?"it":"them"}, then save to your folder.${left}`,see+button("disk-preview","Save to my folder","check","primary"));
   }
-  if (run.status==="completed"&&!run.explained) return card("good","Nothing had to be changed",run.findings.length?`${run.findings.length} small thing${run.findings.length===1?"":"s"} may still deserve a look.`:"Your code passed the checks.",
+  if (run.status==="completed"&&!run.explained) return card("good","Nothing had to be changed",run.findings.length?`${run.findings.length} small thing${run.findings.length===1?"":"s"} may still deserve a look.`:run.unread?run.unread+".":"Your code passed the checks.",
     button("see-findings","See the results","search"));
   if (["completed","needs_review"].includes(run.status)) {
     const found=run.explained||{title:"Needs your review",detail:"Some checks did not pass."};
     return card("warn",found.title,found.detail.replace(/[.]?$/,"."),button("see-findings","See the results","search",found.fixable?"":"primary")
       +(found.fixable?button("run","Fix them","play","primary"):""));
   }
-  if (run.status==="cancelled") return card("warn","Stopped","Nothing was changed.",button("run","Start again","play","primary"));
+  if (run.status==="cancelled") return card("warn","Stopped",/closed/.test(run.events.at(-1)?.message)?run.events.at(-1).message:"Nothing was changed.",button("run","Start again","play","primary"));
   const reason=run.events.at(-1)?.message||"The analysis could not finish.";
   return card("bad","It could not finish",reason,/login|sign in/i.test(reason)?button("session","Sign in","check","primary"):button("run","Try again","play","primary"));
 }
@@ -115,11 +148,12 @@ function runDialog() {
     <fieldset class="workflow-choices"><legend class="sr-only">What should it do?</legend><div class="choice-grid">${choices}</div></fieldset>
     <label class="field">Anything specific? <input name="goal" maxlength="1800" placeholder="Optional, e.g. fix the checkout total"></label>
     <div class="switches"><label class="switch"><input type="checkbox" name="model" role="switch" ${s.ai?"checked":""} ${s.signed_in?"":"disabled"}><span><strong>AI agents</strong><small id="ai-note"></small></span></label>
-    ${s.signed_in||s.container?"":button("session","Sign in for AI","check","quiet")}
+    ${s.container||s.signed_in&&!guide.usage.sign_in?"":button("sign-in",s.signed_in?"Use another token":"Sign in for AI","check","quiet")}
     <label class="switch"><input type="checkbox" name="tests" role="switch" ${s.docker_choice?"checked":""} ${s.container?"disabled":""}><span><strong>Run the project's own tests</strong><small id="tests-note">Checking Docker…</small></span></label></div>
     <details class="advanced"><summary>Advanced: choose the agents</summary><label class="field">Agents<input name="agents" placeholder="architecture,performance"></label></details>
     ${formEnd("Start analysis","play")}</form>`);
   explainAI();
+  loadUsage();
   const form=get("#run-form"), id=state.projectId;
   form.addEventListener("change",event=>{
     if (event.target.name==="model") {guide.notice=false;explainAI();}
@@ -134,8 +168,8 @@ function runDialog() {
 
 function explainAI(notice=false) {
   const form=get("#run-form"), note=get("#ai-note"), s=state.session;
-  note.classList.toggle("warn",notice);
-  note.textContent=notice?AI_NOTICE:!s.signed_in?(s.container?"Available in the desktop installation.":"OFF. The free local check still runs."):form.model.checked?"ON. They review and fix the code, using your daily budget.":"OFF. Only the free local check runs.";
+  note.classList.toggle("warn",notice||form.model.checked&&!!guide.usage.error);
+  note.textContent=notice?AI_NOTICE:!s.signed_in?(s.container?"Available in the desktop installation.":"OFF. The free local check still runs."):form.model.checked?guide.usage.error?guide.usage.error+" The free local check runs instead.":"ON. They review and fix the code, using your daily budget.":"OFF. Only the free local check runs.";
   form.querySelector('button[type="submit"]').innerHTML=icon("play")+(notice?" I agree, start":" Start analysis");
 }
 
@@ -156,7 +190,7 @@ function sessionSettings() {
       ?`<input type="checkbox" role="switch" id="choice-ai" aria-label="Use AI agents" ${s.ai?"checked":""}>`:button("session","Sign in","check","primary")}</div>
     <div class="row"><div><h3>Your project's tests</h3><p>They run in an isolated Docker sandbox, before and after the changes.</p></div>
       <select id="choice-docker" aria-label="Run the project's tests">${[["auto","When Docker is ready"],["on","Always"],["off","Never"]].map(([key,label])=>`<option value="${key}" ${tests===key?"selected":""}>${label}</option>`).join("")}</select></div>
-    <div class="row"><div><h3>Account</h3><p>${s.signed_in?`Signed in${guide.usage.name||s.name?" as "+esc(guide.usage.name||s.name):""}. To leave this computer, run <code>islam space orchestrator logout</code> in a terminal.`:"Not signed in."}</p></div></div>`;
+    <div class="row"><div><h3>Account</h3><p>${s.signed_in?`Signed in${guide.usage.name||s.name?" as "+esc(guide.usage.name||s.name):""}. ${guide.usage.error?`<strong>${esc(guide.usage.error)}</strong>`:guide.usage.budget!=null?`The account is active: ${guide.usage.used} of ${guide.usage.quota} AI runs today.`:""}`:"Not signed in."}</p></div>${s.signed_in&&!s.container?`<div class="hero-actions">${button("sign-in","Use another token","check")}${button("sign-out","Sign out","arrow")}</div>`:""}</div>`;
 }
 
 document.addEventListener("change",event=>{
@@ -165,8 +199,10 @@ document.addEventListener("change",event=>{
 });
 
 async function guideAction(action) {
+  if (action==="sign-in") return signInDialog();
+  if (action==="sign-out") return signOut();
   if (action==="session") {
-    if (!state.session.signed_in) return signInDialog();
+    if (!state.session.signed_in||state.session.ai&&guide.usage.sign_in) return signInDialog();
     dialog.close();
     return route("settings");
   }

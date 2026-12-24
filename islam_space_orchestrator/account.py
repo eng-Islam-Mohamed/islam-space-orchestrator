@@ -7,17 +7,10 @@ AI is on for anyone who is signed in, until they turn it off.
 import json
 
 from . import access
+from .messages import MESSAGES, SIGN_IN_AGAIN, STATES, explain
 
 CHOICES = ("ai", "docker", "notice")
-MESSAGES = {
-    "invalid_token": "This token is not valid. Check that you copied all of it, or ask for a new one.",
-    "device_limit": "This token is already used on another computer. Ask the operator to disconnect it.",
-    "pending_approval": "This account is waiting for the operator's approval.",
-    "access_denied": "This account is blocked. Contact the operator.",
-    "expired": "This token has expired. Ask for a new one.",
-    "user_required": "This is an operator token. Paste a user token.",
-    "login_required": "Sign in again on this computer.",
-}
+HOLD = .0055  # The service keeps this much aside for one request.
 
 
 def recall(engine) -> dict:
@@ -56,17 +49,60 @@ def status(engine) -> dict:
     root = engine.store.database.parent
     return {"signed_in": ready, "name": root.name if root.parent.name == "profiles" else "",
             "ai": ready and saved.get("ai", True), "ai_choice": saved.get("ai"),
-            "docker_choice": saved.get("docker"), "notice": saved.get("notice", False)}
+            "docker_choice": saved.get("docker"), "notice": saved.get("notice", False),
+            "warning": engine.store.warning}
+
+
+def saved_name() -> str:
+    """The name of the account that this computer uses."""
+    from .store import state_directory
+    root = state_directory()
+    return root.name if root.parent.name == "profiles" else ""
 
 
 def usage(engine) -> dict:
-    """Today's runs and spending, or the reason they are unavailable. Uses the network."""
-    if not signed_in(engine):
-        return {}
+    return look() if signed_in(engine) else {}
+
+
+def look() -> dict:
+    """Today's runs and spending, and why AI cannot be used now, if so. Uses the network. Empty without an account."""
     try:
-        return access.request("me")
+        if not access.credential():
+            return {}
+        receipt = access.request("me")
     except ValueError as error:
-        return {"error": MESSAGES.get(str(error), str(error))}
+        state = STATES.get(str(error), "Not working")
+        return {"error": explain(error), "state": state, "sign_in": state in SIGN_IN_AGAIN}
+    code = obstacle(receipt)
+    return {**receipt, "error": MESSAGES[code], "state": STATES[code]} if code else receipt
+
+
+def obstacle(receipt: dict) -> str:
+    """The refusal that the next AI run of an active account would get, or nothing."""
+    if not receipt.get("configured", True):
+        return "provider_not_configured"
+    if receipt.get("refusal") in STATES:
+        return receipt["refusal"]  # The service also knows the limits that it does not send.
+    if not receipt.get("enabled", True):
+        return "paused"
+    if receipt["quota"] == 0:
+        return "quota_disabled"
+    if receipt["used"] >= receipt["quota"]:
+        return "daily_limit"
+    if receipt["budget"] < HOLD:
+        return "no_budget"
+    return "budget_limit" if receipt["spent"] + HOLD > receipt["budget"] else ""
+
+
+def reason(error: ValueError) -> str:
+    """Why a run was refused, in the words of the account. A refused request does not know the whole reason."""
+    code = str(error)
+    if code in {"unknown_ticket", "daily_limit", "monthly_limit", "lifetime_limit", "budget_limit"}:
+        now = look()
+        # An open request also gets lost by accident. Only an account that lost its access explains it.
+        if now.get("sign_in") or code != "unknown_ticket" and now.get("error") and now["state"] not in {"Not reachable", "Not working"}:
+            return now["error"]
+    return explain(error)
 
 
 def sign_in(engine, token: str, project_id: str | None = None) -> dict:
@@ -86,12 +122,29 @@ def sign_in(engine, token: str, project_id: str | None = None) -> dict:
         try:
             account = authenticate(token)
         except ValueError as error:
-            raise ValueError(MESSAGES.get(str(error), str(error))) from None
+            raise ValueError(explain(error)) from None
         engine.switch(state_directory())
     finally:
         engine.switching = False
     remember(engine, ai=None)
     return {**account, "project_id": unpack(engine, luggage) if luggage else None}
+
+
+def sign_out(engine) -> str:
+    """Leave the account and return this running session to the workspace without an account."""
+    from .admin import forget
+    from .store import state_directory
+
+    if engine.busy():
+        raise ValueError("Wait for the current analysis to finish, then sign out.")
+    engine.switching = True
+    try:
+        left = forget()
+        engine.switch(state_directory())
+    finally:
+        engine.switching = False
+    remember(engine, ai=False)
+    return left
 
 
 def pack(engine, project_id: str) -> dict | None:

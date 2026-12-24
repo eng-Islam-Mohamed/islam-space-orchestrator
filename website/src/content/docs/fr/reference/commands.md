@@ -5,15 +5,82 @@ tableOfContents:
   maxHeadingLevel: 3
 ---
 
-Chaque commande commence par `islam`. La plupart font partie de `islam space orchestrator`. Ajoutez `--help` à n'importe laquelle pour lire les mêmes informations dans le terminal, en anglais.
+Chaque commande commence par `islam`. À part les commandes courtes, toutes font partie de `islam space orchestrator`. Ajoutez `--help` à n'importe laquelle pour lire les mêmes informations dans le terminal, en anglais.
 
 Les mots en majuscules, comme `PROJECT_ID`, sont à remplacer par vos propres valeurs. `projects` liste les identifiants des projets, et `history` ceux des analyses.
+
+## Commandes courtes
+
+Elles suffisent à la plupart des personnes.
+
+### islam start
+
+Ouvre l'application, comme islam space orchestrator.
+
+```text
+islam start [FOLDER] [OPTIONS]
+```
+
+| Option | Ce qu'elle fait |
+|---|---|
+| `FOLDER` | Projet à ouvrir : dossier, fichier, ZIP ou adresse Git HTTPS. |
+| `--web` | Ouvre l'application dans le navigateur au lieu de cette fenêtre. |
+
+```sh
+islam start
+islam start ./my-project
+islam start --web
+```
+
+### islam status
+
+Affiche votre compte, s'il peut utiliser l'IA maintenant, et si le tableau de bord tourne en arrière-plan.
+
+```text
+islam status
+```
+
+### islam login
+
+Vous connecte pour utiliser l'IA. Demande le jeton que vous avez reçu et le garde dans le coffre à mots de passe de cet ordinateur.
+
+```text
+islam login
+```
+
+### islam logout
+
+Vous déconnecte sur cet ordinateur. Le compte et ses projets restent.
+
+```text
+islam logout
+```
+
+### islam stop
+
+Arrête le tableau de bord qui tourne en arrière-plan, s'il y en a un.
+
+```text
+islam stop
+```
+
+### islam
+
+Islam Space trouve et corrige les problèmes de votre code. Tapez islam start pour l'ouvrir.
+
+```text
+islam [OPTIONS]
+```
+
+| Option | Ce qu'elle fait |
+|---|---|
+| `--version` | Affiche la version installée. |
 
 ## Ouvrir l'application
 
 ### islam space orchestrator
 
-Ouvre la console, ou lance une commande de l'espace de travail.
+Ouvre l'application, ou lance une commande sur un projet.
 
 ```text
 islam space orchestrator [OPTIONS]
@@ -441,7 +508,7 @@ islam space orchestrator rollback RUN_ID
 
 ### login
 
-Vérifie un jeton d'utilisateur, puis le range dans le coffre à mots de passe du système.
+Vous connecte pour utiliser l'IA. Demande le jeton que vous avez reçu et le garde dans le coffre à mots de passe de cet ordinateur.
 
 ```text
 islam space orchestrator login
@@ -449,7 +516,7 @@ islam space orchestrator login
 
 ### logout
 
-Supprime le jeton de cet ordinateur.
+Vous déconnecte sur cet ordinateur. Le compte et ses projets restent.
 
 ```text
 islam space orchestrator logout
@@ -457,7 +524,7 @@ islam space orchestrator logout
 
 ### usage
 
-Affiche les analyses avec IA et les dépenses du jour de votre compte.
+Indique si votre compte est actif, et affiche les analyses avec IA et les dépenses du jour.
 
 ```text
 islam space orchestrator usage

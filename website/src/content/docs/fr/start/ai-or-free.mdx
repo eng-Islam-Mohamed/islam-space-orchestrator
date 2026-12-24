@@ -3,7 +3,7 @@ title: IA ou vérification gratuite
 description: Comparez les agents IA et la vérification locale gratuite, connectez-vous avec un jeton, et activez ou désactivez l'IA.
 ---
 
-Un badge en haut de l'application indique toujours **AI ON** (IA activée) ou **AI OFF** (IA désactivée).
+Un badge en haut de l'application indique **AI ON** (IA activée) ou **AI OFF** (IA désactivée). Si votre compte ne peut pas utiliser l'IA, le badge devient rouge et dit pourquoi, par exemple `AI BLOCKED` (compte bloqué).
 
 | | Avec l'IA | Vérification locale gratuite |
 |---|---|---|
@@ -25,7 +25,7 @@ Un jeton commence par `iso_usr_`. C'est comme un mot de passe : ne le partagez 
 Collez le jeton dans la fenêtre d'accueil. Vous pouvez aussi utiliser une commande, qui cache ce que vous collez :
 
 ```sh
-islam space orchestrator login
+islam login
 ```
 
 Le jeton est rangé dans le coffre à mots de passe de votre système, comme le Gestionnaire d'informations d'identification de Windows. Un nouveau jeton fonctionne sur un seul ordinateur.
@@ -36,18 +36,34 @@ Ouvrez **Settings** (les réglages, <kbd>6</kbd> dans la console) et changez **A
 
 La commande `run` est différente, et c'est voulu : elle n'utilise l'IA que si vous ajoutez `--model`. Ainsi, un script ne dépense jamais d'argent par surprise.
 
-## Voir ce que vous avez utilisé
+## Voir votre compte
 
 ```sh
-islam space orchestrator usage
+islam status
 ```
 
-Cette commande affiche les analyses et les dépenses du jour, ainsi que vos limites. Le jour change à minuit UTC.
+Cette commande dit si votre compte est actif, et affiche les analyses du jour, vos dépenses et vos limites. Le jour change à minuit UTC. Le badge en haut de l'application et **Settings** (les réglages) disent la même chose.
+
+| Votre compte | Ce que cela veut dire |
+|---|---|
+| `active` | L'IA fonctionne. |
+| `Blocked` | La personne qui vous a donné le jeton a bloqué le compte. Demandez-lui. |
+| `Expired` | Le jeton a expiré. Demandez-en un nouveau. |
+| `Token not valid` | Le compte a été supprimé, ou il a un nouveau jeton. Demandez le nouveau jeton. |
+| `Waiting for approval` | Le compte est nouveau. Attendez l'accord. |
+| `Signed out` | Reconnectez-vous avec le même jeton. |
+| `No runs left today`, `Budget used up` | La limite du jour est atteinte. Attendez minuit UTC, ou demandez une limite plus haute. |
+| `No runs left this month`, `No runs left` | La limite du mois ou du compte est atteinte. Attendez le mois prochain, ou demandez une limite plus haute. |
+| `No runs`, `No budget` | La limite est à zéro. Demandez une limite plus haute. |
+| `Paused` | L'IA est arrêtée pour tout le monde. Réessayez plus tard. |
+| `Not reachable`, `Not working` | Vérifiez votre connexion internet, puis réessayez dans quelques minutes. |
+
+La vérification locale gratuite marche dans tous les cas. Si vous lancez une analyse avec IA et que le compte ne peut pas l'utiliser, l'application lance la vérification gratuite et vous le dit.
 
 ## Se déconnecter
 
 ```sh
-islam space orchestrator logout
+islam logout
 ```
 
 Cela supprime le jeton de cet ordinateur.

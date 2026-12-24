@@ -49,7 +49,13 @@ jobs:
         run: |
           set PATH=C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0
           where python && exit 1
-          powershell -ExecutionPolicy ByPass -c "%SCRIPT% | iex"
+          set "APPS=%LOCALAPPDATA%\Microsoft\WindowsApps"
+          if not exist "%APPS%" mkdir "%APPS%"
+          set "PATH=%PATH%;%APPS%"
+          powershell -ExecutionPolicy ByPass -c "%SCRIPT% | iex" || exit 1
+          echo In the same window:
+          call islam --version || exit 1
+          call islam status || exit 1
       - name: Use it in a new window
         shell: powershell
         run: ./.github/checks/use.ps1
@@ -64,7 +70,7 @@ jobs:
         run: |
           powershell -ExecutionPolicy ByPass -c "$env:REMOVE | iex"
           if ($LASTEXITCODE) { throw 'It was not removed' }
-          if (Test-Path "$env:LOCALAPPDATA\Programs\IslamSpace") { throw 'Files are left' }
+          if ((Test-Path "$env:LOCALAPPDATA\Programs\IslamSpace") -or (Test-Path "$env:LOCALAPPDATA\Microsoft\WindowsApps\islam.cmd")) { throw 'Files are left' }
           $before = (Get-Content -Raw "$env:RUNNER_TEMP\path.txt").Trim(); $after = [Environment]::GetEnvironmentVariable('Path', 'User')
           if ("$after".TrimEnd(';') -ne $before.TrimEnd(';')) { throw "PATH changed from '$before' to '$after'" }
       - name: What Windows blocked
@@ -94,7 +100,7 @@ jobs:
       - name: Use it in a new terminal
         run: |
           echo 'value = 3' > demo.py
-          new() { env -i HOME="$HOME" USER="$USER" TERM=xterm PATH=/usr/bin:/bin:/usr/sbin:/sbin "$1" -lic 'command -v islam && islam space orchestrator run --repo demo.py --gate'; }
+          new() { env -i HOME="$HOME" USER="$USER" TERM=xterm PATH=/usr/bin:/bin:/usr/sbin:/sbin "$1" -lic 'command -v islam && islam status && islam space orchestrator run --repo demo.py --gate'; }
           if [ "$RUNNER_OS" = macOS ]; then new zsh; else new bash; fi
       - name: Install again, to update
         run: eval "$SCRIPT" | sh

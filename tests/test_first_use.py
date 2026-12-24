@@ -7,7 +7,7 @@ import pytest
 from starlette.testclient import TestClient
 from textual.widgets import Button, Input
 
-from islam_space_orchestrator import access, account, admin, runners
+from islam_space_orchestrator import access, account, admin, cli, runners
 from islam_space_orchestrator.api import web_app
 from islam_space_orchestrator.engine import Engine
 from islam_space_orchestrator.pipeline_display import fit, width_for
@@ -251,3 +251,56 @@ def test_web_pages_never_keep_the_token():
     assert not re.search(r"(local|session)Storage", script)
     page = (ASSETS / "index.html").read_text(encoding="utf-8")
     assert "/assets/guide.js" in page and "/assets/guide.css" in page
+
+
+@pytest.mark.parametrize("code, badge, reason", [
+    ("access_denied", "AI BLOCKED", "This account is blocked. Contact the operator."),
+    ("expired", "AI EXPIRED", "This token has expired"),
+    ("invalid_token", "AI TOKEN NOT VALID", "This token is not valid"),
+    ("service_unreachable", "AI NOT REACHABLE", "The AI service did not answer"),
+])
+def test_a_refused_account_is_never_shown_as_on(engine, cloud, monkeypatch, capsys, code, badge, reason):
+    cloud["user"] = TOKEN
+
+    def refuse(op, **fields):
+        raise ValueError(code)
+
+    monkeypatch.setattr(access, "request", refuse)
+    monkeypatch.setattr(admin, "request", refuse)
+    client = TestClient(web_app(engine), base_url="http://127.0.0.1:8765")
+    usage = client.get("/api/session/usage").json()
+    assert reason in usage["error"] and "AI " + usage["state"].upper() == badge
+    assert cli.main(["space", "orchestrator", "usage"]) == 1
+    assert reason in " ".join(capsys.readouterr().err.split())
+
+    async def console():
+        app = Terminal(engine, "http://127.0.0.1:1", motion=False)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await app.workers.wait_for_complete()
+            app.refresh_state()
+            await pilot.pause()
+            text = str(app.query_one("#command").render()) + str(app.query_one("#home-text-ai").render())
+        return text
+
+    text = asyncio.run(console())
+    assert badge in text and reason in text and "AI ON" not in text
+
+
+@pytest.mark.parametrize("answer, state", [
+    ({}, None),
+    ({"enabled": False}, "Paused"),
+    ({"used": 20}, "No runs left today"),
+    ({"quota": 0}, "No runs"),
+    ({"spent": .099}, "Budget used up"),
+])
+def test_an_active_account_says_what_it_can_still_do(engine, cloud, monkeypatch, capsys, answer, state):
+    cloud["user"] = TOKEN
+    receipt = {"name": "laptop", "used": 3, "quota": 20, "spent": .01, "budget": .1, "enabled": True, "configured": True, **answer}
+    for module in (access, admin):
+        monkeypatch.setattr(module, "request", lambda op, **fields: receipt)
+    seen = account.usage(engine)
+    assert seen.get("state") == state and bool(seen.get("error")) == bool(state) and seen["budget"] == .1
+    assert cli.main(["space", "orchestrator", "usage"]) == 0
+    said = " ".join(capsys.readouterr().out.split())
+    assert "laptop active" in said and f"{receipt['used']}/{receipt['quota']} runs" in said
+    assert not state or seen["error"][:30] in said

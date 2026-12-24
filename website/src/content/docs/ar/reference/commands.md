@@ -5,15 +5,82 @@ tableOfContents:
   maxHeadingLevel: 3
 ---
 
-يبدأ كل أمر بـ `islam`. ومعظمها جزء من `islam space orchestrator`. أضف `--help` إلى أي أمر لتقرأ المعلومات نفسها في الطرفية، بالإنجليزية.
+يبدأ كل أمر بـ `islam`. وكل الأوامر، ما عدا القصيرة، جزء من `islam space orchestrator`. أضف `--help` إلى أي أمر لتقرأ المعلومات نفسها في الطرفية، بالإنجليزية.
 
 الكلمات المكتوبة بأحرف كبيرة، مثل `PROJECT_ID`، تضع مكانها قيمك أنت. يعرض `projects` معرّفات المشاريع، ويعرض `history` معرّفات التحليلات.
+
+## الأوامر القصيرة
+
+تكفي هذه الأوامر معظم الناس.
+
+### islam start
+
+يفتح البرنامج، مثل islam space orchestrator تمامًا.
+
+```text
+islam start [FOLDER] [OPTIONS]
+```
+
+| الخيار | ما يفعله |
+|---|---|
+| `FOLDER` | المشروع الذي تريد فتحه: مجلد أو ملف أو ZIP أو رابط Git يبدأ بـ HTTPS. |
+| `--web` | يفتح البرنامج في المتصفح بدل هذه النافذة. |
+
+```sh
+islam start
+islam start ./my-project
+islam start --web
+```
+
+### islam status
+
+يعرض حسابك، وهل يستطيع استخدام الذكاء الاصطناعي الآن، وهل تعمل لوحة المتصفح في الخلفية.
+
+```text
+islam status
+```
+
+### islam login
+
+يسجّل دخولك لاستخدام الذكاء الاصطناعي. يطلب الرمز الذي أُعطي لك، ويحفظه في مخزن كلمات المرور في هذا الحاسوب.
+
+```text
+islam login
+```
+
+### islam logout
+
+يسجّل خروجك من هذا الحاسوب. ويبقى الحساب ومشاريعه.
+
+```text
+islam logout
+```
+
+### islam stop
+
+يوقف لوحة المتصفح التي تعمل في الخلفية، إن وُجدت.
+
+```text
+islam stop
+```
+
+### islam
+
+يجد Islam Space المشكلات في كودك ويصلحها. اكتب islam start لفتحه.
+
+```text
+islam [OPTIONS]
+```
+
+| الخيار | ما يفعله |
+|---|---|
+| `--version` | يعرض الإصدار المثبت. |
 
 ## فتح البرنامج
 
 ### islam space orchestrator
 
-يفتح الطرفية، أو يشغّل أحد أوامر مساحة العمل.
+يفتح البرنامج، أو يشغّل أمرًا واحدًا على مشروع.
 
 ```text
 islam space orchestrator [OPTIONS]
@@ -441,7 +508,7 @@ islam space orchestrator rollback RUN_ID
 
 ### login
 
-يتحقق من رمز المستخدم، ثم يحفظه في مخزن كلمات المرور في النظام.
+يسجّل دخولك لاستخدام الذكاء الاصطناعي. يطلب الرمز الذي أُعطي لك، ويحفظه في مخزن كلمات المرور في هذا الحاسوب.
 
 ```text
 islam space orchestrator login
@@ -449,7 +516,7 @@ islam space orchestrator login
 
 ### logout
 
-يزيل الرمز من هذا الحاسوب.
+يسجّل خروجك من هذا الحاسوب. ويبقى الحساب ومشاريعه.
 
 ```text
 islam space orchestrator logout
@@ -457,7 +524,7 @@ islam space orchestrator logout
 
 ### usage
 
-يعرض تحليلات اليوم بالذكاء الاصطناعي وإنفاق حسابك.
+يبيّن هل حسابك نشط، ويعرض تحليلات اليوم بالذكاء الاصطناعي وإنفاقه.
 
 ```text
 islam space orchestrator usage

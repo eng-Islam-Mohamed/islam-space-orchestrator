@@ -7,6 +7,8 @@
 # Smart App Control on. The Python already on the computer is neither used nor changed.
 #
 # Everything goes into one folder: %LOCALAPPDATA%\Programs\IslamSpace
+# One small text file, islam.cmd, also goes into %LOCALAPPDATA%\Microsoft\WindowsApps. Every window
+# already looks for commands there, so the command works at once in the window that is open now.
 #
 # ISLAM_NO_OPEN=1        installs without opening the app
 # ISLAM_NO_PATH=1        leaves PATH alone
@@ -29,6 +31,8 @@ function Install-IslamSpace {
     $python = Join-Path $private 'python.exe'
     $bin = Join-Path $root 'bin'
     $islam = Join-Path $bin 'islam.cmd'
+    $open = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Microsoft\WindowsApps'
+    $here = Join-Path $open 'islam.cmd'
 
     # Runs the private Python apart from the settings of any other Python. True when it worked.
     function Test-Python([string]$code) {
@@ -112,6 +116,18 @@ function Install-IslamSpace {
     # Python starts, so that Ctrl+C does not ask "Terminate batch job (Y/N)?".
     [IO.File]::WriteAllText($islam, "@goto #end 2>nul || `"%~dp0..\python\python.exe`" -I -X utf8 -m islam_space_orchestrator.cli %*`r`n", [Text.Encoding]::ASCII)
 
+    # A window reads PATH once, when it opens. This copy is for the windows that are open now.
+    $now = $false
+    if (-not $env:ISLAM_NO_PATH -and -not $env:ISLAM_INSTALL_DIR -and ($env:Path -split ';' | ForEach-Object { $_.Trim('"').TrimEnd('\') }) -contains $open) {
+        $other = Get-ChildItem -Path "$open\islam.*" -Force -ErrorAction SilentlyContinue | Where-Object { $_.FullName -ne $here -or (Get-Content -Raw -LiteralPath $here) -notmatch 'IslamSpace' }
+        if (-not $other) {
+            try {
+                [IO.File]::WriteAllText($here, "@goto #end 2>nul || `"%LOCALAPPDATA%\Programs\IslamSpace\python\python.exe`" -I -X utf8 -m islam_space_orchestrator.cli %*`r`n", [Text.Encoding]::ASCII)
+                $now = $true
+            } catch { }  # Without it the command works in every new window.
+        }
+    }
+
     if (($env:Path -split ';') -notcontains $bin) { $env:Path = "$bin;$env:Path" }
     if (-not $env:ISLAM_NO_PATH) {
         # Written directly, because the usual way would freeze the variables inside PATH.
@@ -129,15 +145,15 @@ function Install-IslamSpace {
         # What a new window will find first. A copy installed for all users can hide this one.
         $all = [Environment]::ExpandEnvironmentVariables([Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + $path)
         $first = $all -split ';' | Where-Object { $_ } | ForEach-Object { $folder = $_.Trim('"').TrimEnd('\'); "$folder\islam.exe", "$folder\islam.cmd" } | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
-        if ($first -and $first -ne $islam) {
+        if ($first -and $first -ne $islam -and $first -ne $here) {
             Write-Host "Another copy is also installed and opens first: $first" -ForegroundColor Yellow
             Write-Host 'Remove it with: pip uninstall islam-space-orchestrator' -ForegroundColor Yellow
         }
     }
 
     Write-Host ''
-    Write-Host 'Installed. To open it next time, open a new window and type:' -ForegroundColor Green
-    Write-Host '  islam space orchestrator'
+    Write-Host "Installed. To open it next time$(if (-not $now) { ', open a new window and' } else { ',' }) type:" -ForegroundColor Green
+    Write-Host '  islam start'
     Write-Host ''
     if (-not $env:ISLAM_NO_OPEN -and -not [Console]::IsInputRedirected -and -not [Console]::IsOutputRedirected) { & $islam space orchestrator }
 }

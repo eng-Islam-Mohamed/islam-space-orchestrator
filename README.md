@@ -6,9 +6,9 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 **[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)** · [العربية](https://eng-islam-mohamed.github.io/islam-space-orchestrator/ar/) · [Français](https://eng-islam-mohamed.github.io/islam-space-orchestrator/fr/)
 
-## Engineering Studio 0.7.3
+## Engineering Studio 0.7.4
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.3/docs/direct-workspace-editing.md).
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.4/docs/direct-workspace-editing.md).
 
 One command installs the app and opens it. Python is not needed first. On Windows, in PowerShell or the Command Prompt:
 
@@ -22,7 +22,7 @@ On Linux or macOS:
 curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.sh | sh
 ```
 
-With Python 3.12 to 3.15, `python -m pip install --upgrade islam-space-orchestrator` works too.
+The next time, type `islam start`. With Python 3.12 to 3.15, `python -m pip install --upgrade islam-space-orchestrator` works too.
 
 Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 
@@ -91,14 +91,14 @@ Alternatively use `docker compose up -d --build` in the repository and `docker c
 ## Launch
 
 ```powershell
-islam space orchestrator
+islam start
 ```
 
 While a run is active, the **Agent mesh** shows the agents at work and the messages they pass: reviewers report findings through the orchestrator to the fixer, the fixer hands changes to the tester, and the tester reports to the judge. It appears in the console (press **M** to show or hide it), above the plain `run` output in large terminals, and on the web Overview as a live canvas.
 
-The command opens the full-screen console. The first screen shows three steps: choose your project, check that AI is on, start. Press **1** to start an analysis, **3** to open a project, **4** for results, **5** for past runs, **6** for settings, **8** to save fixes to your folder, and **B** for the web dashboard. Use `islam space orchestrator --web` to start directly in the browser. The layout adapts from 80×24 up to full screen, and pictures keep their shape.
+The command opens the full-screen console. The first screen shows three steps: choose your project, check that AI is on, start. Press **1** to start an analysis, **3** to open a project, **4** for results, **5** for past runs, **6** for settings, **8** to save fixes to your folder, and **B** for the web dashboard. Use `islam start --web` to start directly in the browser. The layout adapts from 80×24 up to full screen, and pictures keep their shape.
 
-AI is on for everyone who is signed in. A badge always shows **AI ON** or **AI OFF**. The first AI run explains what is sent and asks once. Your choice is saved for the console and the web. The `run` command stays explicit for scripts: it uses AI only with `--model`.
+AI is on for everyone who is signed in. A badge always shows **AI ON** or **AI OFF**, or why the account cannot use AI. In that case the free local check runs in place of AI. The first AI run explains what is sent and asks once. Your choice is saved for the console and the web. The `run` command stays explicit for scripts: it uses AI only with `--model`.
 
 For a fresh clone on Windows:
 
@@ -163,13 +163,13 @@ Each write backs up every target, verifies every final hash, and can be undone b
 
 ## Token access
 
-Local analysis runs without credentials. Hosted AI requires a personal access token issued by the operator. Paste it in the welcome window of the console or the web dashboard, or use `login`. It is kept in the OS credential store. **Continue free without AI** skips it.
+Local analysis runs without credentials. Hosted AI requires a personal access token issued by the operator. Paste it in the welcome window of the console or the web dashboard, or use `islam login`. It is kept in the OS credential store. `islam status` says whether the account is active or blocked. **Continue free without AI** skips it.
 
 ```powershell
-islam space orchestrator login
-islam space orchestrator usage
+islam login
+islam status
 islam space orchestrator run --repo ./example --model
-islam space orchestrator logout
+islam logout
 ```
 
 Turn AI off or on in Settings (press 6 in the terminal). When it is on, selected source, file names, goals, project rules, review notes and verification feedback are sent through the Supabase gateway to external AI services. Review inputs for secrets first. Automatic filters are incomplete. Local run history includes model output. Treat patches as untrusted and review before applying.

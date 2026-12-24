@@ -20,7 +20,7 @@ The run on the [home page](/) checked 7 small files. It used 7 AI requests and c
 ## See your spending
 
 ```sh
-islam space orchestrator usage
+islam status
 ```
 
 Each result also shows how many AI requests it used and what they cost.

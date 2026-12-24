@@ -43,9 +43,9 @@ Without a token, the app sends nothing by itself. It uses the internet only when
 
 ## Stay in control
 
-- The badge at the top always says **AI ON** or **AI OFF**.
+- The badge at the top says **AI ON** or **AI OFF**, or why your account cannot use AI.
 - Before your first AI run, the app explains this and asks you to agree.
 - The `run` command uses AI only with `--model`.
-- Turn AI off in **Settings**, or sign out with `islam space orchestrator logout`.
+- Turn AI off in **Settings**, or sign out with `islam logout`.
 
 If the code belongs to your employer or a client, ask them before you turn AI on.

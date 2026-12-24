@@ -12,6 +12,7 @@ from rich.text import Text
 import typer
 
 from . import environments
+from .messages import PROBLEMS, explain
 from .store import Conflict
 from .workspace import Workspace
 from .workspace.service import Denied, RecoveryRequired, VerificationFailed
@@ -46,10 +47,8 @@ def guarded(command):
             code, message = EXIT_VERIFICATION, str(error)
         except Denied as error:
             code, message = EXIT_DENIED, str(error)
-        except KeyError:
-            code, message = EXIT_INVALID, "The requested item was not found."
-        except (ValueError, OSError) as error:
-            code, message = EXIT_INVALID, str(error)
+        except PROBLEMS as error:
+            code, message = EXIT_INVALID, explain(error)
         Console(stderr=True, markup=False, emoji=False).print(f"Islam Space Orchestrator: {message}")
         raise typer.Exit(code)
     return run

@@ -86,16 +86,16 @@ def transact(
         (seconds is not None and (type(seconds) != int or seconds < 1))
         or (calls is not None and (type(calls) != int or calls < 0))
     ):
-        raise ValueError("Use an optional positive duration and a nonnegative optional call budget.")
+        raise ValueError("Give the time limit as a number above 0, and the request limit as 0 or more. Leave them empty for no limit.")
     if op == "create":
         if recipe not in ("analysis", "notifications", "inventory", "autonomous"):
-            raise ValueError("Unknown mission type")
+            raise ValueError("Choose what to build from the list.")
         if recipe == "autonomous" and not model:
-            raise ValueError("Explicit --model approval required for remote planning.")
+            raise ValueError("Building from a description needs AI. Turn AI on, or add --model to the command.")
         if recipe not in ("analysis", "autonomous") and model:
-            raise ValueError("Recipes are local only")
+            raise ValueError("Templates are free and run without AI. Turn AI off for this plan.")
         if pause and model:
-            raise ValueError("Checkpoint mode is local only")
+            raise ValueError("Pausing before the check works only without AI.")
         item = propose(store, pid, goal, model)
         item["pause"] = pause
         if (
@@ -175,7 +175,7 @@ def transact(
             return items
         item = next((i for i in items if i["id"] == key), None)
         if not item:
-            raise ValueError("Unknown mission")
+            raise ValueError("This plan was not found.")
         if op == "discard" and item["status"] == "review":
             r = store.read(db, "runs", item["run_id"])
             if r.get("application", {}).get("active") or r["status"] != "completed":

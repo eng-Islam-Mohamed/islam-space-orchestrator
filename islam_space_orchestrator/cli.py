@@ -19,20 +19,21 @@ import typer
 import uvicorn
 
 from .api import web_app
-from . import account, plans
-from .admin import attach
+from . import __version__, account, plans
+from .admin import attach, login, logout
 from .server import server
 from .quality import evaluate
 from .reporting import html_report
 from .access import heartbeat
+from .messages import PROBLEMS, explain
 from .engine import Engine, WORKFLOWS
 from .sources import MAX_ARCHIVE, archive_files, folder_files, repository_files
 from .store import state_directory
 
-app = typer.Typer(help="Islam Space developer tools.", no_args_is_help=True, add_completion=False)
-space = typer.Typer(help="Local engineering workspaces.", no_args_is_help=True)
+app = typer.Typer(help="Islam Space finds and fixes problems in your code. Type islam start to open it.", invoke_without_command=True, no_args_is_help=False, add_completion=False)
+space = typer.Typer(help="All commands for projects and runs.", no_args_is_help=True)
 orchestrator = typer.Typer(
-    help="Open the live console or run a workspace command.",
+    help="Open the app, or run one command on a project.",
     invoke_without_command=True,
     no_args_is_help=False,
 )
@@ -43,6 +44,22 @@ app.add_typer(server, name="server")
 from .workspace_cli import group as disk_group  # noqa: E402
 
 orchestrator.add_typer(disk_group, name="workspace")
+
+
+def show_version(wanted: bool):
+    if wanted:
+        typer.echo(f"Islam Space Orchestrator {__version__}")
+        raise typer.Exit()
+
+
+@app.callback()
+def root(ctx: typer.Context, version: Annotated[bool, typer.Option("--version", callback=show_version, is_eager=True, help="Show the installed version.")] = False):
+    if ctx.invoked_subcommand is None:
+        if sys.stdin.isatty() and sys.stdout.isatty():
+            open_app()
+        else:
+            typer.echo(ctx.get_help())
+
 
 ProjectID = Annotated[str, typer.Argument(help="Project ID. Run projects to see it.")]
 RunID = Annotated[str, typer.Argument(help="Run ID or unique prefix.")]
@@ -79,10 +96,14 @@ def dashboard(engine: Engine, port: int):
 @contextmanager
 def workspace(*, seed: bool = False):
     engine = Engine(state_directory(), seed=seed)
+    if engine.store.warning:
+        Console(stderr=True, markup=False).print(engine.store.warning)
     try:
         yield engine
     finally:
-        engine.executor.shutdown(wait=True)
+        if engine.busy():
+            Console(stderr=True, markup=False).print("Stopping the analysis. This can take a moment.")
+        engine.stop()
 
 
 def resolve_source(engine: Engine, location: str, ref: str = "") -> dict:
@@ -137,6 +158,8 @@ def live_view(out: Console, run: dict):
 
 def show_report(out: Console, run: dict):
     out.print(report(run))
+    if run.get("notice"):
+        out.print(Text(run["notice"] + " The free local check did the work.", style="bright_yellow"))
     if run.get("nodes"):
         out.print(Text("  ·  ".join(k+" "+v for k,v in run["nodes"].items())))
     if run.get("quality"):
@@ -158,7 +181,7 @@ def select_run(engine: Engine, identifier: str | None) -> dict:
     runs = engine.overview()["runs"]
     if not identifier:
         if not runs:
-            raise ValueError("No runs yet. Start one with 'Islam space orchestrator run'.")
+            raise ValueError("No runs yet. Start one with: islam space orchestrator run --repo FOLDER.")
         return engine.store.run(runs[0]["id"])
     try:
         return engine.store.run(identifier)
@@ -171,23 +194,9 @@ def select_run(engine: Engine, identifier: str | None) -> dict:
         raise ValueError(f"Run {identifier!r} was not found.") from None
 
 
-@orchestrator.callback()
-def launch(
-    ctx: typer.Context,
-    web: Annotated[bool, typer.Option("--web", help="Open the dashboard in the browser instead of the console.")] = False,
-    no_browser: Annotated[bool, typer.Option("--no-browser", help="With --web, print the dashboard address without opening a browser.")] = False,
-    port: Annotated[int, typer.Option(min=0, max=65535, help="Port for the dashboard on this computer, or 0 to choose one automatically.")] = 0,
-    project_path: Annotated[str | None, typer.Option("--import", help="Open this folder, file, ZIP or HTTPS Git URL at startup.")] = None,
-    text_art: Annotated[bool, typer.Option("--text-art", help="Use text in place of pictures in the console.")] = False,
-    result: Annotated[str | None, typer.Option("--result", help="Open a saved run by ID in the terminal or web dashboard.")] = None,
-    no_motion: Annotated[bool, typer.Option("--no-motion", help="Skip the terminal intro and animations.")] = False,
-):
-    if ctx.invoked_subcommand is not None:
-        if web or no_browser or port or project_path or text_art or no_motion or result:
-            raise typer.UsageError("Launch options belong to the interactive command.")
-        return
+def open_app(web=False, no_browser=False, port=0, project_path=None, text_art=False, result=None, no_motion=False):
     if no_browser and not web:
-        raise typer.UsageError("--no-browser requires --web.")
+        raise typer.BadParameter("Use --no-browser together with --web.")
     if result and project_path:
         raise typer.BadParameter("Choose either --result or --import.")
     with workspace(seed=not result) as engine:
@@ -216,6 +225,69 @@ def launch(
                 if selected:
                     terminal.run_id = selected["id"]
                 terminal.run()
+
+
+@orchestrator.callback()
+def launch(
+    ctx: typer.Context,
+    web: Annotated[bool, typer.Option("--web", help="Open the dashboard in the browser instead of the console.")] = False,
+    no_browser: Annotated[bool, typer.Option("--no-browser", help="With --web, print the dashboard address without opening a browser.")] = False,
+    port: Annotated[int, typer.Option(min=0, max=65535, help="Port for the dashboard on this computer, or 0 to choose one automatically.")] = 0,
+    project_path: Annotated[str | None, typer.Option("--import", help="Open this folder, file, ZIP or HTTPS Git URL at startup.")] = None,
+    text_art: Annotated[bool, typer.Option("--text-art", help="Use text in place of pictures in the console.")] = False,
+    result: Annotated[str | None, typer.Option("--result", help="Open a saved run by ID in the terminal or web dashboard.")] = None,
+    no_motion: Annotated[bool, typer.Option("--no-motion", help="Skip the terminal intro and animations.")] = False,
+):
+    if ctx.invoked_subcommand is not None:
+        if web or no_browser or port or project_path or text_art or no_motion or result:
+            raise typer.BadParameter("--web, --no-browser, --port, --import, --text-art, --result and --no-motion only open the app. Remove them here.")
+        return
+    open_app(web, no_browser, port, project_path, text_art, result, no_motion)
+
+
+@app.command("start")
+def start(folder: Annotated[str | None, typer.Argument(help="Project to open: a folder, file, ZIP or HTTPS Git URL.")] = None,
+          web: Annotated[bool, typer.Option("--web", help="Open the app in the browser instead of this window.")] = False):
+    """Open the app. The same as islam space orchestrator."""
+    open_app(web=web, project_path=folder)
+
+
+@app.command("stop")
+def stop():
+    """Stop the dashboard that runs in the background, if there is one."""
+    from .server import current, halt, lock, probe
+    with lock():
+        if not probe(current()):
+            typer.echo("Nothing runs in the background. To close the app, press 0 in its window.")
+            return
+        halt()
+
+
+@app.command("status")
+def overall_status():
+    """Show your account, whether it can use AI now, and whether the dashboard runs in the background."""
+    from .server import current, probe
+    out, look = Console(highlight=False, emoji=False), account.look()
+    name = look.get("name") or account.saved_name()
+    if not look:
+        state, tone, detail = "not signed in", "bright_yellow", "The free local check works. To use AI: islam login"
+    elif look.get("error"):
+        state, tone, detail = look["state"].lower(), "bright_red", look["error"]
+    else:
+        state, tone, detail = "active", "bright_green", f"{look['used']} of {look['quota']} AI runs today, ${look['spent']:.2f} of ${look['budget']:.2f}"
+    dashboard = current()
+    rows = [("Version", Text(__version__)), ("Account", Text.assemble((name + "  " if name else "", "bold"), (state, f"bold {tone}"))),
+            ("", Text(detail)),
+            ("Background", Text(f"http://127.0.0.1:{dashboard['port']}" if probe(dashboard) else "nothing is running")),
+            ("Open the app", Text("islam start"))]
+    table = Table(box=None, show_header=False, padding=(0, 2, 0, 0))
+    for label, value in rows:
+        table.add_row(Text(label, style="bright_black"), value)
+    out.print(table)
+
+
+app.command("login")(login)
+app.command("logout")(logout)
 
 
 @orchestrator.command("run")
@@ -475,14 +547,14 @@ def rollback_run(run_id: RunID):
 
 def main(argv=None):
     try:
-        app(args=argv, prog_name="Islam")
+        app(args=argv, prog_name="islam")
         return 0
     except SystemExit as error:
         return int(error.code or 0)
     except KeyboardInterrupt:
         return 130
-    except (ValueError, OSError, RuntimeError) as error:
-        Console(stderr=True, markup=False, emoji=False).print(f"Islam Space Orchestrator: {error}")
+    except PROBLEMS as error:
+        Console(stderr=True, markup=False, emoji=False).print(f"Islam Space Orchestrator: {explain(error)}")
         return 1
 
 

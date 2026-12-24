@@ -10,6 +10,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Checkbox, Input, Static
 
 from . import account
+from .messages import PROBLEMS, explain
 from .sources import repository_files
 from .workspace import Workspace
 
@@ -46,7 +47,7 @@ def open_location(engine, location: str) -> tuple[str, str]:
                 status = space.refresh(status["project_id"])
             return status["project_id"], f"Opened {status['name']}: {status['files']} files."
         except (OSError, ValueError) as error:
-            note = f"Opened as a copy, so fixes cannot be saved back to it. {error}"
+            note = f"Opened as a copy, so fixes cannot be saved back to it. {explain(error)}"
     else:
         note = "Opened as a copy. Open its folder if you want to save fixes back."
     from .cli import resolve_source
@@ -123,13 +124,20 @@ class SignInDialog(Dialog):
         message.update(Text("Signing in…", CYAN))
         try:
             result = await asyncio.to_thread(account.sign_in, self.app.engine, token, self.app.project_id)
-        except (OSError, ValueError) as error:
-            message.update(Text(str(error), RED))
+        except PROBLEMS as error:
+            message.update(Text(explain(error), RED))
             button.disabled = False
             return
         self.app.project_id, self.app.run_id = result["project_id"], None
         self.app.notify(f"Welcome, {result['name']}. AI is on.")
         self.dismiss(True)
+
+
+class HomeStep(Horizontal):
+    """One step of the start screen. Its sentence can need a second line in a small window."""
+
+    def on_resize(self, event):
+        self.parent.make_room()
 
 
 class HomePanel(VerticalScroll):
@@ -141,16 +149,19 @@ class HomePanel(VerticalScroll):
     def compose(self) -> ComposeResult:
         yield Static("", id="home-intro")
         for number, (key, label) in enumerate(self.STEPS, 1):
-            with Horizontal(classes="home-step"):
+            with HomeStep(classes="home-step"):
                 yield Static(Text(str(number), f"bold {GOLD}"), classes="home-number")
                 yield Static("", id=f"home-text-{key}", classes="home-text")
                 yield Button(label, id=f"home-{key}", variant="primary" if key == "start" else "default")
         yield Static("", id="home-more")
 
     def on_resize(self, event):
+        self.make_room()
+
+    def make_room(self):
         # The three steps matter most, so the sentences around them give way first.
-        steps = sum(step.styles.height.value + step.styles.margin.bottom for step in self.query(".home-step"))
-        room = event.container_size.height
+        steps = sum(step.outer_size.height + step.styles.margin.bottom for step in self.query(".home-step"))
+        room = self.size.height
         self.query_one("#home-intro").display = room > steps
         self.query_one("#home-more").display = room > steps + 1
 
@@ -168,9 +179,12 @@ class HomePanel(VerticalScroll):
                  f"{len(project['files'])} file{'s' if len(project['files']) != 1 else ''}" + ("" if project["source"] == "linked" else " · opened as a copy"),
                  "Change [3]")
         else:
-            step("project", "Your project", "not chosen yet", GOLD, "A folder on this computer, a ZIP or a Git link.",
+            step("project", "Your project", "not chosen yet", GOLD, "A folder, a ZIP or a Git link.",
                  "Choose [3]")
-        if state["ai"]:
+        if state["ai"] and usage.get("error"):
+            step("ai", "AI agents", usage["state"].upper(), RED, usage["error"] + " The free check still runs.",
+                 "Sign in" if usage.get("sign_in") else "Settings [6]")
+        elif state["ai"]:
             spent = (f" · ${usage['spent']:.2f} of ${usage['budget']:.2f} used today" if "spent" in usage else "")
             step("ai", "AI agents", "ON", GREEN, "Signed in" + (f" as {usage.get('name') or state['name']}"
                  if usage.get("name") or state["name"] else "") + spent, "Change [6]")
@@ -178,7 +192,7 @@ class HomePanel(VerticalScroll):
             step("ai", "AI agents", "OFF", GOLD, "Only the free local check will run.", "Turn on [6]")
         else:
             step("ai", "AI agents", "OFF", GOLD, "Sign in to turn them on, or use the free local check.", "Sign in [6]")
-        step("start", "Start", "", DIM, "The agents work, then you review what they changed.", "Start [1]")
+        step("start", "Start", "", DIM, "You review every change.", "Start [1]")
         self.query_one("#home-start", Button).disabled = not project
         self.query_one("#home-more", Static).update(Text(
             "Just looking? Press 5 to open the finished sample, Signal Lab." if not project else

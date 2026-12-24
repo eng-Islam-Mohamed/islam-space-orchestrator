@@ -12,8 +12,8 @@ async function missionStudio(el,base,bind){
  <p>Decisions at planning · ${esc(m.memory.map(i=>i.text).join(' · ')||'None')}</p>
  <details><summary>Plan and checkpoints</summary><pre>${esc(JSON.stringify({history:m.history,evidence:m.evidence,reasons:m.stage_reasons,delta:m.delta,checkpoints:m.checkpoints,metrics:m.metrics,cost:m.actual_cost},null,2))}</pre><textarea aria-label="Plan JSON" id="p${m.id}">${esc(JSON.stringify(m.plan,null,2))}</textarea>${m.status==='awaiting_approval'&&!m.replans?btn('edit:'+m.id,'Save revised plan'):''}</details>
  <div class="tools">${m.status==='awaiting_approval'?btn('approve:'+m.id,'Approve and build',true)+btn('reject:'+m.id,'Reject'):m.run_id?btn('resume:'+m.id,m.pause?'Resume verification':'Check progress')+btn('open:'+m.run_id,'See the results',true):''}</div>${m.status==='review'?btn('discard:'+m.id,'Discard')+(!m.replans&&m.recipe==='analysis'&&m.plan.mode==='local'?btn('replan:'+m.id,'Replan from findings'):''):''}</article>`).join('')||empty('Nothing here yet. Describe a feature to get a plan.')}</div>
- <aside><h2>New feature</h2><textarea id="goal-lab" aria-label="What should be built?" placeholder="e.g. Add a discount code to the checkout"></textarea>${labSelect('recipe',[['autonomous','Build what I describe (AI)'],['analysis','Check and fix my code'],['notifications','Template: notification inbox (free)'],['inventory','Template: list of my files (free)']],state.session?.ai?'autonomous':'analysis')}
- <label><input id="remote" type="checkbox" ${state.session?.ai?'checked disabled':''}> AI agents · sends your code, uses your budget</label><label><input id="suite" type="checkbox"> Run the project's own tests (Docker)</label>
+ <aside><h2>New feature</h2><textarea id="goal-lab" aria-label="What should be built?" placeholder="e.g. Add a discount code to the checkout"></textarea>${labSelect('recipe',[['autonomous','Build what I describe (AI)'],['analysis','Check and fix my code'],['notifications','Template: notification inbox (free)'],['inventory','Template: list of my files (free)']],aiReady()?'autonomous':'analysis')}
+ <label><input id="remote" type="checkbox" ${aiReady()?'checked disabled':''}> AI agents · sends your code, uses your budget</label><label><input id="suite" type="checkbox"> Run the project's own tests (Docker)</label>
  <details class="advanced"><summary>Advanced limits</summary><label>Time limit in seconds <input id="duration" type="number" min="1" placeholder="No limit"></label>
  <label>AI request limit <input id="call-count" type="number" min="0" placeholder="Account limits"></label>
  <label><input id="pause" type="checkbox"> Pause before checking (free runs only)</label></details>
@@ -25,7 +25,7 @@ async function missionStudio(el,base,bind){
   if(event.target.id!=='recipe')return;
   const recipe=event.target.value,remote=find('#remote');
   remote.disabled=recipe!=='analysis';
-  remote.checked=recipe==='autonomous'||(recipe==='analysis'&&!!state.session?.ai);
+  remote.checked=recipe==='autonomous'||(recipe==='analysis'&&aiReady());
  });
  bind(async a=>{
    const [op,key]=a.split(':');
@@ -33,7 +33,7 @@ async function missionStudio(el,base,bind){
    if(op==='open'){state.run=await api('/runs/'+key);return route('overview')}
    const data={op,key};
    if(op==='create')Object.assign(data,{seconds:find('#duration').value===''?null:Number(find('#duration').value),calls:find('#call-count').value===''?null:Number(find('#call-count').value),goal:find('#goal-lab').value,recipe:find('#recipe').value,pause:find('#pause').checked,tests:find('#suite').checked,model:find('#remote').checked});
-   if(op==='create'&&data.model&&!state.session?.signed_in)return signInDialog();
+   if(op==='create'&&data.model){if(!state.session?.signed_in||guide.usage.sign_in)return signInDialog();if(guide.usage.error)throw Error(guide.usage.error)}
    if(op==='create'&&data.recipe==='autonomous'&&!confirm('Send your code to the AI now to make a plan? It uses your budget.'))return;
    if(op==='edit')data.plan=JSON.parse(find('#p'+key).value);
    if(op==='discard'&&!confirm('Discard this result? It can no longer be saved.'))return;

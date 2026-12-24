@@ -3,6 +3,7 @@
 
 const drawings = {
   play:'<path d="M6 4v16l13-8z" fill="currentColor"/>',
+  minus:'<path d="M6 12h12"/>',
   mark:'<path fill="currentColor" stroke="none" d="M1 20 10 4h4L5 20zm6 0L16 4h4l-9 16zm6 0 6-10 4 10z"/>',
   orbit:'<circle cx="12" cy="12" r="5"/><ellipse cx="12" cy="12" rx="11" ry="4.4" transform="rotate(-35 12 12)"/><path d="M19 3v4m-2-2h4"/>',
   box:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3zm-8 4.5 8 4.5 8-4.5M12 12v9"/>',
@@ -56,12 +57,25 @@ const active = run => run && ["running","queued"].includes(run.status);
 const project = () => state.data?.projects.find(item => item.id===state.projectId);
 const font = value => `<span class="mono">${esc(value)}</span>`;
 
+const CLOSED="Islam Space is not running, so this page cannot work. Open it again with the command: islam start";
+
+/* One lasting message while the program behind this page is closed. The page works again as soon as it answers. */
+function connected(ready) {
+  const bar=get("#offline");
+  if (bar.hidden===ready) return;
+  bar.hidden=ready;
+  bar.textContent=ready?"":CLOSED;
+}
+
 async function api(path, data, method="POST") {
   const options = data===undefined ? {} : {method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)};
   if (path.startsWith("/workspace/") && options.headers && typeof disk!=="undefined" && disk.token) options.headers["X-Disk-Session"]=disk.token;
-  const response = await fetch("/api"+path,options);
+  const response = await fetch("/api"+path,options).catch(()=>null);
+  connected(!!response);
+  if (!response) throw new Error(CLOSED);
   if (response.ok) return response.json();
   const problem = await response.json().catch(()=>({}));
+  if (problem.reload) location.replace(location.pathname);
   const failure = new Error(typeof problem.detail==="string" ? problem.detail : `Request failed (${response.status}).`);
   throw path.startsWith("/workspace/") && typeof diskError==="function" ? diskError(failure) : failure;
 }
@@ -161,7 +175,7 @@ function proof(run) {
   if (selected==="findings") {
     const rank={high:0,medium:1,low:2};
     body=run.findings.length?`<div class="row-list">${[...run.findings].sort((a,b)=>rank[a.severity]-rank[b.severity]).map(item=>
-      `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div>${badge(item.severity)}</article>`).join("")}</div>`:empty("No findings in this run.");
+      `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div>${badge(item.severity)}</article>`).join("")}</div>`:empty("No problems were found.");
     if (run.coverage) {
       for (const [stage, info] of Object.entries(run.coverage)) {
         body += '<p>' + esc(stage) + ' · ' + (info.skipped ? Number(info.reviewed) + ' of ' : '') + Number(info.eligible) + ' eligible files · ' + Number(info.completed) + '/' + Number(info.batches) + ' batches' + (info.gaps?.length ? ' · ' + info.gaps.length + ' skipped' : '') + '</p>';
@@ -214,7 +228,7 @@ function timeline(run) {
       <span class="track"><svg viewBox="0 0 1000 16" preserveAspectRatio="none" aria-hidden="true">
       ${ev.length?`<rect x="${x}" y="2" width="${w}" height="12" rx="3"/>`:""}</svg></span>
       <span class="span-time">${ev.length?duration(elapsed):"—"}</span>
-      <span class="span-state">${icon(status==="completed"?"check":status==="running"?"pulse":status==="failed"?"alert":"clock")}<span class="sr-only">${esc(status)}</span></span>
+      <span class="span-state">${icon({completed:"check",running:"pulse",failed:"alert",blocked:"alert",cancelled:"stop",skipped:"minus"}[status]||"clock")}<span class="sr-only">${esc(status)}</span></span>
       </button>`;
   }).join("");
   return `<section class="panel traces" aria-label="Execution timeline">
@@ -239,11 +253,11 @@ function overview() {
     [icon("test"),checks?metrics.passed+" / "+checks+" checks passed":"No checks completed"],
     [icon("layers"),run.model==="local"?"Local":"Hosted AI"]
   ]:[];
-  if(run?.quality?.after!=null)details.push([icon("shield"),"Grade "+run.quality.after+"/100 · "+(run.quality.passed?"PASS":"HOLD")]);
+  if(run?.quality?.after!=null)details.push([icon("shield"),run.unread?"No automatic check for this code":"Grade "+run.quality.after+"/100 · "+(run.quality.passed?"PASS":"HOLD")]);
   const info=run?`<div class="subtitle">${details.map(([i,v])=>`<span>${i}${esc(v)}</span>`).join("")}</div>`:"";
   return `<header class="run-title"><div><div class="title-row"><h1>${esc(run?flowTitle(run):current?.name||"Workspace")}</h1>${run?badge(run.status):""}${diskBadge()}</div>${info}</div>
     <div class="hero-actions">${run?.finished?`<a class="button" href="/api/runs/${esc(run.id)}/report">${icon("download")} Export report</a>`:button("projects","Switch project","folder")}${actions}</div></header>
-    ${sampleNote(run)}${!run||!ownProjects().length?startGuide():""}${nextStep(run)}
+    ${aiNote(run)}${sampleNote(run)}${!run||!ownProjects().length?startGuide():""}${nextStep(run)}
     ${run?.nodes?`<div class="run-nodes">${Object.entries(run.nodes).map(([k,v])=>`<span>${esc(AGENT_NAMES[k]||k)} ${badge(v)}</span>`).join("")}</div>`:""}
     ${run?meshSection(run):""}
     ${run?`<div class="inspect ${state.focusMap?"expanded":""}">${state.focusMap?pipeline(run):timeline(run)}
@@ -272,19 +286,23 @@ document.addEventListener("keydown",e=>{
   }
 });
 
+const checked = path => state.data.checked.some(ending=>path.toLowerCase().endsWith(ending));
+const UNCHECKED = "The agents check code files only. They do not check this file.";
+
 function studio() {
   const draft=state.draft;
   const newWorkspace=button("new-editor","New workspace","plus");
   if (!draft) return head("Write code","Write and analyze multiple source files.",newWorkspace)+`<section class="panel">${panelHead("Editor")}${empty("Open or create a workspace.")}</section>`;
   const source=draft.files[draft.path]??"";
-  return head("Write code","Edit the copy kept here, then start an analysis.",newWorkspace+button("run","Start analysis","play")+button("save","Save revision","check","primary"))
+  return head("Write code","Edit the copy kept here, then start an analysis.",newWorkspace+button("run","Start analysis","play")+button("save","Save","check","primary"))
     +`<section class="panel studio" aria-label="Code editor"><aside class="files"><h2>Source files</h2><div class="file-list">${Object.keys(draft.files).sort().map(path=>
       `<button type="button" class="file-button" data-action="file" data-value="${esc(path)}" aria-pressed="${path===draft.path}">${icon("file")}<span>${esc(path)}</span></button>`).join("")}</div>
       <div class="dialog-foot">${button("add-file","Add file","plus")}</div></aside><div class="editor">
       <div class="editor-bar">${font(draft.path)}<span class="badge">${esc(draft.path.split(".").at(-1).toUpperCase())}</span></div>
+      ${checked(draft.path)?"":`<p class="editor-note">${icon("alert")}<span>${UNCHECKED}</span></p>`}
       <label class="sr-only" for="code">Source for ${esc(draft.path)}</label>
       <div class="editor-body"><pre id="line-numbers" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" autocomplete="off">${esc(source)}</textarea></div>
-      <div class="editor-foot" id="editor-meta">${source.split("\n").length} lines · ${draft.dirty?"Unsaved edits":"Workspace revision "+draft.version}</div></div></section>`;
+      <div class="editor-foot" id="editor-meta">${source.split("\n").length} lines · ${draft.dirty?"Unsaved edits":"Saved, version "+draft.version}</div></div></section>`;
 }
 
 function mapPage() {
@@ -350,14 +368,16 @@ async function refresh(force=false) {
     const cached=state.run && id===state.run.id && !active(state.run) && latest?.finished===state.run.finished &&
       JSON.stringify(latest?.application)===JSON.stringify(state.run.application);
     const run=cached&&!force?state.run:id?await api("/runs/"+id):null;
+    if (state.run&&run?.id===state.run.id&&active(state.run)&&!active(run)) loadUsage();
     if (selected===state.projectId && (!state.run || state.run.id===id || state.run.project_id!==selected)) state.run=run;
     await diskStatus(force);
     const stamp=JSON.stringify([disk.status?.state,active(state.run)?Math.floor(Date.now()/1000):0,state.projectId,state.run?.id,state.run?.status,state.run?.events.length,
+      guide.usage.state,state.session?.ai,
       state.run?.finished,state.run?.application,state.data.runs.map(item=>[item.id,item.status,item.finished]),project()?.version]);
     if ((force||stamp!==state.stamp) && state.tab!=="studio" && !dialog.open && (force || !get("#lab"))) render();
     if (!dialog.open) state.stamp=stamp;
   } catch (error) {
-    if (!state.data) view.textContent="The local engine is unavailable. "+error.message;
+    if (!state.data) view.textContent=error.message;
     else if (force) toast(error.message,true);
   } finally {state.refreshing=false;}
 }
@@ -382,7 +402,7 @@ async function loadEditor(path) {
   const draft=state.draft;
   if (!draft || draft.id!==state.projectId || (!draft.dirty && draft.version!==project()?.version)) {
     const record=await api("/projects/"+state.projectId);
-    state.draft={id:record.id,files:record.files,version:record.version,path:Object.keys(record.files)[0],dirty:false};
+    state.draft={id:record.id,files:record.files,version:record.version,path:Object.keys(record.files).find(checked)||Object.keys(record.files)[0],dirty:false};
   }
   if (Object.hasOwn(state.draft.files,path)) state.draft.path=path;
 }
@@ -443,7 +463,7 @@ async function onClick(event) {
     else if (action==="mode") importDialog(value);
     else if (action==="new-editor") importDialog("editor");
     else if (action==="run") runDialog();
-    else if (["session","stay-local","see-changes","see-findings","see-checks"].includes(action)) await guideAction(action);
+    else if (["session","sign-in","sign-out","stay-local","see-changes","see-findings","see-checks"].includes(action)) await guideAction(action);
     else if (action==="projects") modal("Switch project","Choose a project you opened before.",`<div class="row-list">
       ${(state.data?.projects||[]).map(item=>`<div class="row"><button class="link" type="button" data-action="project" data-value="${esc(item.id)}">${esc(item.name)}</button><span class="badge">${isSample(item)?"Sample":item.file_count+" files"}</span></div>`).join("")}</div>
       <div class="dialog-foot">${button("import","Open another project","folder","primary")}</div>`);
@@ -471,14 +491,14 @@ async function onClick(event) {
         draft.version=result.version;draft.dirty=false;
         const metadata=project();
         if (metadata) metadata.version=result.version;
-        render();toast("Workspace revision saved.");
+        render();toast("Saved in the workspace.");
       } finally {control.disabled=false;}
     }
     else if (action.startsWith("disk-")) await diskAction(action,value);
     else if (["apply","rollback","cancel"].includes(action)) {
-      if (action==="rollback"&&!window.confirm("Roll back this workspace revision?")) return;
+      if (action==="rollback"&&!window.confirm("Undo these changes in the workspace?")) return;
       state.run=await api("/runs/"+state.run.id+"/"+action,{});
-      toast({apply:"Changes applied to the workspace snapshot.",rollback:"Workspace revision rolled back.",cancel:"Cancellation requested."}[action]);
+      toast({apply:"The changes are kept in the workspace.",rollback:"The changes are undone in the workspace.",cancel:"Stopping the analysis…"}[action]);
       await refresh(true);render();
     }
   } catch (error) {toast(error.message,true);}

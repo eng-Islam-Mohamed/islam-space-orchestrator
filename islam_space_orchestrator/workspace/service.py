@@ -30,6 +30,11 @@ class RecoveryRequired(Conflict):
     """An interrupted disk transaction must be reconciled first."""
 
 
+def interrupted(project: str) -> str:
+    return ("An earlier disk change was interrupted. Choose Recover in the app, or run: "
+            f"islam space orchestrator workspace recover {project}")
+
+
 class VerificationFailed(ValueError):
     """The candidate did not pass the checks required for a disk write."""
 
@@ -119,7 +124,7 @@ class Workspace:
         if not binding or binding["state"] != "linked":
             raise ValueError("Disk actions need a linked local folder. This project is a snapshot only.")
         if any(t["status"] in journal.PENDING for t in journal.transactions(db, binding["id"])):
-            raise RecoveryRequired("An earlier disk change was interrupted. Run workspace recover first.")
+            raise RecoveryRequired(interrupted(project))
         return binding
 
     def save(self, record: dict, **fields):
@@ -222,6 +227,7 @@ class Workspace:
             "files": [{"path": op["path"], "kind": op["kind"]} for op in record["operations"]]}
 
     def refresh(self, project: str, replace_snapshot: bool = False) -> dict:
+        self.store.project(project)
         with self.store.connection() as db:
             binding = self.linked_binding(db, project)
         root = self.root(binding)
@@ -255,6 +261,7 @@ class Workspace:
                        and not t.get("rolled_back") for t in journal.transactions(db, binding["id"])) if binding else False
 
     def history(self, project: str) -> list[dict]:
+        self.store.project(project)
         with self.store.connection() as db:
             binding = journal.binding_for(db, project)
             return [self.summary(t) for t in journal.transactions(db, binding["id"])] if binding else []
@@ -545,7 +552,7 @@ class Workspace:
             record = Store.read(db, "projects", parent["project_id"])
             run = Store.read(db, "runs", parent["run_id"])
         if any(t["status"] in journal.PENDING for t in history):
-            raise RecoveryRequired("An earlier disk change was interrupted. Run workspace recover first.")
+            raise RecoveryRequired(interrupted(parent["project_id"]))
         if parent["kind"] != "write" or parent["status"] != "committed" or parent.get("rolled_back"):
             raise Conflict("Only a committed disk write that was not rolled back can be undone.")
         latest = next(t for t in history if t["status"] == "committed")
@@ -632,6 +639,7 @@ class Workspace:
 
     def recover(self, project: str, resolve: bool = False) -> dict:
         """Undo interrupted transactions. With resolve, accept reviewed third-party content."""
+        self.store.project(project)
         with self.store.connection() as db:
             binding = journal.binding_for(db, project)
             if not binding:

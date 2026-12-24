@@ -18,9 +18,16 @@ Assert ($LASTEXITCODE -eq 0) 'The analysis failed'
 cmd /d /c "islam space orchestrator run --repo missing 2>nul"
 Assert ($LASTEXITCODE -eq 1) "A mistake must give exit code 1, not $LASTEXITCODE"
 
+$status = (islam status) -join ' '
+Assert ($status -match 'not signed in' -and $status -match 'islam start') "The status is wrong: $status"
+cmd /d /c "islam start missing 2>nul"
+Assert ($LASTEXITCODE -eq 1) "Opening a missing folder must give exit code 1, not $LASTEXITCODE"
+islam stop
+Assert ($LASTEXITCODE -eq 0) 'Stopping nothing must not be an error'
+
 islam server start --port 8790
 Assert ($LASTEXITCODE -eq 0) 'The browser version did not start'
 try { Assert ((Invoke-WebRequest -UseBasicParsing http://127.0.0.1:8790/).Content -match 'Islam Space') 'The page is empty' }
-finally { islam server stop }
+finally { islam stop }
 & "$root\python\python.exe" -I "$PSScriptRoot\console.py"
 Assert ($LASTEXITCODE -eq 0) 'The console did not open'

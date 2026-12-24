@@ -8,10 +8,17 @@ from pathlib import Path
 from uuid import uuid4
 
 from . import access
+from .account import reason
+from .messages import MESSAGES, MISUNDERSTOOD, SIGN_IN_AGAIN, STATES, UNUSABLE, explain
 from .sources import checked_files, safe_name, language, allowed, test_file
 from .runners import SENSITIVE
 
 SECRET = re.compile(r"iso_(?:usr|adm)_|sk-or-v1-|-----BEGIN .*PRIVATE KEY|sb_secret_")
+
+
+# The sentences of an account that has lost its access.
+ENDED = {MESSAGES[code] for code, state in STATES.items() if state in SIGN_IN_AGAIN}
+UNFIT = "the AI suggested changes that do not fit your code. They were left out."
 
 
 class IncompleteResponse(ValueError):
@@ -22,16 +29,6 @@ class InterruptedStage(IncompleteResponse):
     """The gateway did not confirm completion. Never replay the paid request."""
 
 
-DENIALS = {
-    "budget_limit": "Daily AI budget reached (budget_limit). Ask the operator to raise it with islam admin budget, or try again tomorrow (UTC).",
-    "daily_limit": "Daily run quota reached (daily_limit). Ask the operator to raise it with islam admin limit.",
-    "monthly_limit": "Monthly run quota reached (monthly_limit).",
-    "lifetime_limit": "Lifetime run quota reached (lifetime_limit).",
-    "paused": "Hosted AI is paused by the operator (paused).",
-    "busy": "Another AI request from this account is still running (busy). Wait about two minutes and retry.",
-    "expired": "This access token has expired (expired).",
-    "login_required": "Sign in again on this device (login_required).",
-}
 CRITICAL = {"planner", "implement", "repair", "retry1", "retry2", "security"}
 
 
@@ -75,7 +72,7 @@ class Hosted:
         self.run = run
         self.token = access.credential()
         if not self.token:
-            raise ValueError("Run Islam space orchestrator login first.")
+            raise ValueError("Sign in first. Run: islam login")
         receipt=run.get("planner",{})
         run.update(ai_notes={}, ai_cost=receipt.get("cost",0), ai_tokens=receipt.get("tokens",0))
 
@@ -176,7 +173,7 @@ class Hosted:
             cited = self.citations(files)
             items = [(p, self.excerpt(t, cited.get(p))) for p, t in items]
         if not items:
-            raise ValueError("No eligible source in the approved scope.")
+            raise ValueError("There is no code file here that can be sent to the AI.")
         reviews = stage in {"review","security","performance","architecture","judge"}
         prior = self.run["ai_notes"] if notes is None else notes
         context = dict(approved_outputs=self.run.get("outputs",[]), criteria=self.run.get("criteria",""),
@@ -192,7 +189,7 @@ class Hosted:
         warnings = [(x["path"],x["title"]) for x in self.run["findings"][:12]]
         context["warnings"] = warnings if wire_size(warnings) < 3500 else []
         if SECRET.search(encode(context)) or SENSITIVE.search(encode(context)):
-            raise ValueError("Hosted input contains a potential secret.")
+            raise ValueError("Nothing was sent to the AI, because the text looks like it holds a password or a key.")
         edit = not reviews and stage != "planner"
         tolerant = reviews or stage in {"repair", "tests"} or stage.startswith("retry")
         if reviews and stage != "judge" and not self.run.get("focus"):
@@ -215,9 +212,9 @@ class Hosted:
             payload = dict(local, source=selected, batch=number, batches=total)
             data = encode(payload)
             if len(data.encode()) > 32000 or wire_size(payload)>35000:
-                raise ValueError("Gateway envelope too large.")
+                raise ValueError("This part of the project is too large to send to the AI.")
             if SECRET.search(data) or SENSITIVE.search(data):
-                raise ValueError("Hosted input contains a potential secret.")
+                raise ValueError("Nothing was sent to the AI, because the text looks like it holds a password or a key.")
             if total > 1:
                 self.progress(stage, number, total)
             try:
@@ -230,7 +227,7 @@ class Hosted:
                                 if not isinstance(obj,dict) or (edit and not {"files","edits"}.intersection(obj)):
                                     raise ValueError
                             except ValueError:
-                                raise IncompleteResponse(f"{stage}: invalid JSON response.") from None
+                                raise IncompleteResponse(f"{stage}: the AI gave an answer that cannot be used.") from None
                         break
                     except InterruptedStage:
                         raise
@@ -247,7 +244,7 @@ class Hosted:
                 # record the gap and keep working on the remaining files.
                 if not tolerant or isinstance(error, InterruptedStage):
                     raise
-                info["gaps"].append(f"batch {number}/{total} ({', '.join(selected)[:160]}): {error}")
+                info["gaps"].append(f"{error} Files: {', '.join(selected)[:160]}")
                 continue
             if reviews:
                 reports.append(content)
@@ -264,23 +261,23 @@ class Hosted:
                         raise
                     # Drop only this batch's edits. Edits from other batches stay.
                     ranges.clear(); ranges.update(saved[0]); proposals.clear(); proposals.update(saved[1])
-                    info["gaps"].append(f"batch {number}/{total} ({', '.join(selected)[:160]}): {error}")
+                    info["gaps"].append(f"{error} Files: {', '.join(selected)[:160]}")
                     continue
             info["completed"] += 1
         if tolerant and not info["completed"]:
-            raise IncompleteResponse(info["gaps"][0] if info["gaps"] else f"{stage}: no batch completed.")
+            raise IncompleteResponse(info["gaps"][0] if info["gaps"] else f"{stage}: the AI did not finish.")
         if reviews:
             return {}
         if stage == "planner":
             result = advice[0].copy()
             for key in ("focus", "outputs", "agents"):
                 if any(not isinstance(a.get(key), list) or not all(isinstance(x,str) for x in a[key]) for a in advice):
-                    raise ValueError("Invalid planner schema.")
+                    raise ValueError("The AI could not make a plan. Try again, or describe it in other words.")
                 result[key] = list(dict.fromkeys(x for a in advice for x in a[key]))
             return result
         for path,spans in ranges.items():
             if path in proposals:
-                raise IncompleteResponse("Conflicting edit formats.")
+                raise IncompleteResponse(f"{stage}: {UNFIT}")
             proposals[path] = assemble(files[path], spans)
         return self.validate_patch(stage, files, dict(items), proposals)
 
@@ -291,18 +288,18 @@ class Hosted:
         edits = [] if stage == "tests" else obj.get("edits", [])
         try:
             apply_edits(edits, files, selected, ranges)
-        except ValueError as exc:
-            raise IncompleteResponse(str(exc)) from None
+        except ValueError:
+            raise IncompleteResponse(f"{stage}: {UNFIT}") from None
         whole = obj.get("files", {})
         if not isinstance(whole, dict):
-            raise IncompleteResponse("Invalid patch format.")
+            raise IncompleteResponse(f"{stage}: {UNFIT}")
         for path, text in whole.items():
             if stage == "tests" and path in files:
                 continue  # Test generation may only create files. Ignore rewrites of existing ones.
             if path in selected and selected[path] != files[path]:
-                raise IncompleteResponse("Cannot replace a file from a fragment.")
+                raise IncompleteResponse(f"{stage}: {UNFIT}")
             if path in proposals and proposals[path] != text:
-                raise IncompleteResponse("Conflicting proposals from different batches.")
+                raise IncompleteResponse(f"{stage}: {UNFIT}")
             if path not in files or path in selected:
                 proposals[path] = text
 
@@ -313,7 +310,7 @@ class Hosted:
                 raise ValueError(self.denial)
             limit = self.run.get("limits",{}).get("calls")
             if limit is not None and self.run["model_calls"] >= limit:
-                raise ValueError("Mission request ceiling reached.")
+                raise ValueError("The AI request limit of this plan is reached.")
             self.run["model_calls"] += 1
             for path in selected:
                 if path not in self.sent:
@@ -330,33 +327,42 @@ class Hosted:
                 self.run["ai_tokens"] += exc.tokens
             if str(exc) == "upstream_unavailable" or str(exc).startswith("upstream_http_"):
                 # The gateway released the hold at zero cost. Skip this batch; later batches can continue.
-                raise IncompleteResponse(f"{stage}: AI provider temporarily unavailable ({exc}).") from None
+                raise IncompleteResponse(f"{stage}: the AI service is not available for the moment. Try again in a few minutes.") from None
             if str(exc) in {"worker_limit","worker_interrupted","unknown_ticket"}:
                 with self.lock:
                     self.run["usage_unconfirmed"] = True
+                if str(exc) == "unknown_ticket" and (why := reason(exc)) in ENDED:
+                    # The account lost its access while the AI was working, so its answer is not given out.
+                    with self.lock:
+                        self.denial = why
+                    raise ValueError(why) from None
                 raise InterruptedStage(
-                    f"{stage} batch {number}/{total}: {('gateway worker stopped (HTTP 546)' if str(exc) == 'worker_limit' else 'worker result unavailable')}. "
-                    "Unconfirmed cost. No automatic replay."
+                    f"{stage}: the AI service stopped before it answered. The cost of this request is not known, "
+                    "so it was not sent again."
                 ) from None
             if str(exc) == "busy" and self.run.get("usage_unconfirmed"):
-                raise InterruptedStage(f"{stage}: prior request still pending at gateway.") from None
-            if str(exc) in {"empty_response","response_truncated","response_unavailable","empty_or_unexpected_response","output_withheld"}:
-                raise IncompleteResponse(f"{stage}: {exc}. Review saved results.") from None
+                raise InterruptedStage(f"{stage}: an earlier request is still open at the AI service. Try again in a few minutes.") from None
+            if str(exc) in UNUSABLE:
+                raise IncompleteResponse(f"{stage}: the AI answer was empty or cut short.") from None
+            if str(exc) in MISUNDERSTOOD:  # Only this part is lost. The other parts can still be sent.
+                raise IncompleteResponse(f"{stage}: {explain(exc)}") from None
+            why = reason(exc)
             with self.lock:
-                self.denial = DENIALS.get(str(exc), str(exc))
+                self.denial = why
             raise ValueError(self.denial) from None
         except ValueError as exc:
+            why = reason(exc)
             with self.lock:
-                self.denial = str(exc)
-            raise
+                self.denial = why
+            raise ValueError(self.denial) from None
         if set(result) != {"content","cost","tokens"}:
-            raise ValueError("Unexpected provider response.")
+            raise ValueError("The AI service gave an unexpected answer. Try again.")
         with self.lock:
             self.run["ai_cost"] += result["cost"]
             self.run["ai_tokens"] += result["tokens"]
         content = result["content"]
         if not isinstance(content,str) or not content.strip():
-            raise IncompleteResponse(f"{stage}: empty response.")
+            raise IncompleteResponse(f"{stage}: the AI answer was empty or cut short.")
         return content.strip()
 
     def validate_patch(self,stage,files,selected,proposed):
@@ -367,10 +373,10 @@ class Hosted:
             if not isinstance(text,str) or not allowed(path) or not language(path):
                 continue
             if SECRET.search(text) or SENSITIVE.search(text):
-                raise ValueError("Rejected sensitive output.")
+                raise ValueError("The AI answer looks like it holds a password or a key, so it was not used.")
             if self.run.get("planner"):
                 if path not in self.run["outputs"] and path not in self.run["focus"]:
-                    raise ValueError("Proposal exceeds approved file list.")
+                    raise ValueError("The AI wanted to change files that you did not approve. Nothing was used.")
                 if stage=="tests":
                     if path not in files and test_file(path):patch[path]=text
                 elif not test and (path in selected or path not in files) and files.get(path)!=text:

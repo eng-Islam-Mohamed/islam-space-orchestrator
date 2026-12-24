@@ -1,7 +1,8 @@
 """A per-workspace loopback service. Never send signals to an unverified PID."""
+from contextlib import contextmanager
 import json
 import os
-from pathlib import Path
+import socket
 import subprocess
 import sys
 import time
@@ -16,22 +17,31 @@ import uvicorn
 
 from .api import web_app
 from .engine import Engine
+from .access import heartbeat
 from .store import state_directory,base_directory
 
-server = typer.Typer(help="Local dashboard service.", no_args_is_help=True)
+server = typer.Typer(help="The dashboard that runs in the background.", no_args_is_help=True)
 
 
 def directory():
-    root = state_directory()
+    """One dashboard serves this computer, whichever account is signed in."""
+    root = base_directory()
     root.mkdir(parents=True, exist_ok=True)
     return root
 
 
-def current():
+def saved(folder):
     try:
-        return json.loads((directory() / "server.json").read_text())
-    except FileNotFoundError:
+        cfg = json.loads((folder / "server.json").read_text(encoding="utf-8"))
+    except (FileNotFoundError, ValueError):
         return {}
+    return cfg if isinstance(cfg, dict) and type(cfg.get("port")) is int and isinstance(cfg.get("instance"), str) else {}
+
+
+def current():
+    # Until 0.7.3 every account had its own file. A dashboard of that version can still be running after an update.
+    found = [cfg for folder in dict.fromkeys((directory(), state_directory())) if (cfg := saved(folder))]
+    return next(filter(probe, found), found[0] if found else {})
 
 
 def probe(cfg, stop=False):
@@ -48,8 +58,7 @@ def probe(cfg, stop=False):
 
 
 def serve(port, instance):
-    root = directory()
-    engine = Engine(root, seed=False)
+    engine = Engine(state_directory(), seed=False)
     app = web_app(engine)
     worker = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=port, access_log=False))
 
@@ -61,10 +70,12 @@ def serve(port, instance):
             worker.should_exit = True
         return Response(status_code=204)
 
+    beat = heartbeat()
     try:
         worker.run()
     finally:
-        engine.executor.shutdown(wait=True)
+        beat.set()
+        engine.stop()
 
 
 def launch(port):
@@ -72,6 +83,10 @@ def launch(port):
     if probe(cfg):
         typer.echo(f"Already running on http://127.0.0.1:{cfg['port']}")
         return
+    with socket.socket() as taken:
+        taken.settimeout(1)
+        if not taken.connect_ex(("127.0.0.1", port)):
+            raise ValueError(f"Another program already uses port {port}. Choose another one with --port.")
     root = directory()
     cfg = {"port":port,"instance":uuid.uuid4().hex}
     options = {"start_new_session":True}
@@ -95,7 +110,7 @@ def launch(port):
         time.sleep(.12)
     if proc.poll() is None:
         proc.terminate()
-    raise ValueError("Could not start dashboard. Check Islam server logs and port availability.")
+    raise ValueError("The dashboard could not start. See why with: islam server logs")
 
 
 def halt():
@@ -113,8 +128,13 @@ def halt():
     raise ValueError("Service is still shutting down.")
 
 
+@contextmanager
 def lock():
-    return FileLock(str(directory() / "server.lock"), timeout=20)
+    try:
+        with FileLock(str(directory() / "server.lock"), timeout=20):
+            yield
+    except Timeout:
+        raise ValueError("Another window is starting or stopping the dashboard. Try again in a moment.") from None
 
 
 @server.command()

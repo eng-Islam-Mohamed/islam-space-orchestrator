@@ -1,7 +1,9 @@
 """Loopback-only API and dashboard assets."""
 
 from pathlib import Path
+import sqlite3
 
+from starlette.concurrency import run_in_threadpool
 from starlette.requests import Request
 from starlette.responses import FileResponse, PlainTextResponse
 from starlette.staticfiles import StaticFiles
@@ -9,6 +11,7 @@ from starlette.staticfiles import StaticFiles
 from .checked import Field, Model
 from .engine import Engine
 from .local_api import JSONResponse, LocalApp
+from .messages import explain
 from .reporting import html_report
 from .sources import archive_files, checked_files, folder_files, repository_files
 from .store import Conflict
@@ -105,11 +108,19 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
 
     @app.exception_handler(ValueError)
     async def invalid(request: Request, error: ValueError):
-        return JSONResponse({"detail": str(error)}, 409 if isinstance(error, Conflict) else 400)
+        return JSONResponse({"detail": explain(error)}, 409 if isinstance(error, Conflict) else 400)
+
+    @app.exception_handler(sqlite3.Error)
+    async def saved_data(request: Request, error: sqlite3.Error):
+        return JSONResponse({"detail": explain(error)}, 503)
+
+    @app.exception_handler(RuntimeError)
+    async def not_possible(request: Request, error: RuntimeError):
+        return JSONResponse({"detail": explain(error)}, 500)
 
     @app.exception_handler(OSError)
     async def local_error(request: Request, error: OSError):
-        return JSONResponse({"detail": "The file or folder could not be read."}, 400)
+        return JSONResponse({"detail": explain(error)}, 400)
 
     @app.get("/")
     def home():
@@ -121,8 +132,12 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
 
     @app.middleware("http")
     async def profile(request:Request,call_next):
-        if not engine.switching and engine.profile_root!=state_directory():
-            return JSONResponse({"detail":"Account changed. Restart the workspace."},409)
+        if request.url.path.startswith("/api/") and not engine.switching and engine.local_root and engine.local_root!=state_directory():
+            await run_in_threadpool(engine.follow)
+            if engine.local_root==state_directory():
+                return JSONResponse({"detail":"The account was changed in another window. This page now shows the new one.","reload":True},409)
+            if request.method!="GET":
+                return JSONResponse({"detail":"The account was changed in another window. Wait for the current analysis to finish."},409)
         return await call_next(request)
 
     @app.get("/api/projects/{pid}/graph")
@@ -172,6 +187,13 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
             raise ValueError("Sign in from the desktop installation.")
         result = account.sign_in(engine, data.token, data.project_id)
         return {**account.status(engine), "container": False, "project_id": result["project_id"]}
+
+    @app.post("/api/session/sign-out")
+    def sign_out():
+        if container:
+            raise ValueError("Sign out from the desktop installation.")
+        left = account.sign_out(engine)
+        return {**account.status(engine), "container": False, "left": left}
 
     @app.post("/api/session/choices")
     def choices(data: ChoiceInput):
@@ -224,9 +246,9 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
 
     @app.get("/api/runs/{identifier}")
     def run_details(identifier: str):
-        from .quality import attention, explain
+        from .quality import attention, explain, unfixed, unread
         run = engine.store.run(identifier)
-        return {**run, "explained": explain(run)} if attention(run) else run
+        return {**run, "unfixed": unfixed(run), "unread": unread(run) if run["finished"] else "", **({"explained": explain(run)} if attention(run) else {})}
 
     @app.post("/api/runs/{identifier}/cancel")
     def cancel(identifier: str):

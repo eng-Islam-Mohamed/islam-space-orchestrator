@@ -128,7 +128,7 @@ def test_parallel_review_and_retry(monkeypatch,tmp_path):
 
 def test_explicit_budget_stops_between_batches(monkeypatch):
     ai=hosted(monkeypatch,lambda *a,**kw:response("ok"),limits={"calls":1})
-    with pytest.raises(ValueError,match="ceiling"):
+    with pytest.raises(ValueError,match="request limit"):
         ai.ask("review",{"a.py":"a"*60000})
     assert ai.run["model_calls"]==1
 

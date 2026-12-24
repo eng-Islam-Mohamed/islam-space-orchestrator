@@ -11,6 +11,7 @@ from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Static, TextArea
 
 from .engine import WORKFLOWS
+from .messages import PROBLEMS, explain
 from .sources import checked_files, language
 
 
@@ -77,8 +78,8 @@ class CodeEditor(ModalScreen):
             name = PurePosixPath(next(iter(files))).name
             project = self.app.engine.store.add_project(name, "editor", files)
             self.app.start_run(project["id"], workflow)
-        except (OSError, ValueError) as error:
-            self.show_error(str(error), "#code-source")
+        except PROBLEMS as error:
+            self.show_error(explain(error), "#code-source")
             return
         self.dismiss()
 

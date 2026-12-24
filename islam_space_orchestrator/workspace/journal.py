@@ -2,6 +2,8 @@
 
 import json
 
+from ..messages import NotFound
+
 SCHEMA = 1
 PENDING = {"prepared", "writing", "verifying", "restoring", "recovery_required"}
 
@@ -35,7 +37,7 @@ def put(db, table: str, record: dict, **columns):
 def get(db, table: str, identifier: str) -> dict:
     row = db.execute(f"SELECT data FROM {table} WHERE id = ?", (identifier,)).fetchone()
     if row is None:
-        raise KeyError(identifier)
+        raise NotFound({"ws_transactions": "Disk change", "ws_previews": "Preview"}.get(table, "Item"), identifier)
     return json.loads(row[0])
 
 

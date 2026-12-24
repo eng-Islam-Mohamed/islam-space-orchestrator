@@ -42,7 +42,9 @@ main() {
         "$uv" tool update-shell || printf 'Add this folder to PATH: %s\n' "$bin"
     fi
 
-    printf '\nInstalled. To open it next time, open a new terminal and type:\n  islam space orchestrator\n\n'
+    # A terminal reads PATH once, when it opens.
+    case ":$PATH:" in *":$bin:"*) next='type' ;; *) next='open a new terminal and type' ;; esac
+    printf '\nInstalled. To open it next time, %s:\n  islam start\n\n' "$next"
     # The script itself arrives through standard input, so the app needs the real keyboard.
     if [ -z "${ISLAM_NO_OPEN:-}" ] && [ -t 1 ] && (: </dev/tty) 2>/dev/null; then
         "$bin/islam" space orchestrator </dev/tty

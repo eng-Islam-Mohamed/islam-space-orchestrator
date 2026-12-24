@@ -8,6 +8,7 @@ from starlette.responses import FileResponse
 from .api import CSP
 from .local_api import JSONResponse, LocalApp
 from .admin import control
+from .messages import MESSAGES, explain
 
 
 def operator_app(port, session, gateway=control):
@@ -73,17 +74,15 @@ def operator_app(port, session, gateway=control):
             import re
 
             if not re.fullmatch("[a-z][a-z0-9_-]{1,30}", str(data.get("name", ""))):
-                return JSONResponse({"error": "Invalid account"}, 400)
+                return JSONResponse({"error": MESSAGES["invalid_name"]}, 400)
             try:
                 capabilities=gateway("users")
                 if not (capabilities.get("local") or capabilities.get("policies")):
-                    raise ValueError()
+                    raise ValueError("unknown_action")
                 gateway(op, name=data["name"], value=data.get("value"))
                 return {"ok": True}
-            except (ValueError, TypeError, OverflowError):
-                return JSONResponse(
-                    {"error": "Policy unavailable or invalid value"}, 400
-                )
+            except (ValueError, TypeError, OverflowError) as error:
+                return JSONResponse({"error": explain(error)}, 400)
         if op not in (
             "users",
             "logs",
@@ -105,7 +104,7 @@ def operator_app(port, session, gateway=control):
             import re
 
             if not re.fullmatch("[a-z][a-z0-9_-]{1,30}", str(data.get("name", ""))):
-                return JSONResponse({"error": "Invalid account"}, 400)
+                return JSONResponse({"error": MESSAGES["invalid_name"]}, 400)
             options["name"] = data["name"]
         if op in ("approve", "limit", "budget", "global"):
             val = data.get("value")
@@ -115,13 +114,13 @@ def operator_app(port, session, gateway=control):
                 or not 0 <= val <= (1000 if count else 100)
                 or (count and type(val) != int)
             ):
-                return JSONResponse({"error": "Check the value"}, 400)
+                return JSONResponse({"error": "Use a whole number from 0 to 1000." if count else "Use an amount from 0 to 100."}, 400)
             options["value"] = val
         try:
             result = gateway(op, **options)
             return result if op in ("users", "logs") else {"ok": True}
-        except ValueError:
-            return JSONResponse({"error": "Access denied or service unavailable."}, 403)
+        except ValueError as error:
+            return JSONResponse({"error": explain(error)}, 400)
 
     return app
 

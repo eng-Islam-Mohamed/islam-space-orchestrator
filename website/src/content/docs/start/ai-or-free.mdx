@@ -3,7 +3,7 @@ title: AI or free check
 description: Compare the AI agents with the free local check, sign in with a token, and turn AI on or off.
 ---
 
-A badge at the top of the app always says **AI ON** or **AI OFF**.
+A badge at the top of the app says **AI ON** or **AI OFF**. If your account cannot use AI, the badge turns red and says why, for example `AI BLOCKED`.
 
 | | AI on | Free local check |
 |---|---|---|
@@ -25,7 +25,7 @@ A token starts with `iso_usr_`. It is like a password, so do not share it or put
 Paste the token in the welcome window. You can also use a command, which hides what you paste:
 
 ```sh
-islam space orchestrator login
+islam login
 ```
 
 The token is stored in your system's password store, such as Windows Credential Manager. A new token works on one computer.
@@ -36,18 +36,34 @@ Open **Settings** (<kbd>6</kbd> in the console) and change **AI agents**. The co
 
 The `run` command is different on purpose: it uses AI only when you add `--model`, so a script never spends money by surprise.
 
-## See what you have used
+## See your account
 
 ```sh
-islam space orchestrator usage
+islam status
 ```
 
-It prints today's runs and spending, and your limits. The day changes at midnight UTC.
+It says whether your account is active, and shows today's runs, your spending and your limits. The day changes at midnight UTC. The badge at the top of the app and **Settings** say the same.
+
+| Your account | What it means |
+|---|---|
+| `active` | AI works. |
+| `Blocked` | The person who gave you the token has blocked the account. Ask them. |
+| `Expired` | Ask for a new token. |
+| `Token not valid` | The account was removed, or it has a new token. Ask for the new token. |
+| `Waiting for approval` | The account is new. Wait until it is approved. |
+| `Signed out` | Sign in again with the same token. |
+| `No runs left today`, `Budget used up` | Wait until midnight UTC, or ask for a higher limit. |
+| `No runs left this month`, `No runs left` | Wait for the next month, or ask for a higher limit. |
+| `No runs`, `No budget` | The limit is zero. Ask for a higher one. |
+| `Paused` | AI is stopped for everyone. Try later. |
+| `Not reachable`, `Not working` | Check your internet connection, then try again in a few minutes. |
+
+The free local check works in every case. If you start a run with AI and the account cannot use it, the app runs the free check and tells you so.
 
 ## Sign out
 
 ```sh
-islam space orchestrator logout
+islam logout
 ```
 
 This removes the token from this computer.

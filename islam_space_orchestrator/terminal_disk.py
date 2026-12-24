@@ -8,6 +8,7 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, RichLog, Static
 
+from .messages import PROBLEMS, explain
 from .workspace import Workspace
 
 CYAN, GOLD, GREEN, RED, DIM = "#78dff4", "#ffcd62", "#61efa1", "#ff777c", "#9cb2c1"
@@ -148,9 +149,9 @@ class DiskDialog(ModalScreen):
             elif key == "disk-recover":
                 report = await asyncio.to_thread(self.space.recover, app.project_id)
                 self.say(f"Recovery: {report['status']['label']}", GREEN)
-        except (OSError, ValueError, KeyError) as error:
-            self.notify(str(error), severity="error")
-            self.say(str(error), RED)
+        except PROBLEMS as error:
+            self.notify(explain(error), severity="error")
+            self.say(explain(error), RED)
         finally:
             event.button.disabled = False
             self.paint_status()

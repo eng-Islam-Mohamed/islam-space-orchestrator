@@ -16,6 +16,10 @@ function Uninstall-IslamSpace {
         $item = Join-Path $root $name
         if (Test-Path -LiteralPath $item) { Remove-Item -LiteralPath $item -Recurse -Force }
     }
+    $here = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'Microsoft\WindowsApps\islam.cmd'
+    if (-not $env:ISLAM_NO_PATH -and -not $env:ISLAM_INSTALL_DIR -and (Test-Path -LiteralPath $here) -and (Get-Content -Raw -LiteralPath $here) -match 'IslamSpace') {
+        Remove-Item -LiteralPath $here -Force
+    }
     foreach ($folder in $bin, $root) {
         if ((Test-Path -LiteralPath $folder) -and -not (Get-ChildItem -LiteralPath $folder -Force)) { Remove-Item -LiteralPath $folder }
     }

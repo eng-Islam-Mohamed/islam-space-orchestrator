@@ -11,29 +11,40 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 
 | Message | Que faire |
 |---|---|
-| **Run Islam space orchestrator login first.** | Vous n'êtes pas connecté. Connectez-vous avec votre jeton : `islam space orchestrator login`. |
+| **Sign in first. Run: islam login** | Connectez-vous avec le jeton que vous avez reçu : `islam login`. |
+| **This account is blocked.** | La personne qui vous a donné le jeton a bloqué le compte. Demandez-lui de le débloquer, puis reconnectez-vous avec le même jeton. La vérification gratuite marche toujours. |
 | **This token is not valid.** | Le jeton n'est pas valable. Copiez-le de nouveau en entier, sans espaces. Si cela échoue encore, demandez-en un nouveau. |
+| **This token does not work any more.** | Le compte a été supprimé, ou il a un nouveau jeton. Demandez le nouveau jeton. La vérification gratuite marche toujours, et vos fichiers restent sur votre ordinateur. |
 | **This token is already used on another computer.** | Un jeton fonctionne sur un seul ordinateur. Demandez à la personne qui vous l'a donné de déconnecter l'ancien. |
 | **This account is waiting for the operator's approval.** | Le compte attend un accord. Attendez, puis reconnectez-vous. |
 | **This token has expired.** | Le jeton a expiré. Demandez-en un nouveau. |
 | **This is an operator token.** | Vous avez collé un jeton qui sert à gérer les comptes. Collez un jeton d'utilisateur. |
 | **Sign in again on this computer.** | Votre session est terminée. Connectez-vous avec le même jeton. |
-| **Enable an OS credential store to use hosted access.** | Le système n'a pas de coffre à mots de passe, ce qui est courant sur les serveurs Linux. Installez-en un, comme GNOME Keyring, ou utilisez la vérification gratuite. |
+| **This computer has no password store, so it cannot keep a token.** | Le système n'a pas de coffre à mots de passe, ce qui est courant sur les serveurs Linux. Installez-en un, comme GNOME Keyring, ou utilisez la vérification gratuite. |
 | **Wait for the current analysis to finish, then sign in.** | Vous ne pouvez pas changer de compte pendant une analyse. |
+| **The account was changed in another window.** | Les autres fenêtres passent d'elles-mêmes au nouveau compte. Si le message demande d'attendre, laissez l'analyse se terminer. |
 
 ## Analyses avec IA
 
 | Message | Que faire |
 |---|---|
-| **Daily AI budget reached** | Le budget du jour est épuisé. Attendez minuit UTC, ou demandez un budget plus grand. Les vérifications gratuites marchent toujours. |
-| **Daily run quota reached**, **Monthly run quota reached** | Le nombre d'analyses du jour ou du mois est atteint. Attendez, ou demandez une limite plus haute. |
-| **Hosted AI is paused by the operator** | Le service est arrêté pour tout le monde. Réessayez plus tard. |
-| **Another AI request from this account is still running** | Une autre requête est en cours. Attendez environ deux minutes et réessayez. |
-| **Hosted input contains a potential secret.** | Votre objectif semble contenir un mot de passe ou une clé. Retirez-le. |
-| **No eligible source in the approved scope.** | Tous les fichiers ont été écartés, par exemple parce que chacun semble contenir un secret. Vérifiez que le projet a des fichiers source. |
-| **AI provider temporarily unavailable** | Le service d'IA a eu un problème. Les autres résultats sont gardés. Relancez plus tard. |
-| **Gateway unreachable or invalid response.** | Vérifiez votre connexion internet, puis réessayez. |
-| **invalid JSON response**, **empty response** | L'IA a mal répondu deux fois pour une partie du projet. Le reste est gardé. Relancez si cette partie compte pour vous. |
+| **AI was not used.** | L'application a lancé la vérification locale gratuite à la place de l'IA. Les mots qui suivent disent pourquoi, et `islam status` montre votre compte. |
+| **AI could not finish.** | Votre compte a perdu son accès pendant que l'IA travaillait. Les mots qui suivent disent pourquoi. La vérification locale gratuite a fait le travail. |
+| **Today's AI budget is used up.** | Le budget du jour est épuisé. Attendez minuit UTC, ou demandez un budget plus grand. Les vérifications gratuites marchent toujours. |
+| **You have used all your AI runs for today.** | Vous avez utilisé toutes les analyses du jour. Attendez, ou demandez une limite plus haute. |
+| **You have used all your AI runs for this month.** | Vous avez utilisé toutes les analyses du mois. Attendez le mois prochain, ou demandez une limite plus haute. |
+| **You have used all the AI runs of this account.** | Vous avez utilisé toutes les analyses de ce compte. Demandez une limite plus haute. |
+| **This account has no AI runs.** | Ce compte n'a aucune analyse avec IA. Demandez à la personne qui vous a donné le jeton d'augmenter la limite. |
+| **This account has no AI budget.** | Ce compte n'a aucun budget. Demandez à la personne qui vous a donné le jeton de l'augmenter. |
+| **The operator has paused AI for everyone.** | Le service est arrêté pour tout le monde. Réessayez plus tard. |
+| **Another AI request from this account is still running.** | Une autre requête est en cours. Attendez environ deux minutes et réessayez. |
+| **The AI service did not answer.** | Le service n'a pas répondu. Vérifiez votre connexion internet, puis réessayez. |
+| **The AI service has a problem.** | Le service a un problème. Réessayez dans quelques minutes. Si cela dure, demandez à la personne qui vous a donné le jeton. |
+| **the AI service is not available for the moment** | Le service d'IA a eu un problème. Les autres résultats sont gardés. Relancez plus tard. |
+| **the AI gave an answer that cannot be used**, **the AI answer was empty or cut short** | L'IA a mal répondu deux fois pour une partie du projet. Le reste est gardé. Relancez si cette partie compte pour vous. |
+| **the AI suggested changes that do not fit your code** | L'IA a proposé des changements qui ne vont pas avec votre code. Ils ont été laissés de côté. Votre code est intact. Relancez si cette partie compte pour vous. |
+| **Nothing was sent to the AI, because the text looks like it holds a password or a key.** | Rien n'a été envoyé, car le texte semble contenir un mot de passe ou une clé. Retirez-le de votre objectif ou de votre fichier. |
+| **There is no code file here that can be sent to the AI.** | Tous les fichiers ont été écartés, par exemple parce que chacun semble contenir un secret. Vérifiez que le projet a des fichiers source. |
 
 ## Ouvrir un projet
 
@@ -91,10 +102,15 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 
 | Message | Que faire |
 |---|---|
+| **Islam Space is not running** | La page est ouverte, mais l'application est fermée. Ouvrez-la de nouveau : `islam start`. |
 | **No runs yet.** | Il n'y a pas encore d'analyse. Lancez-en une avec `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | Plusieurs analyses commencent ainsi. Tapez plus de caractères de l'identifiant. |
 | **This run has no proposed changes.** | Il n'y a rien à exporter. Les agents n'ont rien modifié. |
-| **Could not start dashboard.** | Un autre programme utilise peut-être le port. Essayez `islam server start --port 9100`, ou lisez `islam server logs`. |
+| **No automatic check could read this code** | L'application n'a pas de vérification pour ce langage, donc le résultat est **HOLD** même quand l'IA a bien corrigé. Lisez les changements, puis enregistrez-les s'ils sont justes. Voir [les langages pris en charge](/reference/languages/). |
+| **The dashboard could not start.** | Un autre programme utilise peut-être le port. Essayez `islam server start --port 9100`, ou lisez `islam server logs`. |
+| **The saved data was damaged** | Un fichier de l'application était abîmé, par exemple par une coupure de courant. L'application repart avec une liste vide et garde l'ancien fichier. Le message dit où. Vos projets ne sont pas touchés. |
+| **The disk is full.** | Le disque est plein. Libérez de la place, puis relancez l'analyse. |
+| **The app may not write in the folder where it keeps its data.** | L'application ne peut pas écrire dans son dossier de données. Vérifiez les droits de ce dossier. Voir [où l'application garde ses données](/how-it-works/storage/). |
 | **Snapshot changed. Create a new mission.** | Le projet a changé après la création du plan. Faites un nouveau plan. |
 
 Votre message n'est pas ici ? [Demandez de l'aide](/project/help/).

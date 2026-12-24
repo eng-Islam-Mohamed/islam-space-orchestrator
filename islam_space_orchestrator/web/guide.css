@@ -1,6 +1,7 @@
 /* Guided start, AI badge, switches and next steps. */
 .ai-badge { font: 700 var(--s3) var(--sans); letter-spacing: .04em; border-radius: var(--round); }
 .ai-badge.ai-on { background: var(--success-soft); color: var(--success); border-color: var(--success); }
+.ai-badge.ai-refused { background: var(--error-soft); color: var(--error); border-color: var(--error); }
 .ai-badge.ai-off { background: var(--warning-soft); color: var(--warning); border-color: var(--warning); }
 
 .guide-panel { margin-bottom: var(--s5); }
@@ -43,6 +44,7 @@ input[role="switch"]:focus-visible { outline: 2px solid var(--accent); outline-o
 
 @media (prefers-reduced-motion: reduce) { input[role="switch"]::after { transition: none; } }
 @media (max-width: 620px) {
+  .settings .row:has(.hero-actions) { grid-template-columns: minmax(0, 1fr); }
   .guide-steps li { grid-template-columns: auto minmax(0, 1fr); }
   .guide-steps li > .button { grid-column: 2; justify-self: start; }
 }
@@ -51,3 +53,11 @@ dialog .note { color: var(--muted); margin: 0 0 var(--s4); }
 .settings select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* Keeps the hidden file box inside its button, so the page never grows wider. */
 label.button { position: relative; }
+
+/* The program behind the page was closed. */
+.offline { margin: 0; padding: var(--s3) var(--s5); background: var(--error-soft); color: var(--error); border-bottom: 1px solid var(--error); font-weight: 600; }
+.offline[hidden] { display: none; }
+.editor-note { display: flex; gap: var(--s2); align-items: center; margin: 0; padding: var(--s2) var(--s4); background: var(--warning-soft); color: var(--warning); }
+.editor-note .icon { flex: none; width: 16px; height: 16px; }
+.blocked .span-state, .cancelled .span-state { color: var(--warning); }
+.local-dot.refused { background: var(--error); }

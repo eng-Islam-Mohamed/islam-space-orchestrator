@@ -20,8 +20,9 @@ from textual.widgets import Button, Checkbox, Input, RichLog, Select, Static
 from . import __version__, account
 from .banner import BACKGROUND, astronaut, lettering
 from .engine import WORKFLOWS, Engine
+from .messages import PROBLEMS, explain as plain
 from .pipeline_display import PipelineReadout, fit, readout as pipeline_readout, render as render_pipeline, width_for
-from .quality import attention, explain
+from .quality import attention, explain, unfixed, unread
 from .terminal_editor import CodeEditor
 from .terminal_home import NOTICE, Dialog, HomePanel, SignInDialog, Tick, open_location
 from .terminal_intro import LaunchScreen
@@ -212,19 +213,31 @@ class ConsoleDialog(Dialog):
                                  classes="tick-note")
             with Horizontal(classes="dialog-actions"):
                 yield Button(self.CONFIRM[self.mode], variant="primary", id="confirm")
-                if self.mode in {"run", "settings"} and not app.account["signed_in"] and app.engine.local_root:
-                    yield Button("Sign in for AI", id="sign-in")
+                if self.mode in {"run", "settings"} and app.engine.local_root:
+                    if not app.account["signed_in"]:
+                        yield Button("Sign in for AI", id="sign-in")
+                    elif self.mode == "settings" or app.usage.get("sign_in"):
+                        yield Button("Use another token", id="sign-in")
+                    if self.mode == "settings" and app.account["signed_in"]:
+                        yield Button("Sign out", id="sign-out")
                 yield Button("Cancel", id="close")
 
     def on_mount(self):
         super().on_mount()
         if self.mode in {"run", "settings"}:
             self.explain_ai()
+            self.run_worker(self.look_again(), exclusive=True, group="account")
         if self.mode == "run":
             self.query_one("#agents-list", Input).display = self.workflow == "custom"
             self.check_tests()
         first = "#confirm" if self.mode != "repository" and (self.mode != "run" or self.app.project_id) else "#path"
         self.query_one(first).focus()
+
+    async def look_again(self):
+        """The account can be blocked or run out while the app is open, so ask at the moment it matters."""
+        await self.app.load_usage()
+        if self.is_mounted and not self.noticed:
+            self.explain_ai()
 
     def explain_ai(self, notice: bool = False):
         state, on = self.app.account, self.query_one("#model", Tick).value
@@ -232,6 +245,8 @@ class ConsoleDialog(Dialog):
             words, tone = NOTICE, GOLD
         elif not state["signed_in"]:
             words, tone = "OFF. Sign in to turn AI on. The free local check still runs.", GOLD
+        elif on and self.app.usage.get("error"):
+            words, tone = self.app.usage["error"] + " The free local check runs instead.", RED
         elif on:
             words, tone = "ON. AI agents review and fix the code, using your daily budget.", GREEN
         else:
@@ -279,8 +294,24 @@ class ConsoleDialog(Dialog):
         elif event.button.id == "sign-in":
             self.dismiss(None)
             self.app.ask_sign_in(then=self.mode)
+        elif event.button.id == "sign-out":
+            await self.sign_out(event.button)
         else:
             await self.confirm()
+
+    async def sign_out(self, button: Button):
+        app = self.app
+        button.disabled = True
+        try:
+            left = await asyncio.to_thread(account.sign_out, app.engine)
+        except PROBLEMS as error:
+            self.notify(plain(error), severity="error")
+            button.disabled = False
+            return
+        app.usage, app.project_id, app.run_id, app.mode = {}, app.engine.recent_project(), None, "activity"
+        app.load_account()
+        app.notify("Signed out. The free local check still works." + (" " + left if left else ""), timeout=10)
+        self.dismiss(None)
 
     async def confirm(self):
         app, button = self.app, self.query_one("#confirm", Button)
@@ -322,8 +353,8 @@ class ConsoleDialog(Dialog):
                 app.mode = "activity"
             elif self.mode == "settings":
                 self.save_choices()
-        except (OSError, ValueError) as error:
-            self.notify(str(error), severity="error")
+        except PROBLEMS as error:
+            self.notify(plain(error), severity="error")
             return
         finally:
             button.disabled = False
@@ -385,6 +416,8 @@ class Terminal(App):
         self.progress_from = 0.0
         self.progress_started = 0.0
         self.verdict_frame = None
+        self.leaving = float("-inf")  # When the person last tried to close the app during an analysis.
+        self.checked_run: str | None = None  # The last finished run after which the account was looked up.
         self.mesh_choice: bool | None = None  # None: show the mesh while a run is active.
 
     def load_account(self) -> None:
@@ -394,6 +427,9 @@ class Terminal(App):
         self.use_docker = bool(self.account["docker_choice"])
         self.state_key = None
 
+    def refresh_usage(self) -> None:
+        self.run_worker(self.load_usage(), exclusive=True, group="usage")
+
     async def load_usage(self) -> None:
         self.usage = await asyncio.to_thread(account.usage, self.engine)
         self.state_key = None
@@ -402,7 +438,7 @@ class Terminal(App):
         def finished(result):
             self.load_account()
             if result:
-                self.run_worker(self.load_usage(), exclusive=True, group="usage")
+                self.refresh_usage()
             self.refresh_state()
             if then:
                 self.push_screen(ConsoleDialog(then), lambda _: self.refresh_state())
@@ -473,7 +509,10 @@ class Terminal(App):
         self.refresh_state()
         self.set_interval(0.35, self.refresh_state)
         self.query_one("#menu-run", Button).focus()
-        self.run_worker(self.load_usage(), exclusive=True, group="usage")
+        self.refresh_usage()
+        self.set_interval(120, self.refresh_usage)
+        if self.account["warning"]:
+            self.notify(self.account["warning"], severity="warning", timeout=20)
         if self.motion:
             self.set_interval(PIPELINE_FRAME_INTERVAL, self.paint_pipeline)
             self.set_interval(0.1, self.tick_mesh)
@@ -532,9 +571,12 @@ class Terminal(App):
         """Say whether AI is on at every window size, and who is signed in."""
         width, state = self.size.width, self.account
         name = self.usage.get("name") or state["name"]
-        badge = Text(" AI ON ", f"bold #04110a on {GREEN}") if state["ai"] else Text(" AI OFF · free local check ", f"bold #1d1300 on {GOLD}")
+        trouble = self.usage.get("state", "") if state["ai"] else ""
+        badge = (Text(f" AI {trouble.upper()} ", f"bold #1f0507 on {RED}") if trouble else
+                 Text(" AI ON ", f"bold #04110a on {GREEN}") if state["ai"] else
+                 Text(" AI OFF · free local check ", f"bold #1d1300 on {GOLD}"))
         left = Text.assemble(("[ ", DIM), ("islam@dev ", GREEN), ("~/workspace ", CYAN),
-                             ("» Islam space orchestrator", GOLD), (" ]", DIM))
+                             ("» islam space orchestrator", GOLD), (" ]", DIM))
         if width < 91:
             left = Text.assemble(("Islam Space ", f"bold {GOLD}"), (f"v{__version__}", DIM))
         who = f"  {name}" if name and state["signed_in"] else ""
@@ -544,9 +586,9 @@ class Terminal(App):
             Text.assemble((key, f"bold {GOLD}"), (" " + label, CYAN)) for key, label in KEYBAR))
         project = self.engine.store.project(self.project_id) if self.project_id else None
         spent = self.usage if "spent" in self.usage else None
-        rows = [("AI agents", "ON" if state["ai"] else "OFF", GREEN if state["ai"] else GOLD),
+        rows = [("AI agents", trouble or ("ON" if state["ai"] else "OFF"), RED if trouble else GREEN if state["ai"] else GOLD),
                 ("Account", name or ("Signed in" if state["signed_in"] else "Not signed in"), CYAN),
-                ("Today", f"${spent['spent']:.2f} of ${spent['budget']:.2f}" if spent else "Free" if not state["ai"] else "…", CYAN),
+                ("Today", f"${spent['spent']:.2f} of ${spent['budget']:.2f}" if spent else "Free" if not state["ai"] else "–" if trouble else "…", CYAN),
                 ("Project", project["name"] if project else "Not chosen", CYAN if project else GOLD)]
         self.query_one("#status-card", Static).update(Text("\n").join(
             Text.assemble((f"{label:<10}", DIM), (value[:16], f"bold {tone}")) for label, value, tone in rows))
@@ -555,7 +597,7 @@ class Terminal(App):
         if isinstance(self.screen, ModalScreen):
             return
         if section == "exit":
-            self.exit()
+            self.leave()
             return
         for _, _, _, key in MENU:
             if key != "exit":
@@ -580,13 +622,29 @@ class Terminal(App):
             self.action_section(identifier.removeprefix("menu-"))
         elif identifier.startswith("tool-"):
             self.push_screen(ConsoleDialog("run", identifier.removeprefix("tool-")), lambda _: self.refresh_state())
-        elif identifier == "home-ai" and not self.account["signed_in"] and self.engine.local_root:
+        elif identifier == "home-ai" and self.engine.local_root and (
+                not self.account["signed_in"] or self.account["ai"] and self.usage.get("sign_in")):
             self.ask_sign_in()
         elif identifier.startswith("home-"):
             self.action_section({"project": "repository", "ai": "settings", "start": "run"}[identifier.removeprefix("home-")])
 
+    def leave(self):
+        """Closing stops the analysis, so ask once when one is running."""
+        if self.engine.busy() and monotonic() - self.leaving > 10:
+            self.leaving = monotonic()
+            self.notify("An analysis is still running. Press 0 again to stop it and close the app.",
+                        severity="warning", timeout=10)
+            return
+        self.exit()
+
+    async def action_quit(self) -> None:
+        self.leave()
+
     def action_toggle_mesh(self):
         if isinstance(self.screen, ModalScreen):
+            return
+        if not self.run_id:
+            self.notify("Start an analysis first. Then you can watch the agents here.")
             return
         self.mesh_choice = not self.screen.has_class("meshing")
         self.state_key = None
@@ -597,9 +655,15 @@ class Terminal(App):
             self.query_one("#mesh", AgentMesh).refresh()
 
     def action_browser(self):
-        webbrowser.open(f"{self.url}/?run={self.run_id}" if self.run_id else self.url)
+        address = f"{self.url}/?run={self.run_id}" if self.run_id else self.url
+        if webbrowser.open(address):
+            self.notify("Opened in your browser. It works while this window stays open.")
+        else:
+            self.notify(f"Open this address in your browser: {address}", timeout=30)
 
     def action_diff(self):
+        if isinstance(self.screen, ModalScreen):
+            return
         self.mode = "diff"
         self.refresh_state()
 
@@ -617,12 +681,9 @@ class Terminal(App):
         from pathlib import Path
         raw=None
         if custom.endswith(".json"):
-            try:
-                raw=json.loads(Path(custom).read_text(encoding="utf-8-sig"))
-            except OSError as exc:
-                raise ValueError("Could not read plan") from exc
+            raw=json.loads(Path(custom).expanduser().read_text(encoding="utf-8-sig"))
             if not isinstance(raw,dict):
-                raise ValueError("Invalid plan")
+                raise ValueError("This file does not hold an agent plan.")
             custom=""
         model = self.use_model if model is None else model
         tests = self.use_docker if tests is None else tests
@@ -648,11 +709,13 @@ class Terminal(App):
         # While the app closes, its widgets disappear one by one and a timer can still fire.
         if self.engine.switching or not self.is_running:
             return
-        if self.engine.local_root and self.engine.local_root!=state_directory():
-            self.exit()
-            return
         if not self.screen_stack or isinstance(self.screen, ModalScreen):
             return
+        if self.engine.local_root and self.engine.local_root!=state_directory() and self.engine.follow():
+            self.project_id, self.run_id, self.usage = self.engine.recent_project(), None, {}
+            self.load_account()
+            self.refresh_usage()
+            self.notify("The account was changed in another window. This window now uses it.")
         if not self.screen.query("#progress"):
             return
         if self.layout_size != (self.size.width, self.size.height):
@@ -670,11 +733,14 @@ class Terminal(App):
         self.paint_next(run)
         mesh = self.query_one("#mesh", AgentMesh)
         mesh.run = run
-        visible = (self.mesh_choice if self.mesh_choice is not None
-                   else bool(run and not run["finished"]) and not self.screen.has_class("narrow"))
+        visible = bool(run) and (self.mesh_choice if self.mesh_choice is not None
+                                 else not run["finished"] and not self.screen.has_class("narrow"))
         self.screen.set_class(visible, "meshing")
         if not self.motion:
             mesh.refresh()
+        if run and run["finished"] and self.checked_run != run["id"]:
+            self.checked_run = run["id"]
+            self.refresh_usage()  # A run changes what is left, or shows that the account was refused.
         signature = (self.run_id, self.project_id, self.mode, self.size.width, self.size.height < 30,
                      self.query_one("#progress", Static).size.width, self.query_one("#pipeline-title", Static).size.width,
                      len(run["events"]) if run else 0,
@@ -710,9 +776,15 @@ class Terminal(App):
             if linked and Workspace(self.engine.store).saved(run):
                 return "Saved to your folder", "Press 1 to check again · 8 can undo it", GREEN
             return (f"Done · {count} file{'s' if count != 1 else ''} fixed",
-                    "D shows changes · " + ("8 saves to your folder" if linked else "B exports them from the web"), GREEN)
+                    "".join(note + " · " for note in (run.get("notice", "").split(".")[0], unfixed(run),
+                                                         "no check exists for this language, so read them" if unread(run) else "") if note)
+                    + "D shows changes · " + ("8 saves to your folder" if linked else "B exports them from the web"), GREEN)
         if status == "completed" and not attention(run):
             small = len(run["findings"])
+            if run.get("notice"):
+                return "Done without AI", run["notice"] + " · 4 shows the free results", GOLD
+            if unread(run) and not small:
+                return "Done", unread(run), GOLD
             return "Done", (f"{small} small thing{'' if small == 1 else 's'} may deserve a look · 4 shows {'it' if small == 1 else 'them'}" if small
                             else "Nothing had to be changed · 4 shows the full results"), GREEN
         if status in {"completed", "needs_review"}:
@@ -807,7 +879,8 @@ class Terminal(App):
             ("Findings", str(len(run["findings"])) if run else "0"),
             ("Proposals", str(len(run["changes"])) if run else "0"),
             ("Checks", f'{metrics.get("passed", 0)} / {len(measured)}' if measured else "Pending"),
-            ("AI", ("ON" if run["model"] == "hosted" else "OFF") if run else "ON" if self.account["ai"] else "OFF"),
+            ("AI", ("ON" if run["model"] == "hosted" else "OFF") if run else
+             "OFF" if not self.account["ai"] else self.usage.get("state") or "ON"),
         ]
         summary = Text()
         for label, item in fields:

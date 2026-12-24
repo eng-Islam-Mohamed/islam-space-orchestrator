@@ -3,7 +3,7 @@ function pipelineStudio(el,base,bind){
  const presets={full:stages,quick:['intake','review','architecture','verify'],tests:['intake','tests','verify']};
  function make(name){
   let last=['intake'],reviews=[];
-  return {name,schema_version:1,mode:state.session?.ai?'hosted':'local',max_parallel:4,max_attempts:3,nodes:presets[name].map(stage=>{
+  return {name,schema_version:1,mode:aiReady()?'hosted':'local',max_parallel:4,max_attempts:3,nodes:presets[name].map(stage=>{
    const needs=stage==='intake'?[]:last;
    if(stages.indexOf(stage)>0&&stages.indexOf(stage)<5){reviews.push(stage);return {stage,id:stage,needs:['intake']}}
    if(stage!=='intake')last=[stage];

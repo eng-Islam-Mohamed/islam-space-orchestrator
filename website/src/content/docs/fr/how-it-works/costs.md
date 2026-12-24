@@ -20,7 +20,7 @@ L'analyse de la [page d'accueil](/) a vérifié 7 petits fichiers. Elle a utilis
 ## Voir vos dépenses
 
 ```sh
-islam space orchestrator usage
+islam status
 ```
 
 Chaque résultat montre aussi combien de requêtes à l'IA il a utilisées et ce qu'elles ont coûté.

@@ -37,7 +37,7 @@ Open a new terminal, and the app uses the new place.
 
 ## Delete it
 
-1. Sign out: `islam space orchestrator logout`.
+1. Sign out: `islam logout`.
 2. Close the app.
 3. Delete the folder.
 

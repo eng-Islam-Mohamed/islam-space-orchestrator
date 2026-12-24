@@ -146,7 +146,7 @@ async function diskAction(action, value) {
   if (action==="disk-rollback-preview") return withSession(async()=>showPreview(await api("/workspace/rollback-previews",{transaction_id:value})));
   if (action==="disk-refresh") return withSession(async()=>{
     const replace=disk.status?.state==="snapshot_edited";
-    if (replace && !window.confirm("Replace snapshot edits with the folder contents? Export a patch first if you need them.")) return;
+    if (replace && !window.confirm("Replace the edits you made here with the files from your folder? Download your changes first if you need them.")) return;
     await api("/workspace/projects/"+state.projectId+"/refresh",{replace_snapshot:replace});
     toast("Read the folder again.");await afterDisk();
   });

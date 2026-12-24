@@ -51,12 +51,12 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 #verdict.active { border: round $primary; }
 /* Guided start */
 #home { height: 1fr; padding: 0 1; background: $background; scrollbar-size: 1 1; }
-.home-step { height: 3; max-width: 110; }
+.home-step { height: auto; min-height: 3; max-width: 110; }
 .tall #home { padding: 1 1 0 1; }
 .tall #home-intro, .tall .home-step { margin-bottom: 1; }
 .guiding #summary-panel { display: none; }
 .home-number { width: 3; height: 3; }
-.home-text { width: 1fr; height: 3; }
+.home-text { width: 1fr; height: auto; }
 .home-step Button { min-width: 18; }
 #home-more { height: auto; }
 #keybar { display: none; height: 1; padding: 0 1; }
@@ -85,8 +85,8 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 .short #stages, .short .stage { height: 4; }
 .short .flow { margin-top: 1; }
 .short #verdict { margin-top: 0; }
-.short .home-step { height: 2; }
-.short .home-number, .short .home-text { height: 2; }
+.short .home-step { min-height: 2; }
+.short .home-number { height: 2; }
 .short .home-step Button { height: 1; border: none; min-width: 16; }
 .short.meshing #mesh-panel { width: 48; min-width: 0; }
 .tiny #hero { display: none; }

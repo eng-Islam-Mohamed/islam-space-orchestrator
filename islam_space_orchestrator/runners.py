@@ -140,8 +140,8 @@ def verify(files: dict[str, str], include_tests: bool) -> list[dict]:
     else:
         result.append({"name": "Project test suite", "status": "skipped",
                        "output": "Isolated tests were not requested for this run."})
-    if not any(item["status"] in {"passed", "failed"} for item in result):
+    if not blocked and not any(item["status"] in {"passed", "failed"} for item in result):
         result.append({"name": "Local syntax checks", "status": "skipped",
-                       "output": "Python and JSON syntax checks are available locally."})
+                       "output": "The app checks how Python, JavaScript, TypeScript and JSON are written. This project uses other languages."})
     return result
 
