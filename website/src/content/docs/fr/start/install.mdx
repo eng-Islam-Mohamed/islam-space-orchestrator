@@ -30,7 +30,7 @@ curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.
 
 La première installation prend une minute ou deux. Ensuite, l'application s'ouvre toute seule.
 
-La commande lance un petit script que vous pouvez lire avant : [Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1), [Linux et macOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). Il utilise [uv](https://docs.astral.sh/uv/), qui donne à l'application sa propre copie de Python. Le Python déjà présent sur votre ordinateur n'est pas modifié.
+La commande lance un petit script que vous pouvez lire avant : [Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1), [Linux et macOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). Il donne à l'application sa propre copie de Python : depuis [python.org](https://www.python.org/) sur Windows, avec [uv](https://docs.astral.sh/uv/) sur Linux et macOS. Le Python déjà présent sur votre ordinateur n'est pas modifié.
 
 ### Avec pip
 
@@ -86,15 +86,26 @@ L'application ne se met jamais à jour toute seule. La console affiche sa versio
 
 **`The app is still open` ou `WinError 32` pendant une mise à jour.** Windows ne peut pas remplacer un fichier utilisé. Fermez l'application. Si la version navigateur tourne, arrêtez-la avec `islam server stop`. Puis relancez la mise à jour.
 
+**Windows bloque un fichier, ou affiche l'erreur `0xc0e90002`.** C'est Smart App Control, une protection de Windows 11. Relancez la [commande d'installation](#install) : la version actuelle fonctionne avec cette protection. Ne désactivez pas la protection. Si vous avez installé l'application avec pip, supprimez-la et utilisez la commande d'installation.
+
 **La console paraît vide ou sans couleurs.** Utilisez un terminal moderne, comme Windows Terminal. Si les images s'affichent mal, ajoutez `--text-art`.
 
 ## Supprimer l'application
 
 Déconnectez-vous et fermez l'application, puis lancez :
 
+<Tabs syncKey="system">
+<TabItem label="Windows">
+```sh wrap
+powershell -ExecutionPolicy ByPass -c "irm https://eng-islam-mohamed.github.io/islam-space-orchestrator/uninstall.ps1 | iex"
+```
+</TabItem>
+<TabItem label="Linux, macOS">
 ```sh
 uv tool uninstall islam-space-orchestrator
 ```
+</TabItem>
+</Tabs>
 
 Si vous avez installé l'application avec pip :
 

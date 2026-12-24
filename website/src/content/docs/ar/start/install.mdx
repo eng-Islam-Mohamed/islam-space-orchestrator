@@ -30,7 +30,7 @@ curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.
 
 يستغرق التثبيت الأول دقيقة أو دقيقتين. ثم يُفتح البرنامج وحده.
 
-يشغّل الأمر سكربتًا قصيرًا يمكنك قراءته أولًا: [لنظام Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1)، و[لنظامي Linux وmacOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). يستخدم السكربت أداة [uv](https://docs.astral.sh/uv/)، وهي تعطي البرنامج نسخته الخاصة من Python. ولا يتغير Python الموجود على حاسوبك.
+يشغّل الأمر سكربتًا قصيرًا يمكنك قراءته أولًا: [لنظام Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1)، و[لنظامي Linux وmacOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). يعطي السكربت البرنامج نسخته الخاصة من Python: من [python.org](https://www.python.org/) على Windows، وبأداة [uv](https://docs.astral.sh/uv/) على Linux وmacOS. ولا يتغير Python الموجود على حاسوبك.
 
 ### باستخدام pip
 
@@ -86,15 +86,26 @@ pip install --upgrade islam-space-orchestrator
 
 **يظهر `The app is still open` أو `WinError 32` أثناء التحديث.** لا يستطيع Windows استبدال ملف قيد الاستخدام. أغلق البرنامج. وإن كانت نسخة المتصفح تعمل، فأوقفها بالأمر `islam server stop`. ثم أعد التحديث.
 
+**يمنع Windows ملفًا، أو يظهر الخطأ `0xc0e90002`.** هذه حماية Smart App Control في Windows 11. شغّل [أمر التثبيت](#install) مرة أخرى، فالإصدار الحالي يعمل مع هذه الحماية. لا توقف الحماية. وإن ثبّتَّ البرنامج باستخدام pip، فأزله واستخدم أمر التثبيت.
+
 **تبدو الطرفية بسيطة أو بلا ألوان.** استخدم طرفية حديثة مثل Windows Terminal. وإن لم تظهر الصور جيدًا، فأضف `--text-art`.
 
 ## أزله
 
 سجّل الخروج وأغلق البرنامج، ثم شغّل:
 
+<Tabs syncKey="system">
+<TabItem label="Windows">
+```sh wrap
+powershell -ExecutionPolicy ByPass -c "irm https://eng-islam-mohamed.github.io/islam-space-orchestrator/uninstall.ps1 | iex"
+```
+</TabItem>
+<TabItem label="Linux, macOS">
 ```sh
 uv tool uninstall islam-space-orchestrator
 ```
+</TabItem>
+</Tabs>
 
 إن ثبّتَّ البرنامج باستخدام pip:
 

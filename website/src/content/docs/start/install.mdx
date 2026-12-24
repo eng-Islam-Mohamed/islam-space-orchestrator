@@ -30,7 +30,7 @@ curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.
 
 The first installation takes a minute or two. Then the app opens by itself.
 
-The command runs a short script that you can read first: [Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1), [Linux and macOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). It uses [uv](https://docs.astral.sh/uv/), which gives the app its own copy of Python. The Python that is already on your computer is not changed.
+The command runs a short script that you can read first: [Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1), [Linux and macOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). It gives the app its own copy of Python: on Windows from [python.org](https://www.python.org/), on Linux and macOS with [uv](https://docs.astral.sh/uv/). The Python that is already on your computer is not changed.
 
 ### With pip
 
@@ -86,15 +86,26 @@ The app never updates by itself. The console shows its version at the top right.
 
 **`The app is still open` or `WinError 32` during an update.** Windows cannot replace a file in use. Close the app. If the browser version is running, stop it with `islam server stop`. Then update again.
 
+**Windows blocks a file, or shows the error `0xc0e90002`.** This is Smart App Control, a protection in Windows 11. Run the [install command](#install) again: the current version works with this protection on. Do not turn the protection off. If you installed the app with pip, remove it and use the install command.
+
 **The console looks plain or has no colours.** Use a modern terminal such as Windows Terminal. If the pictures do not show well, add `--text-art`.
 
 ## Remove it
 
 Sign out and close the app, then run:
 
+<Tabs syncKey="system">
+<TabItem label="Windows">
+```sh wrap
+powershell -ExecutionPolicy ByPass -c "irm https://eng-islam-mohamed.github.io/islam-space-orchestrator/uninstall.ps1 | iex"
+```
+</TabItem>
+<TabItem label="Linux, macOS">
 ```sh
 uv tool uninstall islam-space-orchestrator
 ```
+</TabItem>
+</Tabs>
 
 If you installed the app with pip:
 

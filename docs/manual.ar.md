@@ -875,10 +875,10 @@ islam server stop
 
 ## VS Code • التثبيت والمقارنة
 
-بعد تثبيت ملف wheel في البيئة، افتح VS Code وتحقق من أن المجلد محلي وتثق بمصدره. لا تعطل حماية Workspace Trust لأجل تشغيل الإضافة. في Extensions افتح قائمة النقاط ثم Install from VSIX واختر `islam-space-studio-0.3.0.vsix` المرفق. البديل من PowerShell داخل مجلد التسليم هو الأمر التالي.
+بعد تثبيت ملف wheel في البيئة، افتح VS Code وتحقق من أن المجلد محلي وتثق بمصدره. لا تعطل حماية Workspace Trust لأجل تشغيل الإضافة. في Extensions افتح قائمة النقاط ثم Install from VSIX واختر `islam-space-studio-0.3.1.vsix` المرفق. البديل من PowerShell داخل مجلد التسليم هو الأمر التالي.
 
 ```powershell
-code --install-extension .\islam-space-studio-0.3.0.vsix
+code --install-extension .\islam-space-studio-0.3.1.vsix
 (Get-Command islam.exe).Source
 ```
 

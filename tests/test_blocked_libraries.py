@@ -29,6 +29,7 @@ def names(requirement):
     return re.match(r"[\w.-]+", requirement)[0].lower().replace("_", "-").replace(".", "-")
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Only Windows blocks unsigned files. Linux needs compiled files for its password store.")
 def test_only_optional_libraries_contain_compiled_files():
     todo, seen = ["islam-space-orchestrator"], set()
     compiled = {}
