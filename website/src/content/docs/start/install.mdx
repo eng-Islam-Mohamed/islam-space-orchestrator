@@ -2,49 +2,53 @@
 title: Install
 description: Install, open, update and remove Islam Space Orchestrator.
 ---
-import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## What you need
 
-- **Python 3.12 to 3.15.** Check with `python --version`. No Python? Step 1 below installs it.
+- An internet connection for the installation. You do not need Python, and you do not need administrator rights.
 - **Git**, only if you want to open projects from a Git link.
 - **Docker Desktop**, only if you want the app to run your project's own tests. You can add it later.
 
 ## Install
 
-<Steps>
+One command installs the app and opens it.
 
-1. **Install Python.** It includes `pip`. Skip this step if you already have it. On Windows, open PowerShell and run:
+<Tabs syncKey="system">
+<TabItem label="Windows">
+Open PowerShell or the Command Prompt, paste this line and press Enter:
+```sh wrap
+powershell -ExecutionPolicy ByPass -c "irm https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.ps1 | iex"
+```
+</TabItem>
+<TabItem label="Linux, macOS">
+```sh wrap
+curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.sh | sh
+```
+</TabItem>
+</Tabs>
 
-   ```sh
-   winget install -e --id Python.Python.3.14
-   ```
+The first installation takes a minute or two. Then the app opens by itself.
 
-   Then close PowerShell and open it again.
+The command runs a short script that you can read first: [Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1), [Linux and macOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). It uses [uv](https://docs.astral.sh/uv/), which gives the app its own copy of Python. The Python that is already on your computer is not changed.
 
-2. **Install the app.**
+### With pip
 
-   ```sh
-   pip install islam-space-orchestrator
-   ```
+If you already use Python 3.12 to 3.15, you can install the app as a normal package:
 
-3. **Open it.**
+```sh
+pip install islam-space-orchestrator
+```
 
-   ```sh
-   islam space orchestrator
-   ```
-
-</Steps>
-
-On Linux or macOS, get Python from [python.org](https://www.python.org/downloads/), then continue with step 2.
-
-If you use [pipx](https://pipx.pypa.io/), it keeps the app apart from your other Python packages:
+[pipx](https://pipx.pypa.io/) does the same and keeps the app apart from your other packages:
 
 ```sh
 pipx install islam-space-orchestrator
 ```
 
 ## Open it
+
+The next time, open a new terminal window and run:
 
 <Tabs syncKey="where">
 <TabItem label="Console">
@@ -64,7 +68,9 @@ Next: [your first analysis](/start/first-analysis/).
 
 ## Update
 
-Close the app, then run:
+Close the app, then run the [install command](#install) again. It installs the latest version and opens it.
+
+If you installed the app with pip:
 
 ```sh
 pip install --upgrade islam-space-orchestrator
@@ -74,37 +80,23 @@ The app never updates by itself. The console shows its version at the top right.
 
 ## If something goes wrong
 
-**The command `islam` is not found.** Python's scripts folder is not on your PATH. If you installed Python with the Python install manager on Windows, run this command, then open a new terminal:
+**The command `islam` is not found.** Open a new terminal window: a window that was already open does not know the new command. If you installed the app with pip, Windows may not know Python's scripts folder. Run the [install command](#install) once, and it sets this up for you.
 
-```sh
-py install --refresh
-```
+**The installation with `pip` fails, or `pip` is not found.** Use the [install command](#install). It does not need pip, and it brings a Python version that works with the app.
 
-This always works:
-
-```sh
-python -m islam_space_orchestrator.cli space orchestrator
-```
-
-**The command `pip` is not found.** Write `python -m pip` instead of `pip`:
-
-```sh
-python -m pip install islam-space-orchestrator
-```
-
-**`Failed building wheel`, with a message about Microsoft Visual C++.** Your Python version is too new for a library that the app needs. You do not need Visual C++. Install the app with Python 3.14 and open it from there:
-
-```sh
-py install 3.14
-py -3.14 -m pip install islam-space-orchestrator
-py -3.14 -m islam_space_orchestrator.cli space orchestrator
-```
-
-**`WinError 32` during an update.** The app is still open, and Windows cannot replace a file in use. Close it and run the update again.
+**`The app is still open` or `WinError 32` during an update.** Windows cannot replace a file in use. Close the app. If the browser version is running, stop it with `islam server stop`. Then update again.
 
 **The console looks plain or has no colours.** Use a modern terminal such as Windows Terminal. If the pictures do not show well, add `--text-art`.
 
 ## Remove it
+
+Sign out and close the app, then run:
+
+```sh
+uv tool uninstall islam-space-orchestrator
+```
+
+If you installed the app with pip:
 
 ```sh
 pip uninstall islam-space-orchestrator

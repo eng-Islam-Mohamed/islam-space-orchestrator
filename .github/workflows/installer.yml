@@ -1,0 +1,64 @@
+name: Installer
+on:
+  push:
+    paths: ["website/public/install.*", ".github/workflows/installer.yml"]
+  workflow_dispatch:
+    inputs:
+      live:
+        description: Use the published command instead of the files in this repository
+        type: boolean
+        default: true
+permissions:
+  contents: read
+env:
+  ISLAM_NO_OPEN: 1
+  SITE: https://eng-islam-mohamed.github.io/islam-space-orchestrator
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install from the Command Prompt, on a computer without Python
+        shell: cmd
+        env:
+          SCRIPT: ${{ inputs.live && 'irm $env:SITE/install.ps1' || 'Get-Content -Raw website/public/install.ps1' }}
+        run: |
+          set PATH=C:\Windows\system32;C:\Windows;C:\Windows\System32\WindowsPowerShell\v1.0
+          where python && exit 1
+          powershell -ExecutionPolicy ByPass -c "%SCRIPT% | iex"
+      - name: Use it in a new window
+        shell: powershell
+        run: &use |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+          (Get-Command islam).Source
+          if ((Get-Command islam).Source -ne "$HOME\.local\bin\islam.exe") { throw 'Another copy opens first' }
+          Set-Content demo.py 'value = 3'
+          cmd /d /c "islam space orchestrator run --repo demo.py --gate"
+          if ($LASTEXITCODE) { throw 'The analysis failed' }
+      - name: Install again, to update
+        shell: powershell
+        run: |
+          powershell -ExecutionPolicy ByPass -c "Get-Content -Raw website/public/install.ps1 | iex"
+          if ($LASTEXITCODE) { throw 'The update failed' }
+      - name: Use it after the update
+        shell: powershell
+        run: *use
+  unix:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    env:
+      SCRIPT: ${{ inputs.live && 'curl -LsSf $SITE/install.sh' || 'cat website/public/install.sh' }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Install
+        run: eval "$SCRIPT" | env PATH=/usr/bin:/bin:/usr/sbin:/sbin sh
+      - name: Use it in a new terminal
+        run: |
+          echo 'value = 3' > demo.py
+          new() { env -i HOME="$HOME" USER="$USER" TERM=xterm PATH=/usr/bin:/bin:/usr/sbin:/sbin "$1" -lic 'command -v islam && islam space orchestrator run --repo demo.py --gate'; }
+          if [ "$RUNNER_OS" = macOS ]; then new zsh; else new bash; fi
+      - name: Install again, to update
+        run: sh website/public/install.sh

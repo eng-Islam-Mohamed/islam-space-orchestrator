@@ -2,49 +2,53 @@
 title: التثبيت
 description: تثبيت Islam Space Orchestrator وفتحه وتحديثه وإزالته.
 ---
-import { Steps, Tabs, TabItem } from '@astrojs/starlight/components';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 
 ## ما الذي تحتاجه
 
-- **إصدار Python من 3.12 إلى 3.15.** تحقق بالأمر `python --version`. ليس لديك Python؟ الخطوة 1 أدناه تثبّته.
+- اتصال بالإنترنت أثناء التثبيت. لا تحتاج إلى Python، ولا إلى صلاحيات المسؤول.
 - **Git**، فقط إن أردت فتح مشاريع من رابط Git.
 - **Docker Desktop**، فقط إن أردت أن يشغّل البرنامج اختبارات مشروعك. يمكنك إضافته لاحقًا.
 
 ## ثبّت البرنامج
 
-<Steps>
+أمر واحد يثبّت البرنامج ويفتحه.
 
-1. **ثبّت Python.** يأتي `pip` معه. تخطَّ هذه الخطوة إن كان لديك. على Windows، افتح PowerShell وشغّل:
+<Tabs syncKey="system">
+<TabItem label="Windows">
+افتح PowerShell أو موجه الأوامر، والصق هذا السطر واضغط Enter:
+```sh wrap
+powershell -ExecutionPolicy ByPass -c "irm https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.ps1 | iex"
+```
+</TabItem>
+<TabItem label="Linux, macOS">
+```sh wrap
+curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.sh | sh
+```
+</TabItem>
+</Tabs>
 
-   ```sh
-   winget install -e --id Python.Python.3.14
-   ```
+يستغرق التثبيت الأول دقيقة أو دقيقتين. ثم يُفتح البرنامج وحده.
 
-   ثم أغلق PowerShell وافتحه من جديد.
+يشغّل الأمر سكربتًا قصيرًا يمكنك قراءته أولًا: [لنظام Windows](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.ps1)، و[لنظامي Linux وmacOS](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/main/website/public/install.sh). يستخدم السكربت أداة [uv](https://docs.astral.sh/uv/)، وهي تعطي البرنامج نسخته الخاصة من Python. ولا يتغير Python الموجود على حاسوبك.
 
-2. **ثبّت البرنامج.**
+### باستخدام pip
 
-   ```sh
-   pip install islam-space-orchestrator
-   ```
+إن كنت تستخدم Python من 3.12 إلى 3.15، يمكنك تثبيت البرنامج كأي حزمة عادية:
 
-3. **افتحه.**
+```sh
+pip install islam-space-orchestrator
+```
 
-   ```sh
-   islam space orchestrator
-   ```
-
-</Steps>
-
-على Linux أو macOS، نزّل Python من [python.org](https://www.python.org/downloads/)، ثم تابع من الخطوة 2.
-
-إن كنت تستخدم [pipx](https://pipx.pypa.io/)، فهو يفصل البرنامج عن بقية حزم Python لديك:
+تفعل أداة [pipx](https://pipx.pypa.io/) الشيء نفسه، وتفصل البرنامج عن بقية حزمك:
 
 ```sh
 pipx install islam-space-orchestrator
 ```
 
 ## افتحه
+
+في المرة القادمة، افتح نافذة طرفية جديدة وشغّل:
 
 <Tabs syncKey="where">
 <TabItem label="الطرفية">
@@ -64,7 +68,9 @@ islam space orchestrator --web
 
 ## حدّثه
 
-أغلق البرنامج، ثم شغّل:
+أغلق البرنامج، ثم شغّل [أمر التثبيت](#install) مرة أخرى. يثبّت آخر إصدار ويفتحه.
+
+إن ثبّتَّ البرنامج باستخدام pip:
 
 ```sh
 pip install --upgrade islam-space-orchestrator
@@ -74,37 +80,23 @@ pip install --upgrade islam-space-orchestrator
 
 ## إذا حدثت مشكلة
 
-**الأمر `islam` غير موجود.** مجلد سكربتات Python ليس في PATH لديك. إن ثبّتَّ Python على Windows بمدير تثبيت Python، فشغّل هذا الأمر ثم افتح طرفية جديدة:
+**الأمر `islam` غير موجود.** افتح نافذة طرفية جديدة، فالنافذة المفتوحة من قبل لا تعرف الأمر الجديد. وإن ثبّتَّ البرنامج باستخدام pip، فربما لا يعرف Windows مجلد سكربتات Python. شغّل [أمر التثبيت](#install) مرة واحدة، وهو يضبط ذلك عنك.
 
-```sh
-py install --refresh
-```
+**يفشل التثبيت باستخدام `pip`، أو الأمر `pip` غير موجود.** استخدم [أمر التثبيت](#install). لا يحتاج إلى pip، ويجلب إصدار Python يعمل مع البرنامج.
 
-وهذا الأمر يعمل دائمًا:
-
-```sh
-python -m islam_space_orchestrator.cli space orchestrator
-```
-
-**الأمر `pip` غير موجود.** اكتب `python -m pip` بدل `pip`:
-
-```sh
-python -m pip install islam-space-orchestrator
-```
-
-**يظهر `Failed building wheel` مع رسالة عن Microsoft Visual C++&lrm;.** إصدار Python لديك أحدث مما تدعمه مكتبة يحتاجها البرنامج. لا تحتاج إلى Visual C++&lrm;. ثبّت البرنامج على Python 3.14 وافتحه منه:
-
-```sh
-py install 3.14
-py -3.14 -m pip install islam-space-orchestrator
-py -3.14 -m islam_space_orchestrator.cli space orchestrator
-```
-
-**يظهر `WinError 32` أثناء التحديث.** البرنامج ما زال مفتوحًا، ولا يستطيع Windows استبدال ملف قيد الاستخدام. أغلقه وأعد التحديث.
+**يظهر `The app is still open` أو `WinError 32` أثناء التحديث.** لا يستطيع Windows استبدال ملف قيد الاستخدام. أغلق البرنامج. وإن كانت نسخة المتصفح تعمل، فأوقفها بالأمر `islam server stop`. ثم أعد التحديث.
 
 **تبدو الطرفية بسيطة أو بلا ألوان.** استخدم طرفية حديثة مثل Windows Terminal. وإن لم تظهر الصور جيدًا، فأضف `--text-art`.
 
 ## أزله
+
+سجّل الخروج وأغلق البرنامج، ثم شغّل:
+
+```sh
+uv tool uninstall islam-space-orchestrator
+```
+
+إن ثبّتَّ البرنامج باستخدام pip:
 
 ```sh
 pip uninstall islam-space-orchestrator

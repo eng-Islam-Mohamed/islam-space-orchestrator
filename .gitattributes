@@ -1,0 +1,2 @@
+# The installers run as they are: Linux and macOS cannot run a script with Windows line endings.
+website/public/install.* text eol=lf

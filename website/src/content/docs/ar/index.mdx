@@ -8,6 +8,7 @@ lastUpdated: false
 ---
 import RealRun from '../../../components/RealRun.astro';
 import { Image } from 'astro:assets';
+import { Tabs, TabItem } from '@astrojs/starlight/components';
 import consoleShot from '../../../assets/shots/term-start.jpg';
 
 <div class="home">
@@ -16,12 +17,20 @@ import consoleShot from '../../../assets/shots/term-start.jpg';
 
 يعمل Islam Space Orchestrator على حاسوبك. يقرأ الوكلاء مشروعك، ويبحثون عن الأخطاء والثغرات الأمنية، ويكتبون الإصلاحات ويختبرونها. لا يتغير شيء في مجلدك حتى توافق.
 
-```sh
-pip install islam-space-orchestrator
-islam space orchestrator
+<Tabs syncKey="system">
+<TabItem label="Windows">
+```sh wrap
+powershell -ExecutionPolicy ByPass -c "irm https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.ps1 | iex"
 ```
+</TabItem>
+<TabItem label="Linux, macOS">
+```sh wrap
+curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.sh | sh
+```
+</TabItem>
+</Tabs>
 
-ليس لديك Python على حاسوبك؟ [ثبّت كل شيء في ثلاث خطوات](/start/install/#install).
+يثبّت هذا الأمر البرنامج ويفتحه. لا تحتاج إلى Python. [المزيد عن التثبيت](/start/install/).
 
 [ابدأ أول تحليل](/start/first-analysis/) أو [اقرأ أولًا ما هو البرنامج](/start/what-is-it/).
 

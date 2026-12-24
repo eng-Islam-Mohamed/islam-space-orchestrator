@@ -156,3 +156,16 @@ def test_every_translated_page_says_the_same_as_the_english_page(language):
         kept = {label for label in re.findall(r"\*\*(.+?)\*\*", text) if not headline(label, text)} - ORDINARY.get(name, set())
         wrong += [f"{language}/{name}: the name {label} is missing" for label in sorted(kept - set(re.findall(r"\*\*(.+?)\*\*", other)))]
     assert not wrong, "\n".join(wrong)
+
+
+def test_the_install_command_is_the_same_everywhere_and_its_script_exists():
+    pages = [ROOT / "README.md", *(DOCS / language / name for language in ["", *TRANSLATIONS] for name in ["index.mdx", "start/install.mdx"])]
+    for script, start in {"install.ps1": 'powershell -ExecutionPolicy ByPass -c "irm ', "install.sh": "curl -LsSf "}.items():
+        source = (ROOT / "website/public" / script).read_bytes()
+        # Windows PowerShell 5.1 reads other characters wrongly, and a Unix shell stops at a carriage return.
+        assert source.isascii() and b"\r" not in source, script
+        written = {line.strip() for page in pages for line in page.read_text(encoding="utf-8").splitlines() if line.strip().startswith(start)}
+        assert len(written) == 1, written
+        command = written.pop()
+        assert f"/islam-space-orchestrator/{script} " in command and command in source.decode()
+        assert all(command in page.read_text(encoding="utf-8") for page in pages), script
