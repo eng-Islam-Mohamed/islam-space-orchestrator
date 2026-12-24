@@ -1,7 +1,7 @@
 "use strict";
 /* Guided start, sign-in, AI state and next steps. Shares helpers from app.js. A token is sent once and never kept here. */
 
-const guide = {usage:{}, notice:false};
+const guide = {usage:{}, notice:false, newer:{}, later:""};
 const AI_NOTICE = "First AI run: your code is sent to external AI services and uses your account's daily budget. Files that look like secrets are left out, but check your code first. This is shown once.";
 const WORKFLOW_HELP = {repair:"All agents work together, then propose fixes.",review:"Find mistakes and risky code.",security:"Look for ways to break in.",
   performance:"Find what makes it slow.",tests:"Create tests for your code.",architecture:"See how the files depend on each other."};
@@ -14,6 +14,20 @@ async function loadSession() {
   if (state.session.warning) toast(state.session.warning,true);
   paintSession();
   loadUsage();
+  loadNews();
+}
+
+/* Whether a newer version can be installed. The program asks PyPI at most once a day. */
+function loadNews() {
+  api("/session/update").then(newer=>{guide.newer=newer;paintNews();}).catch(()=>{});
+}
+setInterval(()=>{if (state.session) loadNews();},3600000);
+
+function paintNews() {
+  const {version,current,command}=guide.newer, bar=get("#update");
+  bar.hidden=!version||guide.later===version;
+  bar.innerHTML=bar.hidden?"":`<p><strong>Version ${esc(version)} is available.</strong> You have ${esc(current)}. Close the app, then run:</p>
+    <code tabindex="0">${esc(command)}</code>${button("update-copy","Copy","file")}${button("update-later","Later","","quiet")}`;
 }
 
 function loadUsage() {
@@ -190,15 +204,25 @@ function sessionSettings() {
       ?`<input type="checkbox" role="switch" id="choice-ai" aria-label="Use AI agents" ${s.ai?"checked":""}>`:button("session","Sign in","check","primary")}</div>
     <div class="row"><div><h3>Your project's tests</h3><p>They run in an isolated Docker sandbox, before and after the changes.</p></div>
       <select id="choice-docker" aria-label="Run the project's tests">${[["auto","When Docker is ready"],["on","Always"],["off","Never"]].map(([key,label])=>`<option value="${key}" ${tests===key?"selected":""}>${label}</option>`).join("")}</select></div>
-    <div class="row"><div><h3>Account</h3><p>${s.signed_in?`Signed in${guide.usage.name||s.name?" as "+esc(guide.usage.name||s.name):""}. ${guide.usage.error?`<strong>${esc(guide.usage.error)}</strong>`:guide.usage.budget!=null?`The account is active: ${guide.usage.used} of ${guide.usage.quota} AI runs today.`:""}`:"Not signed in."}</p></div>${s.signed_in&&!s.container?`<div class="hero-actions">${button("sign-in","Use another token","check")}${button("sign-out","Sign out","arrow")}</div>`:""}</div>`;
+    <div class="row"><div><h3>Account</h3><p>${s.signed_in?`Signed in${guide.usage.name||s.name?" as "+esc(guide.usage.name||s.name):""}. ${guide.usage.error?`<strong>${esc(guide.usage.error)}</strong>`:guide.usage.budget!=null?`The account is active: ${guide.usage.used} of ${guide.usage.quota} AI runs today.`:""}`:"Not signed in."}</p></div>${s.signed_in&&!s.container?`<div class="hero-actions">${button("sign-in","Use another token","check")}${button("sign-out","Sign out","arrow")}</div>`:""}</div>${s.container?"":`
+    <div class="row"><div><h3>New versions</h3><p>Once a day, the app reads the newest version number from pypi.org. It sends nothing about you or your code, and it never updates by itself.</p></div>
+      <input type="checkbox" role="switch" id="choice-updates" aria-label="Tell me about new versions" ${s.updates?"checked":""}></div>`}`;
 }
 
 document.addEventListener("change",event=>{
+  if (event.target.id==="choice-updates") saveChoices({updates:event.target.checked}).then(()=>{loadNews();toast("Saved.");}).catch(error=>toast(error.message,true));
   if (event.target.id==="choice-ai") saveChoices({ai:event.target.checked}).then(()=>toast(state.session.ai?"AI agents are on.":"AI is off. Only the free local check runs.")).catch(error=>toast(error.message,true));
   else if (event.target.id==="choice-docker") saveChoices({docker:{auto:null,on:true,off:false}[event.target.value]}).then(()=>toast("Saved.")).catch(error=>toast(error.message,true));
 });
 
 async function guideAction(action) {
+  if (action==="update-later") {
+    guide.later=guide.newer.version;
+    return paintNews();
+  }
+  if (action==="update-copy") {
+    return navigator.clipboard.writeText(guide.newer.command).then(()=>toast("Copied."),()=>toast("Select the command, then copy it with Ctrl C.",true));
+  }
   if (action==="sign-in") return signInDialog();
   if (action==="sign-out") return signOut();
   if (action==="session") {

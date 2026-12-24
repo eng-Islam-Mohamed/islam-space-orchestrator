@@ -463,7 +463,7 @@ async function onClick(event) {
     else if (action==="mode") importDialog(value);
     else if (action==="new-editor") importDialog("editor");
     else if (action==="run") runDialog();
-    else if (["session","sign-in","sign-out","stay-local","see-changes","see-findings","see-checks"].includes(action)) await guideAction(action);
+    else if (["session","sign-in","sign-out","stay-local","update-copy","update-later","see-changes","see-findings","see-checks"].includes(action)) await guideAction(action);
     else if (action==="projects") modal("Switch project","Choose a project you opened before.",`<div class="row-list">
       ${(state.data?.projects||[]).map(item=>`<div class="row"><button class="link" type="button" data-action="project" data-value="${esc(item.id)}">${esc(item.name)}</button><span class="badge">${isSample(item)?"Sample":item.file_count+" files"}</span></div>`).join("")}</div>
       <div class="dialog-foot">${button("import","Open another project","folder","primary")}</div>`);

@@ -11,8 +11,9 @@ Ouvrez **Settings** (réglages), ou appuyez sur <kbd>6</kbd> dans la console. La
 |---|---|
 | **AI agents** | Les agents IA : activés ou désactivés. Activés par défaut quand vous êtes connecté. |
 | **Your project's tests** | Les tests de votre projet : **When Docker is ready** (quand Docker est prêt, par défaut), **Always** (toujours) ou **Never** (jamais) |
+| **New versions** | Les nouvelles versions : activé (par défaut) ou désactivé. Une fois par jour, l'application cherche une version plus récente et vous le dit. Elle ne se met jamais à jour toute seule. Dans la console : **Tell me about new versions** (me prévenir des nouvelles versions). |
 
-![La page Settings avec les choix pour les agents IA et les tests du projet](../../../../assets/shots/settings.jpg)
+![La page Settings avec les choix pour les agents IA, les tests du projet et les nouvelles versions](../../../../assets/shots/settings.jpg)
 
 La console a deux choix de plus au démarrage : `--no-motion` désactive les animations, et `--text-art` utilise du texte à la place des images. Le navigateur a une apparence claire et une apparence sombre.
 

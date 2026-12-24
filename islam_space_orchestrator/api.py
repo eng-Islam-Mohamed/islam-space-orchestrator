@@ -66,6 +66,7 @@ class ChoiceInput(Model):
     ai: bool | None = None
     docker: bool | None = None
     notice: bool | None = None
+    updates: bool | None = None
 
 
 class RunInput(Model):
@@ -168,18 +169,22 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
     def overview():
         return engine.overview()
 
-    from . import account
+    from . import account, updates
 
     @app.get("/api/session")
     def session():
         if container:
             return {"signed_in": False, "ai": False, "ai_choice": False, "docker_choice": False,
-                    "notice": False, "name": "", "container": True}
+                    "notice": False, "updates": False, "name": "", "container": True}
         return {**account.status(engine), "container": False}
 
     @app.get("/api/session/usage")
     def session_usage():
         return {} if container else account.usage(engine)
+
+    @app.get("/api/session/update")
+    def session_update():
+        return {} if container else account.news(engine)
 
     @app.post("/api/session/sign-in")
     def sign_in(data: SignInInput):
@@ -197,7 +202,11 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
 
     @app.post("/api/session/choices")
     def choices(data: ChoiceInput):
-        account.remember(engine, **data.dump(given_only=True))
+        given = data.dump(given_only=True)
+        if "updates" in given:
+            updates.choose(given.pop("updates") is not False)
+        if given:
+            account.remember(engine, **given)
         return {**account.status(engine), "container": container}
 
     @app.get("/api/projects/{identifier}/tests")

@@ -17,7 +17,7 @@ from textual.theme import Theme
 from textual.widget import Widget
 from textual.widgets import Button, Checkbox, Input, RichLog, Select, Static
 
-from . import __version__, account
+from . import __version__, account, updates
 from .banner import BACKGROUND, astronaut, lettering
 from .engine import WORKFLOWS, Engine
 from .messages import PROBLEMS, explain as plain
@@ -211,6 +211,10 @@ class ConsoleDialog(Dialog):
                     yield Tick("Run the project's own tests", value=bool(app.account["docker_choice"]), id="docker")
                     yield Static("Runs in an isolated Docker sandbox when it is available.", id="docker-note",
                                  classes="tick-note")
+                if self.mode == "settings" and app.engine.local_root:
+                    yield Tick("Tell me about new versions", value=app.account["updates"], id="updates")
+                    yield Static("Once a day, the app reads the newest version number from pypi.org. It sends nothing "
+                                 "about you or your code, and it never updates by itself.", classes="tick-note")
             with Horizontal(classes="dialog-actions"):
                 yield Button(self.CONFIRM[self.mode], variant="primary", id="confirm")
                 if self.mode in {"run", "settings"} and app.engine.local_root:
@@ -274,7 +278,7 @@ class ConsoleDialog(Dialog):
             self.noticed = False
             self.query_one("#confirm", Button).label = self.CONFIRM[self.mode]
             self.explain_ai()
-        else:
+        elif event.checkbox.id == "docker":
             self.docker_touched = True
 
     def on_select_changed(self, event: Select.Changed):
@@ -373,6 +377,10 @@ class ConsoleDialog(Dialog):
             changed["notice"] = True
         if changed:
             account.remember(app.engine, **changed)
+        for tick in self.query("#updates").results(Tick):
+            if tick.value != app.account["updates"]:
+                updates.choose(tick.value)
+                app.refresh_news()
         app.load_account()
 
 
@@ -406,6 +414,7 @@ class Terminal(App):
         self.run_id: str | None = None
         self.mode = "activity"
         self.usage: dict = {}
+        self.newer: dict = {}  # The version that can be installed in place of this one.
         self.load_account()
         self.state_key = None
         self.layout_size = None
@@ -433,6 +442,16 @@ class Terminal(App):
     async def load_usage(self) -> None:
         self.usage = await asyncio.to_thread(account.usage, self.engine)
         self.state_key = None
+
+    def refresh_news(self) -> None:
+        self.run_worker(self.load_news(), exclusive=True, group="news")
+
+    async def load_news(self) -> None:
+        known, self.newer = self.newer, await asyncio.to_thread(account.news, self.engine)
+        self.query_one("#status-card").border_title = f"v{__version__}" + (f" · new: {self.newer['version']}" if self.newer else "")
+        if self.newer and self.newer != known:
+            self.notify(f"Version {self.newer['version']} is available. You have {__version__}. "
+                        "Close the app with 0 to see the command that updates it.", timeout=15)
 
     def ask_sign_in(self, then: str = "", welcome: bool = False) -> None:
         def finished(result):
@@ -511,6 +530,7 @@ class Terminal(App):
         self.query_one("#menu-run", Button).focus()
         self.refresh_usage()
         self.set_interval(120, self.refresh_usage)
+        self.set_interval(3600, self.refresh_news)
         if self.account["warning"]:
             self.notify(self.account["warning"], severity="warning", timeout=20)
         if self.motion:
@@ -523,6 +543,7 @@ class Terminal(App):
     def greet(self) -> None:
         """Offer sign-in once, on a computer where nobody has chosen yet."""
         self.refresh_state()
+        self.refresh_news()
         if self.engine.local_root and not self.account["signed_in"] and self.account["ai_choice"] is None:
             self.ask_sign_in(welcome=True)
 

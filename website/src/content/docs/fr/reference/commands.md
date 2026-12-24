@@ -34,7 +34,7 @@ islam start --web
 
 ### islam status
 
-Affiche votre compte, s'il peut utiliser l'IA maintenant, et si le tableau de bord tourne en arrière-plan.
+Affiche votre compte, s'il peut utiliser l'IA maintenant, si le tableau de bord tourne en arrière-plan, et s'il existe une version plus récente.
 
 ```text
 islam status

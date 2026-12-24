@@ -39,7 +39,9 @@ L'application trouve les secrets à leur forme habituelle. Un mot de passe inhab
 
 Tant que vous êtes connecté, l'application dit au service toutes les 45 secondes que vous êtes actif, avec un nombre aléatoire qui représente votre ordinateur. Elle n'envoie pour cela ni vos fichiers, ni les noms de vos projets, ni le nom de votre ordinateur.
 
-Sans jeton, l'application n'envoie rien d'elle-même. Elle n'utilise internet que lorsque vous ouvrez un lien Git ou téléchargez quelque chose pour Docker.
+Une fois par jour, l'application lit le numéro de la dernière version sur pypi.org, le site public d'où elle est installée. Elle n'envoie rien sur vous ni sur votre code. Comme tout site que vous ouvrez, pypi.org voit votre adresse internet. Pour arrêter cela, désactivez **New versions** (nouvelles versions) dans **Settings** (réglages).
+
+Sans jeton, l'application n'envoie rien d'autre d'elle-même. En dehors du numéro de version, elle n'utilise internet que lorsque vous ouvrez un lien Git ou téléchargez quelque chose pour Docker.
 
 ## Garder le contrôle
 

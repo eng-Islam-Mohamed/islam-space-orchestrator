@@ -17,6 +17,7 @@ Tout ce que l'application garde est dans un seul dossier de votre ordinateur.
 | `workspace.sqlite3` | Les copies de travail de vos projets, les analyses, les problèmes et les modifications |
 | `workspace-backups` | Les points de restauration : l'original de chaque fichier remplacé par un enregistrement |
 | `choices.json` | Vos réglages |
+| `updates.json` | Le numéro de la dernière version, et quand l'application l'a cherché |
 | `profiles` | Un dossier séparé comme celui-ci pour chaque compte qui s'est connecté |
 
 Votre jeton d'accès n'est pas ici. Il est dans le coffre à mots de passe de votre système.

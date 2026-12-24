@@ -11,8 +11,9 @@ Open **Settings**, or press <kbd>6</kbd> in the console. The console and the bro
 |---|---|
 | **AI agents** | On or off. On by default when you are signed in. |
 | **Your project's tests** | **When Docker is ready** (default), **Always** or **Never** |
+| **New versions** | On (default) or off. Once a day, the app looks for a newer version and tells you. It never updates by itself. In the console: **Tell me about new versions**. |
 
-![The Settings page with the AI agents and project tests choices](../../../assets/shots/settings.jpg)
+![The Settings page with the AI agents, project tests and new versions choices](../../../assets/shots/settings.jpg)
 
 The console has two more choices when you start it: `--no-motion` turns off animations, and `--text-art` uses text in place of pictures. The browser has a light and a dark look.
 

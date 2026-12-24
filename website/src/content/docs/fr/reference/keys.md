@@ -10,7 +10,7 @@ description: Toutes les touches du clavier dans la console plein écran.
 | <kbd>3</kbd> | Ouvrir un projet |
 | <kbd>4</kbd> | Les résultats : problèmes et vérifications |
 | <kbd>5</kbd> | Les anciennes analyses |
-| <kbd>6</kbd> | Les réglages : IA et tests |
+| <kbd>6</kbd> | Les réglages : IA, tests et nouvelles versions |
 | <kbd>7</kbd> | Écrire du code |
 | <kbd>8</kbd> | Enregistrer dans le dossier, et annuler un enregistrement |
 | <kbd>D</kbd> | Voir les modifications |

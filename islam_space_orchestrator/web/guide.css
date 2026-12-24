@@ -57,6 +57,11 @@ label.button { position: relative; }
 /* The program behind the page was closed. */
 .offline { margin: 0; padding: var(--s3) var(--s5); background: var(--error-soft); color: var(--error); border-bottom: 1px solid var(--error); font-weight: 600; }
 .offline[hidden] { display: none; }
+.update { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) var(--s4); border-bottom: 1px solid var(--border); }
+.update[hidden] { display: none; }
+@media (min-width: 940px) { .update { padding-inline: clamp(var(--size-22), 3vw, var(--size-54)); } }
+.update p { margin: 0; flex: 1 1 18rem; }
+.update code { order: 1; flex: 1 0 100%; box-sizing: border-box; padding: var(--s2) var(--s3); font-size: var(--size-13); overflow-wrap: anywhere; user-select: all; background: var(--surface-code); border: 1px solid var(--border); border-radius: 6px; }
 .editor-note { display: flex; gap: var(--s2); align-items: center; margin: 0; padding: var(--s2) var(--s4); background: var(--warning-soft); color: var(--warning); }
 .editor-note .icon { flex: none; width: 16px; height: 16px; }
 .blocked .span-state, .cancelled .span-state { color: var(--warning); }

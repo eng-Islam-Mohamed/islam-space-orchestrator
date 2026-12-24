@@ -17,6 +17,7 @@ Everything the app keeps is in one folder on your computer.
 | `workspace.sqlite3` | Your projects' working copies, runs, findings and changes |
 | `workspace-backups` | Restore points: the original of each file you saved over |
 | `choices.json` | Your settings |
+| `updates.json` | The newest version number, and when the app last looked for it |
 | `profiles` | A separate folder like this one for each account that signed in |
 
 Your access token is not here. It is in the password store of your system.

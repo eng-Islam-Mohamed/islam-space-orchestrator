@@ -5,10 +5,11 @@ description: The changes in the latest version of Islam Space Orchestrator.
 
 To update, close the app and run the [install command](/start/install/#install) again.
 
-## 0.7.5
+## 0.7.6
 
 24 December 2026
 
+- The app tells you when there is a newer version, and shows the command that installs it. You see it in the console, in the browser and with `islam status`. You can turn it off in [Settings](/reference/settings/).
 - If another program has your file open for a moment, saving to your folder waits for it. If the file stays open, the app says which one.
 - After an update, the installer says when you need a new window.
 - `islam start` opens the app. `islam status` says whether your account is active or blocked, and what you have used today. See [all short commands](/reference/commands/#short-commands).

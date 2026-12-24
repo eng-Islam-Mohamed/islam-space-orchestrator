@@ -34,7 +34,7 @@ islam start --web
 
 ### islam status
 
-Show your account, whether it can use AI now, and whether the dashboard runs in the background.
+Show your account, whether it can use AI now, whether the dashboard runs in the background, and whether there is a newer version.
 
 ```text
 islam status

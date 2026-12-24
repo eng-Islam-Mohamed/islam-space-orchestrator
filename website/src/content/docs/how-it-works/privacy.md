@@ -39,7 +39,9 @@ The app finds secrets by their usual shape. An unusual password, a customer's na
 
 While you are signed in, the app tells the service every 45 seconds that you are active, with a random number that stands for your computer. It does not send your files, your projects' names or your computer's name for this.
 
-Without a token, the app sends nothing by itself. It uses the internet only when you open a Git link or download something for Docker.
+Once a day, the app reads the newest version number from pypi.org, the public site that the app is installed from. It sends nothing about you or your code. Like every site you open, pypi.org sees your internet address. To stop this, turn off **New versions** in **Settings**.
+
+Without a token, the app sends nothing else by itself. Apart from the version number, it uses the internet only when you open a Git link or download something for Docker.
 
 ## Stay in control
 

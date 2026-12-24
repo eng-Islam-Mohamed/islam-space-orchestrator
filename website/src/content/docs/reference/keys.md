@@ -10,7 +10,7 @@ description: Every keyboard key in the full-screen console.
 | <kbd>3</kbd> | Open a project |
 | <kbd>4</kbd> | Results: findings and checks |
 | <kbd>5</kbd> | Past runs |
-| <kbd>6</kbd> | Settings: AI and tests |
+| <kbd>6</kbd> | Settings: AI, tests and new versions |
 | <kbd>7</kbd> | Write code |
 | <kbd>8</kbd> | Save to folder, and undo a save |
 | <kbd>D</kbd> | See the changes |

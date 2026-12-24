@@ -19,7 +19,7 @@ import typer
 import uvicorn
 
 from .api import web_app
-from . import __version__, account, plans
+from . import __version__, account, plans, updates
 from .admin import attach, login, logout
 from .server import server
 from .quality import evaluate
@@ -225,6 +225,10 @@ def open_app(web=False, no_browser=False, port=0, project_path=None, text_art=Fa
                 if selected:
                     terminal.run_id = selected["id"]
                 terminal.run()
+                if terminal.newer:
+                    # The app is closed now, so the command can be copied and used at once.
+                    typer.echo(f"Version {terminal.newer['version']} is available. You have {__version__}. To update, run:\n\n"
+                               f"{terminal.newer['command']}\n")
 
 
 @orchestrator.callback()
@@ -265,7 +269,7 @@ def stop():
 
 @app.command("status")
 def overall_status():
-    """Show your account, whether it can use AI now, and whether the dashboard runs in the background."""
+    """Show your account, whether it can use AI now, whether the dashboard runs in the background, and whether there is a newer version."""
     from .server import current, probe
     out, look = Console(highlight=False, emoji=False), account.look()
     name = look.get("name") or account.saved_name()
@@ -284,6 +288,10 @@ def overall_status():
     for label, value in rows:
         table.add_row(Text(label, style="bright_black"), value)
     out.print(table)
+    newer = updates.look()
+    if newer:
+        out.print(Text(f"\nVersion {newer['version']} is available. Close the app, then run:\n", style="bright_yellow"))
+        typer.echo(newer["command"] + "\n")  # On one line, so that it can be copied.
 
 
 app.command("login")(login)

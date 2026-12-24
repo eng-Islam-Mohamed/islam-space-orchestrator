@@ -6,7 +6,7 @@ AI is on for anyone who is signed in, until they turn it off.
 
 import json
 
-from . import access
+from . import access, updates
 from .messages import MESSAGES, SIGN_IN_AGAIN, STATES, explain
 
 CHOICES = ("ai", "docker", "notice")
@@ -50,7 +50,12 @@ def status(engine) -> dict:
     return {"signed_in": ready, "name": root.name if root.parent.name == "profiles" else "",
             "ai": ready and saved.get("ai", True), "ai_choice": saved.get("ai"),
             "docker_choice": saved.get("docker"), "notice": saved.get("notice", False),
-            "warning": engine.store.warning}
+            "updates": updates.wanted(), "warning": engine.store.warning}
+
+
+def news(engine) -> dict:
+    """The newer version, if there is one. Only for a normal installation: a container is updated in another way."""
+    return updates.look() if engine.local_root else {}
 
 
 def saved_name() -> str:
