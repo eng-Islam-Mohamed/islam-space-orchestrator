@@ -10,9 +10,11 @@ from textual.containers import Horizontal, Vertical
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Static, TextArea
 
+from . import account
 from .engine import WORKFLOWS
 from .messages import PROBLEMS, explain
 from .sources import checked_files, language
+from .terminal_home import GOLD, NOTICE
 
 
 class CodeEditor(ModalScreen):
@@ -20,6 +22,8 @@ class CodeEditor(ModalScreen):
         Binding("f5,ctrl+enter", "run_code", "Run code", priority=True),
         Binding("escape", "close_editor", "Close", priority=True),
     ]
+
+    asked = False  # The AI notice is on the screen, and the next press accepts it.
 
     def compose(self) -> ComposeResult:
         filename, source, workflow = self.app.code_draft
@@ -41,7 +45,8 @@ class CodeEditor(ModalScreen):
             with Horizontal(classes="dialog-actions"):
                 yield Button("Run code", id="run-code", variant="primary")
                 yield Button("Close", id="close-code")
-            yield Static("F5 Run   ·   Esc Close", id="code-shortcuts")
+            ai = self.app.account["ai"] and not self.app.usage.get("error")
+            yield Static("F5 Run   ·   Esc Close   ·   " + ("AI agents ON" if ai else "Free local check only"), id="code-shortcuts")
 
     def on_mount(self) -> None:
         self.query_one("#code-source", TextArea).focus()
@@ -75,6 +80,12 @@ class CodeEditor(ModalScreen):
 
         try:
             files = checked_files({path: source})
+            if self.app.account["ai"] and not self.app.account["notice"]:
+                if not self.asked:
+                    self.ask()
+                    return
+                account.remember(self.app.engine, notice=True)
+                self.app.load_account()
             name = PurePosixPath(next(iter(files))).name
             project = self.app.engine.store.add_project(name, "editor", files)
             self.app.start_run(project["id"], workflow)
@@ -82,6 +93,14 @@ class CodeEditor(ModalScreen):
             self.show_error(explain(error), "#code-source")
             return
         self.dismiss()
+
+    def ask(self) -> None:
+        """Before the first AI run, say what is sent and wait for a yes, as the Start analysis window does."""
+        self.asked = True
+        self.query_one("#code-error", Static).update(Text(NOTICE + " To use only the free check, turn AI off in Settings.", GOLD))
+        button = self.query_one("#run-code", Button)
+        button.label = "I agree, start"
+        button.focus()
 
     def show_error(self, message: str, field: str) -> None:
         self.query_one("#code-error", Static).update(Text(message))

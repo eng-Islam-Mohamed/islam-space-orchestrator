@@ -5,10 +5,11 @@ description: The changes in the latest version of Islam Space Orchestrator.
 
 To update, close the app and run the [install command](/start/install/#install) again.
 
-## 0.7.6
+## 0.7.7
 
-24 December 2026
+25 December 2026
 
+- **Write code** in the console now asks for your agreement before the first AI run, then uses the AI agents. Before, it ran only the free check and did not say so. The window also says which of the two will run.
 - The app tells you when there is a newer version, and shows the command that installs it. You see it in the console, in the browser and with `islam status`. You can turn it off in [Settings](/reference/settings/).
 - If another program has your file open for a moment, saving to your folder waits for it. If the file stays open, the app says which one.
 - After an update, the installer says when you need a new window.

@@ -5,10 +5,11 @@ description: Les changements de la dernière version d'Islam Space Orchestrator.
 
 Pour mettre à jour, fermez l'application et relancez la [commande d'installation](/start/install/#install).
 
-## 0.7.6
+## 0.7.7
 
-24 décembre 2026
+25 décembre 2026
 
+- **Write code** (écrire du code) dans la console demande maintenant votre accord avant la première analyse avec IA, puis utilise les agents IA. Avant, seule la vérification gratuite marchait, sans le dire. La fenêtre dit aussi laquelle des deux va marcher.
 - L'application vous dit quand il existe une version plus récente, et affiche la commande qui l'installe. Vous le voyez dans la console, dans le navigateur et avec `islam status`. Vous pouvez désactiver cet avis dans les [réglages](/reference/settings/).
 - Si un autre programme ouvre votre fichier un instant, l'enregistrement dans votre dossier l'attend. Si le fichier reste ouvert, l'application dit lequel.
 - Après une mise à jour, l'installateur dit quand il faut une nouvelle fenêtre.

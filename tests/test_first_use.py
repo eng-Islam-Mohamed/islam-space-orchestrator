@@ -5,7 +5,7 @@ import re
 
 import pytest
 from starlette.testclient import TestClient
-from textual.widgets import Button, Input
+from textual.widgets import Button, Input, Static, TextArea
 
 from islam_space_orchestrator import access, account, admin, cli, runners
 from islam_space_orchestrator.api import web_app
@@ -13,6 +13,7 @@ from islam_space_orchestrator.engine import Engine
 from islam_space_orchestrator.pipeline_display import fit, width_for
 from islam_space_orchestrator.store import state_directory
 from islam_space_orchestrator.terminal import ConsoleDialog, Terminal
+from islam_space_orchestrator.terminal_editor import CodeEditor
 from islam_space_orchestrator.terminal_home import SignInDialog, Tick
 from islam_space_orchestrator.workspace import Workspace
 
@@ -221,6 +222,72 @@ def test_start_window_has_ai_on_and_asks_once(engine, cloud, monkeypatch):
 
     asyncio.run(exercise())
     assert account.status(engine)["notice"]
+
+
+@pytest.mark.parametrize("size", [(120, 40), (80, 24)])
+@pytest.mark.parametrize("signed_in,choices,presses,uses_ai", [
+    (True, {}, 2, True),                    # The first AI run asks once, then really uses AI.
+    (True, {"notice": True}, 1, True),
+    (True, {"ai": False}, 1, False),
+    (False, {}, 1, False),
+])
+def test_write_code_uses_ai_exactly_when_it_says_so(engine, cloud, monkeypatch, size, signed_in, choices, presses, uses_ai):
+    if signed_in:
+        cloud["user"] = TOKEN
+    account.remember(engine, **choices)
+    started = []
+    real = engine.start
+    monkeypatch.setattr(engine, "start", lambda *args, **options: started.append(args[3]) or real(*args[:3], False, *args[4:], **{**options, "plan": None}))
+
+    async def exercise():
+        app = Terminal(engine, "http://127.0.0.1:1", motion=False)
+        app.code_draft = ("main.py", BROKEN, "repair")
+        async with app.run_test(size=size) as pilot:
+            await pilot.pause(0.2)
+            if isinstance(app.screen, SignInDialog):  # The first visit without an account.
+                await pilot.press("escape")
+                await pilot.pause(0.2)
+            await pilot.press("7")
+            await pilot.pause(0.2)
+            editor = app.screen
+            assert isinstance(editor, CodeEditor)
+            assert ("AI agents ON" if uses_ai else "Free local check only") in str(editor.query_one("#code-shortcuts", Static).content)
+            for left in range(presses - 1, -1, -1):
+                assert not started
+                await pilot.press("f5")
+                await pilot.pause(0.2)
+                if left:
+                    button = editor.query_one("#run-code", Button)
+                    assert str(button.label) == "I agree, start" and button.has_focus and app.screen is editor
+                    assert "your code is sent to external AI services" in str(editor.query_one("#code-error", Static).content)
+                    assert not account.status(engine)["notice"]
+                    assert editor.query_one(TextArea).text == BROKEN
+            assert started == [uses_ai] and app.screen is not editor
+            assert app.use_model is uses_ai
+
+    asyncio.run(exercise())
+    assert account.status(engine)["notice"] is uses_ai
+
+
+def test_closing_the_ai_notice_of_write_code_accepts_nothing(engine, cloud):
+    cloud["user"] = TOKEN
+
+    async def exercise():
+        app = Terminal(engine, "http://127.0.0.1:1", motion=False)
+        app.code_draft = ("main.py", BROKEN, "repair")
+        async with app.run_test(size=(120, 40)) as pilot:
+            for _ in range(2):  # Opening the window again asks again.
+                await pilot.press("7")
+                await pilot.pause(0.2)
+                await pilot.press("f5")
+                await pilot.pause(0.2)
+                assert str(app.screen.query_one("#run-code", Button).label) == "I agree, start"
+                await pilot.press("escape")
+                await pilot.pause(0.2)
+            assert app.run_id is None
+
+    asyncio.run(exercise())
+    assert not account.status(engine)["notice"]
 
 
 def test_first_visit_offers_sign_in_or_free_use(engine):
