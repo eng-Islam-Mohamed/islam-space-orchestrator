@@ -65,6 +65,13 @@ def doubts(run):
     return list(dict.fromkeys(p for p in places if p.split(":")[0].rsplit("/", 1)[-1] in names))
 
 
+def clear(run):
+    """Whether JUDGE says in its own words, and again in its last line, that no problem is left. Such a note may still name files."""
+    note = str(run.get("ai_notes", {}).get("judge", ""))
+    lines = [line.strip(" .*`_").casefold() for line in LAST_LINE.findall(note)]
+    return bool(lines) and set(lines) == {"none"} and bool(re.search(r"\bno (?:other |further |remaining )?(?:verified )?(?:issues|problems)\b", note, re.I))
+
+
 OLDER = "This note is older than the last correction:"
 
 
@@ -112,7 +119,10 @@ def evaluate(run, minimum=80):
         reasons.append(left)
     if run["tests_requested"] and not any(c["status"]=="passed" and c["name"] in SUITES for c in after):
         if any(c["name"] in SUITES for c in after):
-            reasons.append("The project's own tests did not pass")
+            suites = [c for c in after if c["name"] in SUITES]
+            stopped = next((c["output"] for c in suites if c["status"] == "blocked" and "Docker is not running" in c["output"]), "")
+            reasons.append("The project's own tests did not pass" if any(c["status"] == "failed" for c in suites) else
+                           stopped.rstrip(".") or "The project's own tests could not run")
         else:
             reasons.append("This project has no supported test suite. Only syntax checks ran")
     if left := remaining(run):
@@ -286,6 +296,6 @@ def verdict(run):
             text.append(left + ".")
     if left := doubt(run):
         text.append(left + ". Read its note below.")
-    elif final := described(run, ("judge",)):
+    elif not clear(run) and (final := described(run, ("judge",))):
         text.append(f"The final AI review has comments about {', '.join(final[:3])}{' and more' if len(final) > 3 else ''}. Read them below.")
     return {"title": title, "text": text}

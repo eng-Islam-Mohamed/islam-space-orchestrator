@@ -109,3 +109,54 @@ def test_the_drawing_shows_the_verdict_without_the_line_for_the_app():
     from islam_space_orchestrator.mesh_art import transmissions
     run = {"events": [{"at": 1.0, "stage": "judge", "status": "completed", "message": "All good.\n\nREMAINING: none"}]}
     assert transmissions(run)[-1][-1] == "verdict: All good"
+
+
+@pytest.mark.parametrize("output", [
+    "failed to connect to the docker API at npipe:////./pipe/dockerDesktopLinuxEngine; check if the path is correct",
+    "Cannot connect to the Docker daemon at unix:///var/run/docker.sock. Is the docker daemon running?",
+    "docker: error during connect: this error may indicate that the docker daemon is not running"])
+def test_a_closed_docker_is_not_a_failed_test(monkeypatch, output):
+    def closed(args, stdout, **kwargs):
+        stdout.write(output.encode())
+        return subprocess.CompletedProcess(args, 1)
+    monkeypatch.setattr(runners.shutil, "which", lambda name: "docker")
+    monkeypatch.setattr(runners.subprocess, "run", closed)
+    result = runners.docker_check({"a.py": "x = 1\n"}, "Python tests", "python:3.12-slim", "python -m unittest")
+    assert result["status"] == "blocked" and "Open Docker Desktop" in result["output"]
+
+
+def test_a_test_that_speaks_about_docker_can_still_fail(monkeypatch):
+    def failing(args, stdout, **kwargs):
+        stdout.write(b"FAIL: test_port\nCannot connect to the Docker daemon")
+        return subprocess.CompletedProcess(args, 1)
+    monkeypatch.setattr(runners.shutil, "which", lambda name: "docker")
+    monkeypatch.setattr(runners.subprocess, "run", failing)
+    assert runners.docker_check({"a.py": "x = 1\n"}, "Python tests", "python:3.12-slim", "x")["status"] == "failed"
+
+
+@pytest.mark.parametrize("status,text,said", [
+    ("failed", "FAILED (failures=1)", "The project's own tests did not pass"),
+    ("blocked", "The isolated test could not finish in time.", "The project's own tests could not run"),
+    ("blocked", "Docker is not running, so the tests did not run. Open Docker Desktop, then try again.",
+     "Docker is not running, so the tests did not run. Open Docker Desktop, then try again")])
+def test_the_result_tells_a_failed_test_from_one_that_did_not_run(status, text, said):
+    shot = {"findings": [], "files": 1}
+    run = {"status": "needs_review", "tests_requested": True, "changes": [], "snapshots": {"before": shot, "after": shot},
+           "checks": {"before": [], "after": [{"name": "Python tests", "status": status, "output": text}]}}
+    reasons = quality.evaluate(run)["reasons"]
+    assert said in reasons and ("The project's own tests did not pass" in reasons) == (status == "failed")
+
+
+@pytest.mark.parametrize("note,comments", [
+    ("All functions in `shop.py` have matching brackets. `shop.py:42` has `:`.\n\nNo verified issues.\n\nREMAINING: none", False),
+    ("shop.py:3 handles 0. No verified issues remain.\n\nREMAINING: none", False),
+    ("Repairs landed in shop.py. Only a small note: line 16 of shop.py is long.\n\nREMAINING: none", True),
+    ("shop.py: now correct.\n\nNo verified issues.", True)])
+def test_a_last_review_without_problems_is_not_called_comments(note, comments):
+    shot = {"findings": [], "files": 1}
+    run = {"status": "completed", "tests_requested": False, "ai_notes": {"judge": note}, "map": {"nodes": [{"id": "shop.py"}]},
+           "changes": [{"path": "shop.py", "before": "x = 0\n", "after": "x = 1\n"}], "snapshots": {"before": shot, "after": shot},
+           "checks": {"before": [], "after": []}}
+    run["quality"] = quality.evaluate(run)
+    said = " ".join(quality.verdict(run)["text"])  # Without the last line of JUDGE, the app stays careful.
+    assert ("has comments about shop.py" in said or "still sees a problem in shop.py" in said) == comments

@@ -59,6 +59,10 @@ def _unittest_command(files: dict[str, str]) -> str:
                        for root in sorted(roots))
 
 
+# What the docker command says when Docker Desktop, or the Docker service, is closed. No test has started then.
+CLOSED = re.compile(r"(?:docker: )?(?:error during connect|failed to connect to the docker API|Cannot connect to the Docker daemon)", re.I)
+
+
 def available_checks(files: dict[str, str]) -> list[tuple[str, str, str]]:
     commands = []
     if any(path.endswith(".py") and Path(path).name.startswith("test_") for path in files):
@@ -146,6 +150,8 @@ def docker_check(files: dict[str, str], name: str, image: str, command: str) -> 
                     pass
                 return {"name": name, "status": "blocked", "output": "The isolated test could not finish in time."}
     status = "passed" if result.returncode == 0 else "blocked" if result.returncode == 125 else "failed"
+    if status != "passed" and CLOSED.match(output):  # Some versions of Docker end with 1, as a failed test does.
+        status, output = "blocked", "Docker is not running, so the tests did not run. Open Docker Desktop, then try again."
     if "Ran 0 tests" in output and not re.search(r"Ran [1-9]\d* test", output):
         status = "blocked"  # Python 3.12 and later call this a failure.
     if status == "failed" and "No module named pytest" in output:
