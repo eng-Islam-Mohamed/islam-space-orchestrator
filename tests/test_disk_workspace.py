@@ -149,8 +149,9 @@ def test_expired_preview_is_refused(engine, space, folder, monkeypatch):
 
 
 def test_failed_verification_writes_nothing(engine, folder):
+    original = (folder / "shipping.py").read_text(encoding="utf-8-sig")
     space = Workspace(engine.store, verifier=lambda files, tests: [
-        {"name": "Python tests", "status": "blocked", "output": "Docker is unavailable."}])
+        {"name": "Python tests", "status": "passed" if files["shipping.py"] == original else "failed", "output": "1 failed"}])
     (folder / "tests").mkdir()
     (folder / "tests" / "test_shipping.py").write_text("import unittest\n")
     pid = space.link(str(folder))["project_id"]

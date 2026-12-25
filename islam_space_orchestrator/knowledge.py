@@ -167,7 +167,7 @@ def graph(store, project, external=None):
 
 def explore(g, focus="", query="", depth=2, offset=0):
     if not 1 <= depth <= 5 or offset < 0:
-        raise ValueError("Depth 1–5 and nonnegative offset required.")
+        raise ValueError("Use a depth from 1 to 5, and an offset of 0 or more.")
     q = query.casefold()
     hits = [
         n

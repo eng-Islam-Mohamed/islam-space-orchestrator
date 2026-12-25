@@ -6,7 +6,7 @@ import json
 from pathlib import PurePosixPath
 import re
 
-from .sources import language
+from .sources import language, test_file
 
 
 # A method such as regex.exec(text) or db->exec(sql) is not evaluation, and neither is a function's own definition.
@@ -44,6 +44,29 @@ def first_error(node):
     return node
 
 
+# Programs read these files with comments and with a comma after the last item. Others, such as package.json, refuse both.
+RELAXED = re.compile(r"(?:tsconfig|jsconfig|appsettings|tslint|devcontainer|babel\.config|\.eslintrc|\.babelrc|\.swcrc|biome|deno|wrangler|"
+                     r"turbo|nx|angular|project|renovate|api-extractor|typedoc)[\w.-]*\.json$|(?:^|/)\.(?:vscode|devcontainer|zed)/", re.I)
+STRING_OR_COMMENT = re.compile(r'("(?:[^"\\\n]|\\.)*")|//[^\n]*|/\*.*?\*/', re.S)
+
+
+def read_json(path: str, text: str) -> None:
+    """Raise ValueError when a program could not read this JSON file."""
+    try:
+        json.loads(text)
+    except ValueError:
+        lines = [line for line in text.splitlines() if line.strip()]
+        if len(lines) > 1 and all(line.lstrip()[0] in "{[" for line in lines):  # One value on each line, as databases export it.
+            try:
+                return [json.loads(line) for line in lines] and None
+            except ValueError:
+                pass
+        if not RELAXED.search(path):
+            raise
+        plain = STRING_OR_COMMENT.sub(lambda m: m[1] or re.sub(r"[^\n]", " ", m[0]), text)
+        json.loads(re.sub(r'("(?:[^"\\\n]|\\.)*")|,(?=\s*[}\]])', lambda m: m[1] or " ", plain))
+
+
 def syntax_checks(files: dict[str, str]) -> list[dict]:
     result = []
     for path, text in files.items():
@@ -77,13 +100,13 @@ def syntax_checks(files: dict[str, str]) -> list[dict]:
             else:
                 result.append(dict(path=path, line=None, message=f"{kind} syntax parsed", passed=True))
             continue
-        if suffix not in {".py", ".json"}:
+        if suffix not in {".py", ".pyw", ".pyi", ".json", ".ipynb"}:
             continue
         try:
-            if suffix == ".py":
+            if suffix.startswith(".py"):
                 compile(text, path, "exec", dont_inherit=True)
             else:
-                json.loads(text)
+                read_json(path, text)
         except (SyntaxError, ValueError) as error:
             result.append({"path": path, "line": getattr(error, "lineno", 1) or 1,
                            "message": getattr(error, "msg", str(error)), "passed": False})
@@ -109,7 +132,7 @@ def findings(files: dict[str, str], category: str) -> list[dict]:
         loop_indent: int | None = None
         for number, line in enumerate(text.splitlines(), 1):
             stripped = line.strip()
-            if stripped.startswith(("#", "//", "*")) and "TODO" not in stripped:
+            if stripped.startswith(("#", "//", "*", "--", ";", "%")) and "TODO" not in stripped:
                 continue
             indent = len(line) - len(line.lstrip())
             if stripped and loop_indent is not None and indent <= loop_indent:
@@ -124,7 +147,9 @@ def findings(files: dict[str, str], category: str) -> list[dict]:
                 if title == "Collection lookup inside a loop" and loop_indent is None:
                     continue
                 if re.search(pattern, line):
-                    result.append(report(path, number, category, severity, title, detail))
+                    # A test may run code and hold an invented password. It is named, and it does not stop anybody.
+                    level = "low" if category == "security" and test_file(path) else severity
+                    result.append(report(path, number, category, level, title, detail))
     return result[:120]
 
 

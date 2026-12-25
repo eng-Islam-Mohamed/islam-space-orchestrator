@@ -211,6 +211,54 @@ def test_status_says_whether_the_account_works(answers, capsys, reply, words):
     assert all(word in shown for word in words) and "islam start" in shown
 
 
+def test_status_says_that_ai_is_turned_off(engine, answers, capsys):
+    cli.main(["status"])
+    assert "AI agents ON" in " ".join(capsys.readouterr().out.split()).replace("│ ", "")
+    account.remember(engine, ai=False)
+    cli.main(["status"])
+    shown = " ".join(capsys.readouterr().out.split()).replace("│ ", "")
+    assert "AI agents OFF" in shown and "until you turn AI on" in shown
+
+
+def test_the_open_console_follows_the_choices_of_another_window(engine, answers):
+    async def drive():
+        app = Terminal(engine, "http://127.0.0.1:9", None, motion=False)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause(.3)
+            assert app.account["ai"]
+            account.remember(engine, ai=False)
+            for _ in range(60):
+                await pilot.pause(.05)
+                if not app.account["ai"]:
+                    break
+            assert not app.account["ai"]
+    asyncio.run(drive())
+
+
+def test_sign_in_from_settings_comes_back_to_settings(engine, answers, cloud):
+    from islam_space_orchestrator.terminal import ConsoleDialog
+    from textual.widgets import Input
+    cloud.clear()
+
+    async def drive():
+        app = Terminal(engine, "http://127.0.0.1:9", None, motion=False)
+        async with app.run_test(size=(120, 40)) as pilot:
+            await pilot.pause(.3)
+            await pilot.press("escape")
+            await pilot.press("6")
+            await pilot.pause(.2)
+            next(b for b in app.screen.query(Button) if "Sign in" in str(b.label)).press()
+            await pilot.pause(.3)
+            app.screen.query_one(Input).value = TOKEN
+            await pilot.press("enter")
+            for _ in range(60):
+                await pilot.pause(.05)
+                if isinstance(app.screen, ConsoleDialog):
+                    break
+            assert isinstance(app.screen, ConsoleDialog) and app.screen.mode == "settings" and app.account["signed_in"]
+    asyncio.run(drive())
+
+
 def test_status_without_an_account(cloud, capsys):
     assert cli.main(["status"]) == 0
     assert "not signed in" in capsys.readouterr().out

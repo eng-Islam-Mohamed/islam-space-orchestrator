@@ -21,6 +21,13 @@ exports.run=async()=>{
  const running=cmd('analyzeFile');
  await new Promise(r=>setTimeout(r,40));
  await cmd('cancel');assert.strictEqual(await running,false);log('Cancellation passed');
+ // A document that is not saved yet gets the usual ending of its language.
+ for(const [language,content] of [['php','<?php echo 1;\n'],['shellscript','echo 1\n'],['sql','select 1;\n']]){
+  await v.window.showTextDocument(await v.workspace.openTextDocument({language,content}));
+  assert(await cmd('analyzeFile'),language);
+ }
+ await v.window.showTextDocument(await v.workspace.openTextDocument({language:'plaintext',content:'hello\n'}));
+ assert.strictEqual(await cmd('analyzeFile'),false);log('Unsaved documents passed');
  log("PASS");
  }catch(e){log(String(e));throw e}
 }

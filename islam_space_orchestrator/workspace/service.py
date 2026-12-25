@@ -282,26 +282,42 @@ class Workspace:
         ops, _ = self.write_plan(run, record, binding, root)
         with self.store.connection() as db:
             protect(db, pid, [op["path"] for op in ops])
-        candidate = {**record["files"], **{c["path"]: c["after"] for c in run["changes"]}}
+        written = {op["path"] for op in ops}  # The checks run on the files as they will be in the folder.
+        candidate = {**record["files"], **{c["path"]: c["after"] for c in run["changes"] if c["path"] in written}}
         checks = self.verifier(candidate, True)
         suite = [name for name, _, _ in runners.available_checks(candidate)]
         snapshots = {"before": quality.inspect_snapshot(record["files"]), "after": quality.inspect_snapshot(candidate)}
-        gate = quality.evaluate({"status": "completed", "tests_requested": bool(suite), "snapshots": snapshots,
-                                 "checks": {"before": run["checks"]["before"], "after": checks}})
+        states = {c["name"]: c for c in checks if c["name"] in suite}
+        known = run["checks"]["before"]
+        if any(c["status"] == "failed" for c in states.values()) and not states.keys() <= {c["name"] for c in known}:
+            known = self.verifier(record["files"], True)  # Did these tests fail before the changes too?
+        proof = {"status": "completed", "tests_requested": bool(suite), "snapshots": snapshots, "checks": {"before": known, "after": checks}}
+        gate = quality.evaluate(proof)
         # Problems that were already in the folder never stop an improvement. New ones and a lower grade do.
-        blockers = [r for r in gate["reasons"] if r != quality.SERIOUS and not r.startswith(quality.LOW)]
+        failing = quality.broken(proof)
+        blockers = [f"{name} did not pass. {'They' if name in suite else 'It'} did not fail before these changes." for name in failing]
         added, old = quality.added(snapshots["before"], snapshots["after"])
         if added:
             blockers.append(f"The changes add {quality.count(added, 'serious problem')} to your code.")
         elif gate["after"] < min(gate["before"], gate["minimum"]):
             blockers.append(f"The grade would go down from {gate['before']} to {gate['after']}.")
-        if suite and not all(any(c["name"] == name and c["status"] == "passed" for c in checks) for name in suite):
-            blockers.append("The project's isolated test suite did not pass. Docker must be available.")
         notes = [UNSAVED]
+        if left := [c["path"] for c in run["changes"] if c["path"] not in written]:
+            notes.append(f"Not saved, because the app never writes this kind of file: {', '.join(left)}. "
+                         "Copy these changes yourself, or export them as a patch.")
+        waiting = [name for name in suite if states.get(name, {}).get("status") not in {"passed", "failed"}]
+        if waiting:
+            why = runners.tests_ready(candidate, pid)[1] if self.verifier is runners.verify else ""
+            notes.append("The project's own tests did not run, so nothing proves that the code still works. "
+                         "Run them yourself after saving. " + why)
+        if any(c["status"] == "failed" and name not in failing for name, c in states.items()):
+            notes.append("The project's own tests already failed before these changes, so they cannot confirm them.")
         if old:
             notes.append(f"{quality.count(old, 'serious problem')} {'was' if old == 1 else 'were'} already in your code. "
                          f"These changes do not fix {'it' if old == 1 else 'them'}.")
-        if not suite:
+        if not any(c["status"] in {"passed", "failed"} for c in checks):
+            notes.append("The app has no automatic check for these files. Read the changes before you save them.")
+        elif not suite:
             notes.append("No supported test suite was found. Only syntax checks ran; they are not a functional test.")
         try:
             needs = environments.requirements(candidate) and not environments.image_for(candidate)
@@ -314,7 +330,7 @@ class Workspace:
                    "owner": str(self.state), "run_id": run_id, "project_version": record["version"],
                    "manifest": binding["digest"], "policy": rules, "operations": ops,
                    "candidate": manifest.digest(json.dumps([(o["path"], o["after_sha"]) for o in ops]).encode()),
-                   "checks": checks, "gate": gate, "suite": suite, "functional": bool(suite),
+                   "checks": checks, "gate": gate, "suite": suite, "functional": bool(suite) and all(c["status"] == "passed" for c in states.values()) and not waiting,
                    "eligible": not blockers, "blockers": blockers, "notes": notes,
                    "root": binding["root"], "folder": binding["name"],
                    "confirmation": f"Write {files(len(ops))} to {binding['name']}",
@@ -325,8 +341,8 @@ class Workspace:
 
     def write_plan(self, run: dict, record: dict, binding: dict, root: Path) -> tuple[list, dict]:
         """Derive destinations from the approved run only. Return operations and their exact bytes."""
-        if run["status"] != "completed":
-            raise Conflict("Only a completed, verified run can be written to disk.")
+        if not quality.savable(run):
+            raise Conflict(quality.unsavable(run))
         if not run["changes"]:
             raise ValueError("This run has no proposed changes.")
         if run.get("application"):
@@ -339,9 +355,13 @@ class Workspace:
         if manifest.manifest_digest(entries) != binding["digest"]:
             raise Conflict("Files changed on disk since the last scan. Refresh the link and start a new run.")
         lowered = {p.casefold() for p in entries}
-        ops, payload = [], {}
+        ops, payload, refused = [], {}, []
         for change in run["changes"]:
-            path = policy.writable(change["path"])
+            try:
+                path = policy.writable(change["path"])
+            except ValueError as error:  # One file that the app never writes does not stop the others.
+                refused.append(error)
+                continue
             if change["after"] is None:
                 raise ValueError("Deleting files is not supported in this release.")
             if record["files"].get(path) != change["before"]:
@@ -349,20 +369,23 @@ class Workspace:
             if path in entries:
                 meta = entries[path]
                 policy.resolve_target(root, path, exists=True)
-                if meta["newline"] == "mixed":
-                    raise ValueError(f"{path} mixes line endings. Normalize it before writing.")
                 kind, before, mode = "modify", meta["sha"], meta["mode"]
+                old = manifest.read_stable(root.joinpath(*path.split("/")))[0]
+                if manifest.digest(old) != before:
+                    raise Conflict("Files changed on disk since the last scan. Refresh the link and start a new run.")
             else:
                 if change["before"] is not None or path.casefold() in lowered:
                     raise Conflict(f"{path} conflicts with an existing file.")
                 policy.resolve_target(root, path, exists=False)
-                meta, kind, before, mode = manifest.new_file_meta(entries), "create", None, None
-            data = manifest.encode(change["after"], meta)
+                meta, kind, before, mode, old = manifest.new_file_meta(entries), "create", None, None, None
+            data = manifest.encode(change["after"], meta, old)
             added, removed = counts(change["diff"])
             payload[path] = data
             ops.append({"path": path, "kind": kind, "before_sha": before, "after_sha": manifest.digest(data),
                         "mode": mode, "newline": meta["newline"], "bom": meta["bom"],
                         "added": added, "removed": removed, "diff": change["diff"]})
+        if not ops:
+            raise refused[0]
         return ops, payload
 
     # ----- commit ------------------------------------------------------------

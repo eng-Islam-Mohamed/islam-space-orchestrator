@@ -5,6 +5,7 @@ AI is on for anyone who is signed in, until they turn it off.
 """
 
 import json
+import time
 
 from . import access, updates
 from .messages import MESSAGES, SIGN_IN_AGAIN, STATES, explain
@@ -13,9 +14,31 @@ CHOICES = ("ai", "docker", "notice")
 HOLD = .0055  # The service keeps this much aside for one request.
 
 
-def recall(engine) -> dict:
+def choices_saved(engine) -> int:
+    """When the choices were last saved, so that every open window can follow a change."""
     try:
-        saved = json.loads((engine.store.database.parent / "choices.json").read_text(encoding="utf-8"))
+        return (engine.store.database.parent / "choices.json").stat().st_mtime_ns
+    except OSError:
+        return 0
+
+
+def patiently(action):
+    """Windows refuses a file for a moment while another window reads or saves it."""
+    for wait in (.02, .05, .1, .2):
+        try:
+            return action()
+        except PermissionError:
+            time.sleep(wait)
+    return action()
+
+
+def recall(engine) -> dict:
+    return read_choices(engine.store.database.parent)
+
+
+def read_choices(folder) -> dict:
+    try:
+        saved = json.loads(patiently(lambda: (folder / "choices.json").read_text(encoding="utf-8")))
     except (OSError, ValueError):
         return {}
     return {key: saved[key] for key in CHOICES if isinstance(saved.get(key), bool)} if isinstance(saved, dict) else {}
@@ -29,7 +52,7 @@ def remember(engine, **choices) -> dict:
     path = engine.store.database.parent / "choices.json"
     temporary = path.with_suffix(".tmp")
     temporary.write_text(json.dumps(saved), encoding="utf-8")
-    temporary.replace(path)
+    patiently(lambda: temporary.replace(path))
     return saved
 
 

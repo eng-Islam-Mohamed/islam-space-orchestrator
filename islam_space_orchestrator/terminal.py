@@ -22,7 +22,7 @@ from .banner import BACKGROUND, astronaut, lettering
 from .engine import WORKFLOWS, Engine
 from .messages import PROBLEMS, explain as plain
 from .pipeline_display import PipelineReadout, fit, readout as pipeline_readout, render as render_pipeline, width_for
-from .quality import attention, explain, unfixed, unread
+from .quality import attention, doubt, explain, outcomes, partial, savable, unfixed, unread, untried
 from .terminal_editor import CodeEditor
 from .terminal_home import NOTICE, Dialog, HomePanel, SignInDialog, Tick, open_location
 from .terminal_intro import LaunchScreen
@@ -296,8 +296,7 @@ class ConsoleDialog(Dialog):
         if event.button.id == "close":
             self.dismiss(None)
         elif event.button.id == "sign-in":
-            self.dismiss(None)
-            self.app.ask_sign_in(then=self.mode)
+            self.dismiss("sign-in")
         elif event.button.id == "sign-out":
             await self.sign_out(event.button)
         else:
@@ -430,6 +429,7 @@ class Terminal(App):
         self.mesh_choice: bool | None = None  # None: show the mesh while a run is active.
 
     def load_account(self) -> None:
+        self.choices_saved = account.choices_saved(self.engine)
         self.account = account.status(self.engine)
         # The code editor starts runs directly, so it waits until the AI notice was accepted once.
         self.use_model = self.account["ai"] and self.account["notice"]
@@ -453,15 +453,26 @@ class Terminal(App):
             self.notify(f"Version {self.newer['version']} is available. You have {__version__}. "
                         "Close the app with 0 to see the command that updates it.", timeout=15)
 
-    def ask_sign_in(self, then: str = "", welcome: bool = False) -> None:
+    def ask_sign_in(self, then: str = "", welcome: bool = False, workflow: str = "repair") -> None:
         def finished(result):
             self.load_account()
             if result:
                 self.refresh_usage()
             self.refresh_state()
             if then:
-                self.push_screen(ConsoleDialog(then), lambda _: self.refresh_state())
+                self.open_dialog(then, workflow)
         self.push_screen(SignInDialog(welcome), finished)
+
+    def open_dialog(self, mode: str, workflow: str = "repair") -> None:
+        """Open a window with the choices as they are now: the browser can have changed them."""
+        self.load_account()
+
+        def closed(answer):
+            self.refresh_state()
+            # The app asks, because a window that is closed never hears the answer.
+            if answer == "sign-in":
+                self.ask_sign_in(then=mode, workflow=workflow)
+        self.push_screen(ConsoleDialog(mode, workflow), closed)
 
     def artwork(self, identifier: str, filename: str, fallback) -> Widget:
         if self.image_widget is None:
@@ -630,19 +641,20 @@ class Terminal(App):
             self.mode = "agents" if section == "agents" else "reports"
             self.refresh_state()
         elif section == "code":
+            self.load_account()
             self.push_screen(CodeEditor(), lambda _: self.refresh_state())
         elif section == "disk":
             from .terminal_disk import DiskDialog
             self.push_screen(DiskDialog(), lambda _: self.refresh_state())
         else:
-            self.push_screen(ConsoleDialog(section), lambda _: self.refresh_state())
+            self.open_dialog(section)
 
     def on_button_pressed(self, event: Button.Pressed):
         identifier = event.button.id or ""
         if identifier == "exit" or identifier.startswith("menu-"):
             self.action_section(identifier.removeprefix("menu-"))
         elif identifier.startswith("tool-"):
-            self.push_screen(ConsoleDialog("run", identifier.removeprefix("tool-")), lambda _: self.refresh_state())
+            self.open_dialog("run", identifier.removeprefix("tool-"))
         elif identifier == "home-ai" and self.engine.local_root and (
                 not self.account["signed_in"] or self.account["ai"] and self.usage.get("sign_in")):
             self.ask_sign_in()
@@ -737,6 +749,8 @@ class Terminal(App):
             self.load_account()
             self.refresh_usage()
             self.notify("The account was changed in another window. This window now uses it.")
+        elif self.choices_saved != account.choices_saved(self.engine):
+            self.load_account()  # The browser or another window turned AI or the tests on or off.
         if not self.screen.query("#progress"):
             return
         if self.layout_size != (self.size.width, self.size.height):
@@ -797,8 +811,8 @@ class Terminal(App):
             if linked and Workspace(self.engine.store).saved(run):
                 return "Saved to your folder", "Press 1 to check again · 8 can undo it", GREEN
             return (f"Done · {count} file{'s' if count != 1 else ''} fixed",
-                    "".join(note + " · " for note in (run.get("notice", "").split(".")[0], unfixed(run),
-                                                         "no check exists for this language, so read them" if unread(run) else "") if note)
+                    "".join(note + " · " for note in (run.get("notice", "").split(".")[0], unfixed(run), doubt(run),
+                                                         "no check exists for this language, so read them" if unread(run) else "", partial(run), untried(run)) if note)
                     + "D shows changes · " + ("8 saves to your folder" if linked else "B exports them from the web"), GREEN)
         if status == "completed" and not attention(run):
             small = len(run["findings"])
@@ -806,10 +820,18 @@ class Terminal(App):
                 return "Done without AI", run["notice"] + " · 4 shows the free results", GOLD
             if unread(run) and not small:
                 return "Done", unread(run), GOLD
+            if partial(run):
+                return "Done", partial(run) + " · 4 shows the full results", GOLD
             return "Done", (f"{small} small thing{'' if small == 1 else 's'} may deserve a look · 4 shows {'it' if small == 1 else 'them'}" if small
                             else "Nothing had to be changed · 4 shows the full results"), GREEN
         if status in {"completed", "needs_review"}:
             found = explain(run)
+            if run["changes"]:
+                linked = self.engine.store.project(run["project_id"])["source"] == "linked"
+                if linked and Workspace(self.engine.store).saved(run):
+                    return "Saved to your folder", "4 shows what is left · 8 can undo it · " + found["detail"], GOLD
+                return (found["title"], "D shows changes · " + (("8 saves to your folder · " if linked else "B exports them from the web · ") if savable(run) else "4 shows why · ")
+                        + found["detail"], GOLD)
             return (found["title"], ("1 can fix them · 4 shows them · " if found["fixable"] else "4 shows why · ") + found["detail"], GOLD)
         if status == "cancelled":
             return "Stopped", "Press 1 to start again", GOLD
@@ -932,12 +954,15 @@ class Terminal(App):
                 stream.write(Text(f"Hosted AI  {run['model_calls']} calls  USD {run['ai_cost']:.8f}", CYAN))
                 for stage, stats in run.get("coverage", {}).items():
                     reviewed = f"{stats['reviewed']} of " if stats.get("skipped") else ""
-                    stream.write(Text(f"{stage}: {reviewed}{stats['eligible']} eligible files | {stats['completed']}/{stats['batches']} batches", CYAN))
+                    stream.write(Text(f"{stage}: {reviewed}{stats['eligible']} files read, {stats['completed']} of {stats['batches']} parts", CYAN))
                 for stage, note in run["ai_notes"].items():
                     stream.write(Text.assemble((stage.title() + "  ", GOLD), note))
-            for finding in run["findings"]:
+            states = outcomes(run)
+            for number, finding in enumerate(run["findings"]):
+                state = states[number] if states else ""
                 stream.write(Text.assemble((finding["severity"].upper().ljust(9), GOLD),
-                                           (f'{finding["path"]}:{finding["line"]}   ', CYAN), finding["title"]))
+                                           (f'{finding["path"]}:{finding["line"]}   ', CYAN), finding["title"],
+                                           (f"   {state}", GREEN if state == "fixed" else GOLD)))
             for check in checks:
                 stream.write(Text.assemble((check["status"].upper().ljust(9), TONE.get(check["status"], GREEN)),
                                            check["name"], ("   " + check["output"].splitlines()[0] if check["output"] else "", DIM)))

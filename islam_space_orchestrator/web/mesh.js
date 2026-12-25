@@ -64,8 +64,8 @@ function meshMessages(events) {
     const batch = text.match(/batch (\d+)\/(\d+)/i);
     const reviewer = ["review", "security", "performance", "architecture"].includes(stage);
     if (MESH_NAMES[stage] && status === "running" && batch) out.push({at, from:"core", to:stage, label:`batch ${batch[1]}/${batch[2]}`, kind:"request"});
-    else if (reviewer && status === "completed" && !/^(\d+ source files|Reviewed the)/.test(text)) {
-      const cite = text.match(/([\w./\[\]-]+\.[a-z]{1,6}):(\d+)/);
+    else if (reviewer && status === "completed" && !/^(Read \d+|\d+ source files|Reviewed the)/.test(text)) {
+      const cite = text.match(/([\p{L}\p{N}_./\[\]-]+\.[a-z]\w{0,9}):(\d+)/iu);
       const label = cite ? `${cite[1].split("/").pop()}:${cite[2]} ${text.slice(cite.index + cite[0].length).replace(/^[\s`*:—-]+/, "").slice(0, 60)}`
         : /no verified/i.test(text.slice(0, 80)) ? "clear · no verified issues" : text.slice(0, 64);
       out.push({at, from:stage, to:"repair", label:label.replace(/\s+/g, " "), kind:"finding"});

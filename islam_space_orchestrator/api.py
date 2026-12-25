@@ -1,5 +1,6 @@
 """Loopback-only API and dashboard assets."""
 
+import base64
 from pathlib import Path
 import sqlite3
 
@@ -13,7 +14,7 @@ from .engine import Engine
 from .local_api import JSONResponse, LocalApp
 from .messages import explain
 from .reporting import html_report
-from .sources import archive_files, checked_files, folder_files, repository_files
+from .sources import archive_files, checked_files, left_out, open_source, read_text, repository_files
 from .store import Conflict
 
 ASSETS = Path(__file__).with_name("web")
@@ -27,6 +28,7 @@ class ProjectInput(Model):
     branch: str = Field("", max_length=100)
     archive: str = Field("", max_length=10_667_000)
     files: dict[str, str] = {}
+    encoded: dict[str, str] = {}  # Files that are not UTF-8, as base64.
 
 
 class ProjectEdit(Model):
@@ -219,22 +221,24 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
 
     @app.post("/api/projects", status_code=201)
     def import_project(data: ProjectInput):
-        label = ""
-        if container and data.source == "local": raise ValueError("Use Files or ZIP for the container dashboard.")
-        if data.source == "local":
-            title, files = folder_files(data.location)
+        kind, label, skipped = data.source, "", []
+        if container and kind == "local": raise ValueError("Use Files or ZIP for the container dashboard.")
+        if kind == "local":
+            title, kind, files, label = open_source(data.location, skipped=skipped)
+        elif kind == "repository":
+            title, files = repository_files(data.location, data.branch, skipped)
             label = data.location
-        elif data.source == "repository":
-            title, files = repository_files(data.location, data.branch)
-            label = data.location
-        elif data.source == "archive":
-            title, files = Path(data.location).stem or "Archive", archive_files(data.archive)
+        elif kind == "archive":
+            title, files = Path(data.location).stem or "Archive", archive_files(data.archive, skipped)
             label = Path(data.location).name
-        elif data.source in {"editor", "upload"}:
-            title, files = "Code workspace", checked_files(data.files)
+        elif kind in {"editor", "upload"}:
+            title, files = "Code workspace", dict(data.files)
+            for name, encoded in data.encoded.items():
+                files[name] = read_text(base64.b64decode(encoded))
+            files = checked_files(files)
         else:
             raise ValueError("Choose a supported input type.")
-        return engine.store.add_project(data.name.strip() or title, data.source, files, label)
+        return {**engine.store.add_project(data.name.strip() or title, kind, files, label), "note": left_out(skipped)}
 
     @app.get("/api/projects/{identifier}")
     def project(identifier: str):
@@ -255,9 +259,9 @@ def web_app(engine: Engine, *, container=False) -> LocalApp:
 
     @app.get("/api/runs/{identifier}")
     def run_details(identifier: str):
-        from .quality import attention, explain, unfixed, unread
+        from .quality import attention, doubt, explain, outcomes, partial, savable, unfixed, unread, unsavable, untried
         run = engine.store.run(identifier)
-        return {**run, "unfixed": unfixed(run), "unread": unread(run) if run["finished"] else "", **({"explained": explain(run)} if attention(run) else {})}
+        return {**run, "unfixed": unfixed(run), "doubt": doubt(run), "untried": ". ".join(filter(None, (partial(run), untried(run)))), "outcomes": outcomes(run), "unsavable": "" if savable(run) else unsavable(run), "unread": unread(run) if run["finished"] else "", **({"explained": explain(run)} if attention(run) else {})}
 
     @app.post("/api/runs/{identifier}/cancel")
     def cancel(identifier: str):

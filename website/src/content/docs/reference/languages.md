@@ -11,11 +11,19 @@ description: What the app can do in each programming language.
 | Java | Yes | No | Yes: Maven |
 | C | Yes | No | Yes: `make test` |
 | C++, C#, Dart, Go, Kotlin, PHP, Ruby, Rust, Scala, Swift | Yes | No | No |
-| Vue, Svelte, HTML, CSS | Yes | No | No |
+| Vue, Svelte, Astro, HTML, CSS, Sass, Less, page templates | Yes | No | No |
+| SQL, Shell, PowerShell, Batch, Lua, Perl, R, Julia, Elixir, Erlang, Haskell, OCaml, F#, Clojure, Groovy, Visual Basic, Objective-C, MATLAB, Pascal, Fortran, COBOL, Ada, Assembly, Zig, Nim, Solidity, Verilog, VHDL, GraphQL, Terraform and [others](#less-common-languages) | Yes | No | No |
+| Jupyter notebooks | Yes | Yes | No |
 
 JSON files are also checked for mistakes in how they are written.
 
 In the languages with "No" under "Checks that the code can be read", the AI agents still review and fix the code, but nothing checks how the result is written. The app then says **No automatic check could read this code**. Read the changes before you save them.
+
+## Less common languages
+
+The agents also read Crystal, D, Nix, Elm, Lisp, Scheme, Prolog, Tcl, AWK, Haxe, GDScript, QML, CoffeeScript, shader languages, Protocol Buffers and Arduino files, and page templates such as Twig, Jinja, Handlebars, ERB, EJS, Razor and JSP.
+
+The AI knows common languages better than rare ones. For a rare language, read its changes with more care.
 
 ## With the free local check
 

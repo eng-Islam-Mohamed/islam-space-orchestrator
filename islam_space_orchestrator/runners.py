@@ -15,7 +15,33 @@ from .sources import HIDE_WINDOW, checked_files
 SENSITIVE = re.compile(r"(?i)(?:api[_-]?key|password|secret|token)\s*[:=]\s*['\"][^'\"\s]{8,}['\"]")
 
 
+PLAIN_TEST = re.compile(r"(?m)^(?:async )?def test_")
+# Runs plain test functions, as pytest does, in an image that has only Python. A test that asks for a fixture needs pytest itself.
+PLAIN_RUNNER = """
+import importlib.util, inspect, os, sys, unittest
+suite = unittest.TestSuite()
+sys.path.insert(0, os.getcwd())
+for number, path in enumerate(sys.argv[1:]):
+    sys.path.insert(1, os.path.dirname(os.path.abspath(path)))
+    spec = importlib.util.spec_from_file_location("islam_test_%d" % number, path)
+    module = sys.modules[spec.name] = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    suite.addTests(unittest.defaultTestLoader.loadTestsFromModule(module))
+    for name, test in inspect.getmembers(module, inspect.isfunction):
+        if name.startswith("test") and test.__module__ == spec.name:
+            if inspect.signature(test).parameters or inspect.iscoroutinefunction(test):
+                print(path, name, "needs pytest, so it did not run")
+            else:
+                suite.addTest(unittest.FunctionTestCase(test, description=path + " " + name))
+result = unittest.TextTestRunner(stream=sys.stdout, verbosity=2).run(suite)
+sys.exit(not result.wasSuccessful())
+"""
+
+
 def _unittest_command(files: dict[str, str]) -> str:
+    tests = sorted(path for path in files if path.endswith(".py") and Path(path).name.startswith("test_"))
+    if any(PLAIN_TEST.search(files[path]) for path in tests):
+        return "python -c " + shlex.join([PLAIN_RUNNER, *("./" + path for path in tests)])
     # unittest only descends into packages. Start separate discovery in
     # disconnected test directories, without running package tests twice.
     folders = {Path(path).parent for path in files
@@ -120,9 +146,16 @@ def docker_check(files: dict[str, str], name: str, image: str, command: str) -> 
                     pass
                 return {"name": name, "status": "blocked", "output": "The isolated test could not finish in time."}
     status = "passed" if result.returncode == 0 else "blocked" if result.returncode == 125 else "failed"
-    if status == "passed" and "Ran 0 tests" in output:
-        status = "blocked"
+    if "Ran 0 tests" in output and not re.search(r"Ran [1-9]\d* test", output):
+        status = "blocked"  # Python 3.12 and later call this a failure.
+    if status == "failed" and "No module named pytest" in output:
+        status, output = "blocked", "These tests need pytest. Add it to requirements.txt, then prepare the project's packages.\n" + output
     return {"name": name, "status": status, "output": output}
+
+
+def run_suites(files: dict[str, str]) -> list[dict]:
+    """Run every test suite of these files in Docker."""
+    return [docker_check(files, *command) for command in available_checks(files)]
 
 
 def verify(files: dict[str, str], include_tests: bool) -> list[dict]:
@@ -133,9 +166,9 @@ def verify(files: dict[str, str], include_tests: bool) -> list[dict]:
         result.append({"name": " and ".join(blocked) + " syntax", "status": "skipped",
                        "output": "Windows blocked the parser on this computer (Smart App Control)."})
     if include_tests:
-        commands = available_checks(files)
-        result.extend(docker_check(files, *command) for command in commands)
-        if not commands:
+        suites = run_suites(files)
+        result.extend(suites)
+        if not suites:
             result.append({"name": "Project test suite", "status": "skipped", "output": "No supported test runner detected."})
     else:
         result.append({"name": "Project test suite", "status": "skipped",

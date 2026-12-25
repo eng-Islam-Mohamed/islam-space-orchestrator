@@ -34,7 +34,7 @@ IRIS = "░▒▓█▓▒░"
 CORNER = {(1, 0, 0, 1): "╮", (1, 0, 0, -1): "╯", (0, 1, 1, 0): "╰", (0, -1, 1, 0): "╭",
           (-1, 0, 0, 1): "╭", (-1, 0, 0, -1): "╰", (0, 1, -1, 0): "╯", (0, -1, -1, 0): "╮"}
 BATCH = re.compile(r"batch (\d+)/(\d+)", re.I)
-CITE = re.compile(r"([\w./\[\]-]+\.[a-z]{1,6}):(\d+)")
+CITE = re.compile(r"([\w./\[\]-]+\.[a-z]\w{0,9}):(\d+)", re.I)
 STATE_WORD = {"completed": "DONE ✓", "blocked": "BLOCKED", "failed": "FAILED", "skipped": "SKIPPED",
               "cancelled": "HALTED", "pending": "WAITING", "queued": "WAITING"}
 
@@ -65,7 +65,7 @@ def transmissions(run):
         if stage in AGENTS and state == "running" and batch:
             result.append((at, "core", stage, f"batch {batch.group(1)}/{batch.group(2)}"))
         elif stage in REVIEW_KEYS and state == "completed":
-            if re.match(r"(\d+ source files|Reviewed the)", message):
+            if re.match(r"(Read \d+|\d+ source files|Reviewed the)", message):
                 continue
             cite = CITE.search(message)
             if cite:

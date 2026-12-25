@@ -50,13 +50,17 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 
 | Message | Que faire |
 |---|---|
-| **Choose a supported source file or project folder.** | Le dossier ne contient aucun fichier que l'application peut lire. Voir les [langages pris en charge](/reference/languages/). |
-| **This file type cannot be imported.** | Même chose, pour un seul fichier. |
+| **There is no code here that the app can read. A code file has an ending such as .py, .js, .java or .html.** | Le dossier ne contient aucun fichier que l'application peut lire. Voir les [langages pris en charge](/reference/languages/). |
+| **The app does not read this kind of file** | Même chose, pour un seul fichier. |
+| **This is a whole drive.** | Choisissez le dossier d'un seul projet, pas `C:\` ou `D:\`. |
+| **This folder holds too much to be one project.** | Choisissez à l'intérieur un dossier qui contient un seul projet. |
+| **This file is not text, so there is no code to read in it.** | Le fichier a une extension de code, mais il contient autre chose. Ouvrez le bon fichier. |
+| **left out** | L'application dit quels fichiers elle n'a pas lus et pourquoi, par exemple **larger than 4 MB** (plus de 4 Mo), **not text** (pas du texte) ou **unusual name** (nom inhabituel). Les autres fichiers sont ouverts. |
 | **Choose a ZIP smaller than 8 MB.** | Le ZIP est trop grand. Laissez de côté les dossiers comme `node_modules`, ou ouvrez directement le dossier. |
-| **Choose an unencrypted ZIP with UTF-8 source files.** | Le ZIP a un mot de passe, ou l'un de ses fichiers n'est pas enregistré en texte UTF-8. |
+| **This ZIP cannot be opened.** | Le ZIP est abîmé ou a un mot de passe. Refaites-le sans mot de passe. |
 | **Git could not clone this repository.** | Vérifiez le lien et le nom de la branche. Pour un dépôt privé, clonez-le vous-même et ouvrez le dossier. |
-| **Git is unavailable or the repository clone timed out.** | Installez Git, ou vérifiez votre connexion. |
-| **Enter an HTTPS Git URL without credentials, query, or fragment.** | Utilisez un lien simple, comme `https://github.com/org/app.git`. |
+| **Git is not installed, or the repository took too long to arrive.** | Installez Git, ou vérifiez votre connexion. |
+| **Use a simple link that starts with https://** | Utilisez un lien simple, comme `https://github.com/org/app.git`. |
 
 ## Tests et Docker
 
@@ -87,7 +91,9 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 |---|---|
 | **This project is a snapshot only.** | Le projet a été ouvert comme copie. [Ouvrez le dossier avec enregistrement](/guides/save-fixes/). |
 | **The linked folder was moved or replaced. Link it again.** | Le dossier a été déplacé ou remplacé. Ouvrez-le de nouveau depuis son nouvel emplacement. |
-| **Only a completed, verified run can be written to disk.** | L'analyse ne s'est pas terminée, ou une vérification a échoué. Ouvrez **Checks** (vérifications) pour voir pourquoi. |
+| **Only a finished analysis can be saved.** | L'analyse s'est arrêtée avant la fin. Lancez une nouvelle analyse. |
+| **These changes break a check that passed before** | Les modifications rendraient votre code moins bon, donc l'application ne les enregistre pas. Lancez une nouvelle analyse. |
+| **The app never writes this kind of file** | Ce fichier est laissé de côté et les autres sont enregistrés. Voir les [fichiers jamais écrits](/guides/save-fixes/#files-that-are-never-written). |
 | **appeared on disk after the preview**, **no longer exists on disk** | Le dossier a changé. Relisez-le et relancez une analyse. |
 | **is open in another program, or the app may not change it** | Fermez le fichier dans l'autre programme, puis enregistrez à nouveau. Votre fichier n'a pas été modifié. |
 | **is not an eligible source or test file.** | L'application [n'écrit pas ce type de fichier](/guides/save-fixes/#files-that-are-never-written). Exportez un patch et appliquez-le vous-même. |
@@ -107,11 +113,13 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 | **No runs yet.** | Il n'y a pas encore d'analyse. Lancez-en une avec `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | Plusieurs analyses commencent ainsi. Tapez plus de caractères de l'identifiant. |
 | **This run has no proposed changes.** | Il n'y a rien à exporter. Les agents n'ont rien modifié. |
-| **No automatic check could read this code** | L'application n'a pas de vérification pour ce langage, donc le résultat est **HOLD** même quand l'IA a bien corrigé. Lisez les changements, puis enregistrez-les s'ils sont justes. Voir [les langages pris en charge](/reference/languages/). |
+| **No automatic check could read this code** | L'application n'a pas de vérification pour ce langage, donc le résultat dit **HOLD** même quand l'IA a bien corrigé. Lisez les modifications. Vous pouvez les enregistrer si elles sont bonnes. Voir les [langages pris en charge](/reference/languages/). |
 | **The dashboard could not start.** | Un autre programme utilise peut-être le port. Essayez `islam server start --port 9100`, ou lisez `islam server logs`. |
 | **The saved data was damaged** | Un fichier de l'application était abîmé, par exemple par une coupure de courant. L'application repart avec une liste vide et garde l'ancien fichier. Le message dit où. Vos projets ne sont pas touchés. |
 | **The disk is full.** | Le disque est plein. Libérez de la place, puis relancez l'analyse. |
 | **The app may not write in the folder where it keeps its data.** | L'application ne peut pas écrire dans son dossier de données. Vérifiez les droits de ce dossier. Voir [où l'application garde ses données](/how-it-works/storage/). |
-| **Snapshot changed. Create a new mission.** | Le projet a changé après la création du plan. Faites un nouveau plan. |
+| **The project changed after this plan was made. Make a new plan.** | Vos fichiers ne risquent rien. L'ancien plan ne leur correspond plus. |
+| **This project is large. The AI agents read** | Le projet contient plus de code que les agents n'en lisent en une fois. Ils lisent d'abord les fichiers les plus importants. Mettez [`ISLAM_REVIEW_BATCHES`](/reference/settings/#environment-variables) à `0` pour tout lire. |
+| **not run yet** | L'IA a écrit un nouveau test, mais Docker n'était pas prêt à le lancer. Voir [Lancer vos tests](/guides/run-tests/). |
 
 Votre message n'est pas ici ? [Demandez de l'aide](/project/help/).

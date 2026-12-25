@@ -6,6 +6,12 @@ import {existsSync} from 'node:fs';
 
 const MISSING='Islam Space was not found on this computer. Install it, then restart VS Code. If it is in another place, set islamSpace.executable.';
 
+// The usual file ending of each language, for a document that is not saved yet.
+const ENDINGS:Record<string,string>={python:'py',javascript:'js',javascriptreact:'jsx',typescript:'ts',typescriptreact:'tsx',java:'java',c:'c',cpp:'cpp',
+ csharp:'cs',go:'go',rust:'rs',php:'php',ruby:'rb',swift:'swift',kotlin:'kt',scala:'scala',dart:'dart',lua:'lua',perl:'pl',r:'r',julia:'jl',sql:'sql',
+ shellscript:'sh',powershell:'ps1',bat:'bat',groovy:'groovy',clojure:'clj',fsharp:'fs',vb:'vb','objective-c':'m','objective-cpp':'mm',haskell:'hs',
+ elixir:'ex',erlang:'erl',html:'html',css:'css',scss:'scss',sass:'sass',less:'less',vue:'vue',svelte:'svelte',coffeescript:'coffee',handlebars:'hbs',
+ razor:'cshtml',pug:'pug',jade:'pug',ipynb:'ipynb'};
 export function activate(ctx:v.ExtensionContext){
  const issues=v.languages.createDiagnosticCollection('Islam Space');
  const out=v.window.createOutputChannel('Islam Space');
@@ -65,7 +71,12 @@ export function activate(ctx:v.ExtensionContext){
   const d=e.document,sel=e.selection,version=d.version,before=d.getText();
   const selection=mode==='selection';
   if(selection&&sel.isEmpty)throw Error('Select code first.');
-  const file=path.basename(d.fileName)+(d.isUntitled?'.'+({python:'py',javascript:'js',typescript:'ts',java:'java',c:'c'} as Record<string,string>)[d.languageId]:'');
+  let file=path.basename(d.fileName);
+  if(d.isUntitled&&!path.extname(file)){
+   const ending=ENDINGS[d.languageId];
+   if(!ending)throw Error('Choose the language of this document, or save it with the ending of its language, such as .py.');
+   file+='.'+ending;
+  }
   const root=v.workspace.getWorkspaceFolder(d.uri);
   if(mode==='workspace'&&(!root||root.uri.scheme!=='file'||v.workspace.textDocuments.some(t=>t.isDirty&&v.workspace.getWorkspaceFolder(t.uri)===root)))throw Error('Save this local folder first.');
   proposal=undefined;

@@ -2,7 +2,7 @@ async function missionStudio(el,base,bind){
  const endpoint=base+'/missions',btn=labButton,find=s=>el.querySelector(s);
  async function paint(){
  const records=await api(endpoint,{});
- el.innerHTML=`<div class="labgrid"><div><div class="legend">PLANS / ${records.length}</div>${records.map(m=>`<article><small>${esc(m.status)} · ${esc(m.id)} / REV ${m.version}</small><h2>${esc(m.goal)}</h2><p>${esc(m.reason)}</p><p>${esc(m.plan.nodes.map(n=>n.stage).join(' → '))}</p>
+ el.innerHTML=`<div class="labgrid"><div><div class="legend">PLANS / ${records.length}</div>${records.map(m=>`<article><small>${esc(pretty(m.status))} · ${esc(m.id)} / REV ${m.version}</small><h2>${esc(m.goal)}</h2><p>${esc(m.reason)}</p><p>${esc(m.plan.nodes.map(n=>n.stage).join(' → '))}</p>
  <p>${esc(m.scope)} · ${m.tests?'Docker requested':'Syntax checks'} · ${m.cost===0?'Local / $0':'Hosted / final price unknown'}</p>
  <p>${esc(m.evidence?.languages?.join(' · '))} · ${m.evidence?.files||0} files · ${m.evidence?.links||0} links · ${m.evidence?.cycles||0} cycles</p>
  ${m.planner?`<p>AI plan · $${Number(m.planner.cost).toFixed(6)} · Total $${Number(m.actual_cost).toFixed(6)}</p>`:''}
@@ -38,6 +38,7 @@ async function missionStudio(el,base,bind){
    if(op==='edit')data.plan=JSON.parse(find('#p'+key).value);
    if(op==='discard'&&!confirm('Discard this result? It can no longer be saved.'))return;
    if(op==='approve'&&!confirm('Build this plan now? AI plans use your budget.'))return;
-   await api(endpoint,data);await paint()
+   await api(endpoint,data);await paint();
+   if(op==='edit')toast('The revised plan is saved.');
  })
 }

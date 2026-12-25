@@ -106,10 +106,14 @@ Un aperçu est valable 10 minutes et sert une seule fois. S'il expire, faites-en
 | **Changed on disk** | Vous ou un autre programme avez modifié le dossier après sa lecture. | Relisez le dossier, puis relancez une analyse. |
 | **Snapshot edited** | La copie contient des modifications qui ne sont pas dans votre dossier. | Relisez le dossier et remplacez la copie. |
 | **Recovery required** | Un enregistrement a été interrompu, par exemple par une coupure de courant. | Utilisez **Recover** (récupérer). Voir [Annuler un enregistrement](/guides/undo-save/#after-an-interruption). |
-| **Saving is blocked** | Un test ou une vérification a échoué sur les fichiers finaux, ou les modifications ajoutent un problème grave. Les raisons sont dans la liste. | Ouvrez **Checks** (vérifications), ou exportez les modifications sous forme de [patch](/guides/read-results/#share-a-result). |
+| **Saving is blocked** | Les modifications cassent une vérification ou un test qui passait avant, ajoutent un problème grave ou font baisser la note. Les raisons sont dans la liste. | Ouvrez **Checks** (vérifications), ou exportez les modifications sous forme de [patch](/guides/read-results/#share-a-result). |
 | **Protected path** | Vous avez protégé l'un de ces fichiers. | Voir [Règles du projet](/guides/project-rules/#protect-a-file). |
 
-Les problèmes qui étaient déjà dans votre code n'empêchent pas l'enregistrement. L'aperçu vous dit combien il en reste.
+Ces choses n'empêchent pas l'enregistrement. L'aperçu vous les signale, et c'est vous qui décidez :
+
+- les problèmes et les tests en échec qui étaient déjà dans votre code
+- un langage que l'application ne peut pas vérifier elle-même
+- des tests qui n'ont pas pu tourner, par exemple parce que Docker est fermé
 
 Pour relire le dossier :
 
@@ -119,7 +123,7 @@ islam space orchestrator workspace refresh PROJECT_ID
 
 ## Les fichiers qui ne sont jamais écrits
 
-Seuls les fichiers source et les fichiers de test peuvent être enregistrés. Ceux-ci sont toujours refusés :
+Seuls les fichiers source et les fichiers de test peuvent être enregistrés. L'application n'écrit jamais ceux-ci. Elle enregistre les autres fichiers et vous dit lesquels elle a laissés de côté :
 
 - les réglages et les documents, comme `package.json` et les fichiers `.yml` et `.md`
 - les dossiers cachés, `.github`, `.vscode`, `node_modules` et `migrations`

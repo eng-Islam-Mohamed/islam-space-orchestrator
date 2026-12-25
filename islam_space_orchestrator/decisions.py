@@ -21,6 +21,8 @@ def records(db, pid, kind):
 def remember(store, pid, op="list", text="", key="", kind="rule", expires=""):
     store.project(pid)
     with store.connection(write=True) as db:
+        if op not in {"list", "add", "edit", "pin", "forget"}:
+            raise ValueError("Use list, add, edit, pin or forget.")
         items = records(db, pid, "memory")
         if op == "list":
             return items
@@ -45,9 +47,10 @@ def remember(store, pid, op="list", text="", key="", kind="rule", expires=""):
                 item = {**old, "approved": True, "updated": now()}
             else:
                 text = text.strip()
+                if kind not in {"rule", "protect", "suggestion", "note"}:
+                    raise ValueError("Use rule, protect, suggestion or note as the kind.")
                 if (
-                    kind not in {"rule", "protect", "suggestion", "note"}
-                    or not 0 < len(text) <= 400
+                    not 0 < len(text) <= 400
                     or SECRET.search(text)
                     or SENSITIVE.search(text)
                 ):
@@ -55,8 +58,15 @@ def remember(store, pid, op="list", text="", key="", kind="rule", expires=""):
                 if kind == "protect":
                     text = safe_name(text.rstrip("/"))
                 if expires:
-                    expiry = datetime.fromisoformat(expires)
-                    if expiry.tzinfo is None or expiry <= datetime.now(timezone.utc):
+                    try:
+                        expiry = datetime.fromisoformat(expires)
+                    except ValueError:
+                        raise ValueError("Write the day like this: 2030-12-31.") from None
+                    if len(expires) == 10:  # Only a day: the rule stays in use until the end of it.
+                        expiry = expiry.replace(hour=23, minute=59, second=59)
+                    if expiry.tzinfo is None:
+                        expiry = expiry.replace(tzinfo=timezone.utc)
+                    if expiry <= datetime.now(timezone.utc):
                         raise ValueError("Choose a day in the future.")
                     expires = expiry.astimezone(timezone.utc).isoformat(
                         timespec="milliseconds"

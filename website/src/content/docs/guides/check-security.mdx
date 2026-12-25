@@ -53,6 +53,8 @@ Without AI, the check looks for four known patterns:
 - text that looks like a password, key or token in the code
 - risky text functions in C, such as `strcpy`
 
+In a test file, these count as small, because a test may run code or hold an invented password.
+
 On the same shop, it finds two of the eleven places above. It is quick and free, but it does not understand what your code does.
 
 ## Fix what it found

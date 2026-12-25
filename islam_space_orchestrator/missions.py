@@ -119,7 +119,7 @@ def transact(
                 recipe=recipe,
                 outputs=[],
                 scope="No execution",
-                reason="Unsupported generation goal. Choose a supported recipe or an analysis goal.",
+                reason="The free check cannot write a new app. Turn AI on and choose Write it with AI, or choose a template.",
                 tests=False,
                 replans=0,
             )
@@ -128,13 +128,13 @@ def transact(
             return item
         extra = recipe_files(recipe, p["files"])
         if {s.casefold() for s in extra} & {s.casefold() for s in p["files"]}:
-            raise Conflict("Recipe output already exists.")
+            raise Conflict("Files with the names of this template are already in the project.")
         if recipe not in ("analysis", "autonomous"):
             from .plans import compile_plan
 
             item["plan"] = compile_plan("review")
             item["reason"] = (
-                "Generate the selected local template and review the snapshot."
+                "Write the template that you chose, then check the project."
             )
         item.update(
             limits={"seconds": seconds, "calls": calls if model else 0},
@@ -157,6 +157,8 @@ def transact(
         with store.connection(True) as db:
             save(db, item, "awaiting_approval")
         return item
+    if op not in {"list", "resume", "discard", "replan", "reject", "edit", "approve"}:
+        raise ValueError("Use create, list, edit, approve, resume, replan, reject or discard.")
     if op == "resume":
         with store.connection() as db:
             previous = next(
@@ -166,7 +168,7 @@ def transact(
             try:
                 r = store.run(previous["run_id"])
             except KeyError:
-                raise Conflict("Unconfirmed dispatch. No automatic replay.") from None
+                raise Conflict("The app closed while this plan was starting. Make a new plan.") from None
             if r["status"] == "paused":
                 engine.resume_candidate(r["id"])
     with store.connection(True) as db:
@@ -179,7 +181,7 @@ def transact(
         if op == "discard" and item["status"] == "review":
             r = store.read(db, "runs", item["run_id"])
             if r.get("application", {}).get("active") or r["status"] != "completed":
-                raise Conflict("Only an unapplied candidate can be discarded.")
+                raise Conflict("Only a result that is not in the workspace can be discarded.")
             r["status"] = "discarded"
             store.write(db, "runs", r)
             save(db, item, "discarded")
@@ -191,21 +193,22 @@ def transact(
                 or item["plan"]["mode"] != "local"
                 or item["recipe"] != "analysis"
             ):
-                raise Conflict("Replanning requires an unchanged local analysis.")
+                raise Conflict("Only a free analysis of a project that did not change can get more steps.")
             if not r["findings"]:
-                raise Conflict("No new findings to replan from.")
+                raise Conflict("This analysis found nothing, so it needs no more steps.")
             from .plans import compile_plan
+            from .quality import count
 
             before = [n["stage"] for n in item["plan"]["nodes"]]
             after = compile_plan()
             changed = [n["stage"] for n in after["nodes"] if n["stage"] not in before]
             if not changed:
-                raise Conflict("All stages already selected.")
+                raise Conflict("This plan already has every step.")
             item.update(
                 plan=after,
                 previous_run=item.pop("run_id"),
                 replans=1,
-                reason=f"{len(r['findings'])} findings. Additional stages for approval: "
+                reason=f"{count(len(r['findings']), 'finding')}. New steps that need your approval: "
                 + ", ".join(changed),
                 delta={"added": changed, "previous": before},
             )
@@ -217,10 +220,10 @@ def transact(
         if item["status"] == "awaiting_approval" and op in ("edit", "approve"):
             p = store.read(db, "projects", pid)
             if p["version"] != item["version"]:
-                raise Conflict("Snapshot changed. Create a new mission.")
+                raise Conflict("The project changed after this plan was made. Make a new plan.")
             if op == "edit":
                 if item["replans"] >= 1:
-                    raise Conflict("Create a new mission to replan again.")
+                    raise Conflict("This plan was already changed once. Make a new plan.")
                 old = item["plan"]
                 item["plan"] = validate(plan, old["mode"] == "hosted")
                 if item.get("planner"):
@@ -235,7 +238,7 @@ def transact(
                         )
                     ):
                         raise ValueError(
-                            "Keep required stages and stay within the request ceiling."
+                            "Keep the steps repair, tests and judge, and stay under the limit of AI requests."
                         )
                 item["delta"] = {"before": old, "after": item["plan"]}
                 item["replans"] += 1
@@ -244,7 +247,7 @@ def transact(
             from .decisions import active
 
             if item["memory"] != active(records(db, pid, "memory"))[:8]:
-                raise Conflict("Decisions changed. Create a new mission.")
+                raise Conflict("The project rules changed after this plan was made. Make a new plan.")
             from .decisions import protect
 
             protect(db, pid, item["outputs"])
@@ -255,12 +258,12 @@ def transact(
                 r = store.read(db, "runs", item["run_id"])
             except KeyError:
                 raise Conflict(
-                    "Unconfirmed launch. Inspect history. No automatic replay."
+                    "The app closed while this plan was starting. Make a new plan."
                 ) from None
             if not r.get("finished"):
                 if r["id"] not in engine.cancellations:
                     raise Conflict(
-                        "Interrupted or external run. Check its evidence before creating another mission."
+                        "This plan runs in another window, or the app closed during it. Look at Past runs."
                     )
                 return item
             if item["status"] == "discarded":
@@ -276,7 +279,7 @@ def transact(
                 save(db, item, status)
             return item
         else:
-            raise Conflict("Mission is not awaiting approval.")
+            raise Conflict("This plan does not wait for your approval any more.")
     r = engine.start(
         pid,
         "repair",

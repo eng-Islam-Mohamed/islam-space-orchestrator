@@ -124,25 +124,32 @@ function aiNote(run) {
 function nextStep(run) {
   if (!run?.finished || isSample(project())) return "";
   const card=(tone,title,detail,actions="")=>`<section class="panel next-step ${tone}" aria-label="Next step"><div><h2>${esc(title)}</h2><p>${esc(detail)}</p></div><div class="hero-actions">${actions}</div></section>`;
-  const left=run.unfixed?` ${run.unfixed}. It is under Findings.`:run.unread?` ${run.unread}.`:"";
+  const left=run.unfixed?` ${run.unfixed}. It is under Findings.`:run.doubt?` ${run.doubt}. Read the note of JUDGE.`:run.unread?` ${run.unread}.`:run.untried?` ${run.untried}.`:"";
   const count=run.changes.length, see=button("see-changes","See the changes","code");
+  const saved=(save,detail)=>card("good","Saved to your folder",detail,see
+    +(save.id===disk.status.transactions.find(t=>t.status==="committed")?.id?button("disk-rollback-preview","Undo this save","history","",`data-value="${esc(save.id)}"`):"")
+    +button("run","Check again","play","primary"));
   if (run.status==="completed"&&count) {
     const title=`${count} file${count===1?" was":"s were"} fixed`;
     if (run.application) return card("good",title,"These fixes are already in your workspace.",see);
     if (project()?.source!=="linked") return card("good",title,"This project was opened as a copy. Open its folder to save fixes back to it, or download them."+left,
       see+button("disk-link","Open its folder","folder","primary"));
     const save=savedBy(run), blocked=diskReason(run), folder=disk.status?.state;
-    if (save) return card("good","Saved to your folder",`${title}. Try your app, then check it again whenever you like.${left}`,see
-      +(save.id===disk.status.transactions.find(t=>t.status==="committed")?.id?button("disk-rollback-preview","Undo this save","history","",`data-value="${esc(save.id)}"`):"")
-      +button("run","Check again","play","primary"));
+    if (save) return saved(save,`${title}. Try your app, then check it again whenever you like.${left}`);
     if (blocked) return card("warn",title,blocked,see+(["changed_on_disk","snapshot_edited"].includes(folder)?button("disk-refresh","Read the folder again","history","primary")
       :folder==="recovery_required"?button("disk-recover","Recover interrupted change","alert","primary"):button("run","Start analysis","play","primary")));
     return card("good",title,`Look at ${count===1?"it":"them"}, then save to your folder.${left}`,see+button("disk-preview","Save to my folder","check","primary"));
   }
-  if (run.status==="completed"&&!run.explained) return card("good","Nothing had to be changed",run.findings.length?`${run.findings.length} small thing${run.findings.length===1?"":"s"} may still deserve a look.`:run.unread?run.unread+".":"Your code passed the checks.",
+  if (run.status==="completed"&&!run.explained) return card("good","Nothing had to be changed",run.findings.length?`${run.findings.length} small thing${run.findings.length===1?"":"s"} may still deserve a look.`:run.unread?run.unread+".":run.untried?run.untried+". No problem was found in that part.":"Your code passed the checks.",
     button("see-findings","See the results","search"));
   if (["completed","needs_review"].includes(run.status)) {
     const found=run.explained||{title:"Needs your review",detail:"Some checks did not pass."};
+    if (count) {
+      const save=project()?.source==="linked"&&!diskReason(run);
+      if (savedBy(run)) return saved(savedBy(run),`Something is left to look at. ${found.detail.replace(/[.]?$/,".")}`);
+      return card("warn",`${count} file${count===1?"":"s"} changed · ${found.title.toLowerCase()}`,`${found.detail.replace(/[.]?$/,".")} ${run.unsavable}`.trim(),
+        see+button("see-findings","See the results","search",save?"":"primary")+(save?button("disk-preview","Save to my folder","check","primary"):""));
+    }
     return card("warn",found.title,found.detail.replace(/[.]?$/,"."),button("see-findings","See the results","search",found.fixable?"":"primary")
       +(found.fixable?button("run","Fix them","play","primary"):""));
   }
@@ -173,7 +180,10 @@ function runDialog() {
     if (event.target.name==="model") {guide.notice=false;explainAI();}
     if (event.target.name==="tests") event.target.dataset.touched="1";
   });
-  api("/projects/"+id+"/tests").then(({ready,detail})=>{
+  // Docker can take long to answer. A closed window must not keep a connection busy.
+  const stop=new AbortController();
+  dialog.addEventListener("close",()=>stop.abort(),{once:true});
+  api("/projects/"+id+"/tests",undefined,"GET",stop.signal).then(({ready,detail})=>{
     if (!form.isConnected) return;
     if (s.docker_choice==null&&!form.tests.dataset.touched) form.tests.checked=ready;
     get("#tests-note").textContent=detail;

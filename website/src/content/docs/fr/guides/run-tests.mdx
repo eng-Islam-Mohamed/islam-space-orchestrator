@@ -57,7 +57,11 @@ Pour l'instant, cela ne fonctionne qu'avec Python. Les tests qui ont besoin de p
 | Java | Un fichier `pom.xml` | `mvn test`, hors ligne |
 | C | Un `Makefile` avec une cible `test` | `make test` |
 
-Pour les autres langages, l'application vérifie le code mais ne peut pas lancer de tests.
+Pour les autres langages, l'application ne peut pas lancer de tests.
+
+## Les tests écrits par l'IA
+
+Quand l'IA écrit de nouveaux tests Python ou JavaScript et que Docker est prêt, l'application les lance aussitôt. Un nouveau test qui échoue sur le code corrigé est laissé de côté, et l'application le dit. Si Docker n'est pas prêt, le résultat dit que le nouveau test n'a pas encore tourné. Avec **Never** (jamais) dans **Settings** (réglages), rien n'est lancé.
 
 ## Lire le résultat
 

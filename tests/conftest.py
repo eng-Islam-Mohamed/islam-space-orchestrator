@@ -3,6 +3,7 @@
 import pytest
 
 from islam_space_orchestrator import updates
+from islam_space_orchestrator.engine import Engine
 
 
 @pytest.fixture(autouse=True)
@@ -13,3 +14,9 @@ def no_update_check(monkeypatch):
 
     monkeypatch.setattr(updates, "newest", offline)
     monkeypatch.setattr(updates, "remember", lambda **known: None)
+
+
+@pytest.fixture(autouse=True)
+def no_docker_for_new_tests(monkeypatch):
+    """The result of a test does not depend on Docker being open on this computer."""
+    monkeypatch.setattr(Engine, "try_tests", lambda self, run, files, changes, tests: (tests, ""))

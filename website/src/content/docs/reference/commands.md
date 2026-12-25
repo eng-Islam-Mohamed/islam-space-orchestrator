@@ -474,7 +474,7 @@ islam space orchestrator memory PROJECT_ID [OPTIONS]
 | `--text` | The rule or note, up to 400 characters. For protect: a file or folder path. |
 | `--key` | ID of an existing entry, for edit, pin and forget. |
 | `--kind` | rule, protect, note, or suggestion. Default: `rule`. |
-| `--expires` | Optional end date with a timezone, for example 2027-01-31T00:00:00+00:00. |
+| `--expires` | Optional last day, for example 2030-12-31. The rule ends at midnight (UTC). |
 
 ```sh
 islam space orchestrator memory PROJECT_ID --action add --kind protect --text payments/

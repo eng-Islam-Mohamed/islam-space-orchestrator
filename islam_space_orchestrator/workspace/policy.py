@@ -5,14 +5,15 @@ from pathlib import Path, PurePosixPath
 import stat
 import unicodedata
 
-from ..sources import SKIP_DIRS, language, safe_name
+from ..sources import SKIP_DIRS, language, safe_name, unquoted
 from ..store import base_directory
 from .manifest import linked
 
 # Readable is not writable: configuration, automation and tooling stay out of reach.
 BLOCKED_DIRS = SKIP_DIRS | {".github", ".gitlab", ".circleci", ".vscode", ".devcontainer", ".husky",
                             "migrations", "site-packages", "dist-packages"}
-BLOCKED_NAMES = {"setup.py", "noxfile.py", "fabfile.py", "conftest.py", "manage.py"}
+BLOCKED_NAMES = {"setup.py", "noxfile.py", "fabfile.py", "conftest.py", "manage.py",
+                 "gradlew.bat", "mvnw.cmd"}
 
 
 def writable(path: str) -> str:
@@ -52,7 +53,7 @@ def remote_drive(path: Path) -> bool:
 
 def validate_root(value: str) -> Path:
     """Resolve a folder for linking and refuse broad, shared or aliased locations."""
-    value = (value or "").strip()
+    value = unquoted(value or "")
     if not value:
         raise ValueError("Enter a local folder path.")
     if value.startswith(("\\\\", "//")):

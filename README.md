@@ -6,9 +6,9 @@ A local engineering workspace for reviewing source, proposing repairs, and inspe
 
 **[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)** · [العربية](https://eng-islam-mohamed.github.io/islam-space-orchestrator/ar/) · [Français](https://eng-islam-mohamed.github.io/islam-space-orchestrator/fr/)
 
-## Engineering Studio 0.7.7
+## Engineering Studio 0.7.8
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.7/docs/direct-workspace-editing.md).
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.7.8/docs/direct-workspace-editing.md).
 
 One command installs the app and opens it. Python is not needed first. On Windows, in PowerShell or the Command Prompt:
 
@@ -128,7 +128,7 @@ The console uses [Textual](https://github.com/Textualize/textual), CLI reports u
 ## Workflows and evidence
 
 - Import a local file or directory, several uploaded files, a ZIP, or an HTTPS Git repository with an optional branch or tag. Write code creates and edits multi-file workspace snapshots.
-- Static review reads Python, Java, JavaScript, TypeScript, C, C++, C#, Dart, Go, Kotlin, PHP, Ruby, Rust, Scala, Swift, Vue, Svelte, HTML and CSS. Syntax checks cover Python, JavaScript, TypeScript and JSON. Reported security and performance findings are heuristic review leads. Project map resolves supported local imports and includes dependency-cycle checks.
+- Static review reads about 70 languages, among them Python, Java, JavaScript, TypeScript, C, C++, C#, Dart, Go, Kotlin, PHP, Ruby, Rust, Scala, Swift, SQL, Shell, PowerShell, Lua, R, Vue, Svelte, HTML and CSS. The [full list](https://eng-islam-mohamed.github.io/islam-space-orchestrator/reference/languages/) is on the site. Syntax checks cover Python, JavaScript, TypeScript and JSON. Reported security and performance findings are heuristic review leads. Project map resolves supported local imports and includes dependency-cycle checks.
 - Local repair can iterate on a narrow, mechanically identifiable Python missing-colon syntax error. The offline test generator creates a Python syntax smoke suite. The optional hosted model can propose broader code and test changes.
 - The engine records before/after syntax and isolated suite results. Review, export a unified patch, apply it to the workspace snapshot, or roll back the latest applied revision. Imported originals are read-only.
 - Browser and terminal views share a local SQLite ledger. The app binds to loopback.

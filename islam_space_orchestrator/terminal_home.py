@@ -11,7 +11,8 @@ from textual.widgets import Button, Checkbox, Input, Static
 
 from . import account
 from .messages import PROBLEMS, explain
-from .sources import repository_files
+from .quality import count
+from .sources import left_out, open_source, unquoted
 from .workspace import Workspace
 
 CYAN, GOLD, GREEN, RED, DIM = "#78dff4", "#ffcd62", "#61efa1", "#ff777c", "#9cb2c1"
@@ -33,11 +34,15 @@ def open_location(engine, location: str) -> tuple[str, str]:
 
     A folder is linked, which only reads it, so that fixes can be saved back later.
     """
-    location = location.strip().strip('"')
-    if location.startswith("https://"):
-        name, files = repository_files(location, "")
-        project = engine.store.add_project(name, "repository", files, location)
-        return project["id"], f"Opened {name}: {len(files)} files."
+    location, skipped = unquoted(location), []
+
+    def copy(note: str = "") -> tuple[str, str]:
+        name, kind, files, place = open_source(location, skipped=skipped)
+        project = engine.store.add_project(name, kind, files, place)
+        return project["id"], f"{note or f'Opened {name}: {count(len(files), "file")}.'} {left_out(skipped)}".strip()
+
+    if "://" in location or location.startswith("git@"):
+        return copy()
     path = Path(location).expanduser()
     if location and path.is_dir():
         space = Workspace(engine.store)
@@ -45,13 +50,10 @@ def open_location(engine, location: str) -> tuple[str, str]:
             status = space.link(str(path))
             if status.get("existing") and status["state"] == "changed_on_disk":
                 status = space.refresh(status["project_id"])
-            return status["project_id"], f"Opened {status['name']}: {status['files']} files."
+            return status["project_id"], f"Opened {status['name']}: {count(status['files'], 'file')}. {left_out(status['skipped'])}".strip()
         except (OSError, ValueError) as error:
-            note = f"Opened as a copy, so fixes cannot be saved back to it. {explain(error)}"
-    else:
-        note = "Opened as a copy. Open its folder if you want to save fixes back."
-    from .cli import resolve_source
-    return resolve_source(engine, location)["id"], note
+            return copy(f"Opened as a copy, so fixes cannot be saved back to it. {explain(error)}")
+    return copy("Opened as a copy. Open its folder if you want to save fixes back.")
 
 
 class Dialog(ModalScreen):

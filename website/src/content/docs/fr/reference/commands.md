@@ -474,7 +474,7 @@ islam space orchestrator memory PROJECT_ID [OPTIONS]
 | `--text` | La règle ou la note, jusqu'à 400 caractères. Pour `protect` : le chemin d'un fichier ou d'un dossier. |
 | `--key` | Identifiant d'une entrée existante, pour `edit`, `pin` et `forget`. |
 | `--kind` | `rule` (règle), `protect` (protéger), `note` ou `suggestion`. Par défaut : `rule`. |
-| `--expires` | Date de fin facultative avec un fuseau horaire, par exemple `2027-01-31T00:00:00+00:00`. |
+| `--expires` | Dernier jour facultatif, par exemple `2030-12-31`. La règle prend fin à minuit (UTC). |
 
 ```sh
 islam space orchestrator memory PROJECT_ID --action add --kind protect --text payments/

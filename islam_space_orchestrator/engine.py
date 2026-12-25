@@ -9,7 +9,7 @@ import time
 
 from filelock import FileLock, Timeout
 
-from . import analysis, quality, plans
+from . import analysis, quality, plans, runners
 from .runners import verify
 from .access import MODEL
 from .hosted import Hosted, IncompleteResponse, InterruptedStage
@@ -127,6 +127,21 @@ class Engine:
         folder = self.store.database.parent / "active"
         folder.mkdir(exist_ok=True)
         return FileLock(str(folder / f"{identifier}.lock"), timeout=0, thread_local=False)
+
+    def try_tests(self, run, files, changes, tests):
+        """Run the tests that the AI has just written, when Docker is ready. Tests that fail on the repaired code are left out."""
+        from .account import read_choices
+        if (run.get("planner") or run["tests_requested"] or runners.available_checks(files)
+                or read_choices(self.store.database.parent).get("docker") is False):
+            return tests, ""  # The project's own tests, or the person's choice, decide.
+        candidate = {**files, **changes, **tests}
+        if not runners.tests_ready(candidate, run["project_id"])[0]:
+            return tests, ""
+        results = runners.run_suites(candidate)
+        if any(item["status"] == "failed" for item in results):
+            return {}, "The new tests did not pass on the repaired code, so they were left out"
+        run["tests_requested"] = all(item["status"] == "passed" for item in results)
+        return tests, ""
 
     def release(self, identifier: str):
         with self.lock:
@@ -350,7 +365,7 @@ class Engine:
                 languages = sorted({item for path in files if (item := language(path)) is not None})
                 run["metrics"] = {"files": len(files), "languages": languages,
                                   "connections": len(run["map"]["edges"])}
-                event("intake", "completed", f"Indexed {len(files)} files across {len(languages)} languages")
+                event("intake", "completed", f"Read {quality.count(len(files), 'file')} in {quality.count(len(languages), 'language')}")
                 stages={n["stage"]:n for n in run["plan"]["nodes"]}
                 def review(stage):
                     return analysis.architecture(run["map"]) if stage=="architecture" else analysis.findings(files,stage)
@@ -377,7 +392,7 @@ class Engine:
                             continue
                         run["findings"].extend(evidence)
                         if not ai:
-                            event(stage,"completed",f"{len(evidence)} {stage} findings")
+                            event(stage,"completed",quality.count(len(evidence), f"{stage} finding"))
                     if ai:
                         futures = {}
                         for node in batch:
@@ -390,7 +405,7 @@ class Engine:
                             fall_back()
                             for stage in futures:
                                 found = sum(item["category"] == stage for item in run["findings"])
-                                event(stage, "completed", f"{found} {stage} findings")
+                                event(stage, "completed", quality.count(found, f"{stage} finding"))
                             futures = {}
                         errors = []
                         for stage, task in futures.items():
@@ -413,10 +428,10 @@ class Engine:
                             else:
                                 stats = run["coverage"][stage]
                                 gaps = stats.get("gaps", [])
-                                scope = (f"Reviewed the {stats['reviewed']} highest-priority of {stats['eligible']} source files"
-                                         " (set ISLAM_REVIEW_BATCHES=0 to review all)" if stats.get("skipped")
-                                         else f"{stats['eligible']} source files")
-                                event(stage,"completed",f"{scope} in {stats['completed']} batches"
+                                scope = (f"Read {stats['reviewed']} of {quality.count(stats['eligible'], 'file')}, the most important ones first"
+                                         " (ISLAM_REVIEW_BATCHES=0 reads all)" if stats.get("skipped")
+                                         else f"Read {quality.count(stats['eligible'], 'file')}")
+                                event(stage,"completed",f"{scope}, in {quality.count(stats['completed'], 'part')}"
                                       + (f", {len(gaps)} skipped: " + "; ".join(gaps)[:600] if gaps else ""))
                                 event(stage,"completed",run["ai_notes"][stage])
                         if errors:
@@ -478,16 +493,20 @@ class Engine:
                         if run.get("planner") and not issues and not tests:raise ValueError("The AI did not write the tests of this plan. Try again.")
                         if changes.keys() & tests.keys():
                             raise ValueError("The fixes and the new tests change the same file. Nothing was used. Try again.")
+                        tests, left_out = self.try_tests(run, files, changes, tests) if ai and tests else (tests, "")
+                        run["new_tests"] = sorted(tests)
                         changes.update(tests)
                         if run["nodes"].get("tests") != "blocked":
-                            event("tests","completed" if tests else "skipped",f"Proposed {len(tests)} test files")
+                            event("tests","completed" if tests else "skipped",
+                                  f"Proposed {len(tests)} test file{'' if len(tests) == 1 else 's'}" if tests else left_out or "No test was written for this code")
                     elif generate:
                         event("tests","skipped","The free fix is checked with syntax checks")
                     changes = permitted({path: value for path, value in changes.items() if files.get(path) != value}, "repair")
                     run["attempts"] = int(bool(changes))
                     if run["stages"]["repair"] != "blocked":
                         event("repair", "completed" if changes else "skipped",
-                          f"Prepared {len(changes)} proposed file changes" if changes else "No automatic change available")
+                          (f"Proposed {quality.count(len(changes), 'changed file')}" if changes else "No automatic change available")
+                          + "".join(". " + gap for gap in (run.get("coverage") or {}).get("repair", {}).get("gaps", []))[:600])
                 else:
                     run["stages"]["repair"] = "skipped"
                 from .missions import recipe_files
@@ -496,7 +515,7 @@ class Engine:
                     raise ValueError("The template and the fixes change the same file. Nothing was used.")
                 changes.update(extra)
                 if extra:
-                    event("repair","completed",f"Prepared {len(extra)} template files")
+                    event("repair","completed",f"Wrote {quality.count(len(extra), 'file')} from the template")
                     run["attempts"]=1
                 if run.get("pause") and not issues:
                     run.update(status="paused",candidate=changes)
@@ -547,20 +566,24 @@ class Engine:
                 event("verify", "running", f"Checking repair attempt {run['attempts']}")
                 candidate_checks = verify(combined, run["tests_requested"])
             checkpoint()
-            run["checks"]["after"] = candidate_checks
-            run["changes"] = [
-                {"path": path, "before": files.get(path), "after": value,
-                 "diff": analysis.diff_for(path, files.get(path), value)}
-                for path, value in sorted(changes.items()) if files.get(path) != value
-            ]
+            original = quality.inspect_snapshot(files)
+
+            def record():
+                """Save the changes and their checks. Returns the number of failed, blocked and passed checks."""
+                run["checks"]["after"] = candidate_checks
+                run["changes"] = [
+                    {"path": path, "before": files.get(path), "after": value,
+                     "diff": analysis.diff_for(path, files.get(path), value)}
+                    for path, value in sorted(changes.items()) if files.get(path) != value
+                ]
+                run["snapshots"] = {"before": original, "after": quality.inspect_snapshot(combined) if changes else original}
+                counts = {state: sum(item["status"] == state for item in candidate_checks) for state in ("failed", "blocked", "passed")}
+                run["metrics"].update(counts)
+                return tuple(counts.values())
+
+            failed, blocked, passed = record()
             if run.get("planner") and not issues and not set(run["outputs"]) <= changes.keys():
                 raise ValueError("The AI did not write all the files of this plan. Try again.")
-            failed = sum(item["status"] == "failed" for item in candidate_checks)
-            blocked = sum(item["status"] == "blocked" for item in candidate_checks)
-            passed = sum(item["status"] == "passed" for item in candidate_checks)
-            original = quality.inspect_snapshot(files)
-            run["snapshots"] = {"before": original, "after": quality.inspect_snapshot(combined) if changes else original}
-            run["metrics"].update(passed=passed, failed=failed, blocked=blocked)
             if ai and plans.enabled(stages.get("judge"),run["findings"],failed,quality.score(run["snapshots"]["after"],candidate_checks)):
                 checkpoint()
                 event("verify", "running", "Reviewing the fixes and the checks")
@@ -574,6 +597,44 @@ class Engine:
                     event("judge", "blocked", str(error))
                 else:
                     event("judge", "completed", run["ai_notes"]["judge"])
+                    # What the final review still sees goes back to FIXER once. The checks decide if the correction stays.
+                    if (fix and changes and not issues and quality.doubts(run)
+                            and run["attempts"] < min(3, run["plan"]["max_attempts"])):
+                        checkpoint()
+                        current_stage = "repair"
+                        event("repair", "running", "Correcting what the final AI review still sees")
+                        ai.changed = [path for path, value in changes.items() if files.get(path) != value]
+                        try:
+                            correction = ai.ask(f"retry{run['attempts']}", combined, run["ai_notes"]["judge"], notes={})
+                            outcome = "The final AI review needed no other change"
+                        except (IncompleteResponse, ValueError) as error:
+                            correction, outcome = {}, f"The correction did not finish ({error}). The earlier fixes are kept"
+                        correction = permitted({path: value for path, value in correction.items() if combined.get(path) != value}, "repair")
+                        corrected = {}
+                        if correction:
+                            event("verify", "running", "Checking the correction")
+                            corrected = checked_files({**combined, **correction})
+                            second_checks = verify(corrected, run["tests_requested"])
+                            if len(regressions(second_checks)) > len(regressions(candidate_checks)):
+                                corrected, outcome = {}, "The correction broke a check, so it was left out. The earlier fixes are kept"
+                        if corrected:
+                            changes.update(correction)
+                            combined, candidate_checks = corrected, second_checks
+                            run["attempts"] += 1
+                            failed, blocked, passed = record()
+                            outcome = f"Corrected {quality.count(len(correction), 'file')} after the final AI review"
+                        event("repair", "completed", outcome)
+                        if corrected:
+                            first_note = run["ai_notes"]["judge"]
+                            try:
+                                if not ai.can_ask_again("judge"):
+                                    raise ValueError("already asked twice")
+                                event("judge", "running", "Reviewing the correction")
+                                ai.ask("judge", combined, str(run["metrics"]), again=True,
+                                       notes={key: text for key, text in run["ai_notes"].items() if key != "judge"})
+                            except (IncompleteResponse, ValueError):
+                                run["ai_notes"]["judge"] = "This note is older than the last correction:\n\n" + first_note
+                            event("judge", "completed", run["ai_notes"]["judge"])
             elif "judge" in stages:
                 event("judge","skipped","The final AI review was not needed" if ai else "The final AI review needs AI")
             missing_suite=run.get("planner") and run["tests_requested"] and any(item["name"]=="Project test suite" and item["status"]=="skipped" for item in candidate_checks)

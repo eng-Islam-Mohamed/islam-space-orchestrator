@@ -87,7 +87,7 @@ def test_rules_have_a_size_that_always_fits(ai):
     engine.store.edit_project(project, 1, {"big.js": "a" * 90_000})
     run = engine.start(project, "repair", "ه" * 1200, True, False, background=False)
     assert run["status"] == "completed", run["events"][-1]
-    assert sum(len(request["source"].get("big.js", "")) for stage, request in sent if stage == "review") == 90_000
+    assert sum(len(request["source"].get("big.js", "")) for stage, request in sent if stage == "review") == 90_000 + len("1\t")
     assert all(len(json.dumps(request, ensure_ascii=False, separators=(",", ":")).encode()) <= 32_000 for _, request in sent)
 
 

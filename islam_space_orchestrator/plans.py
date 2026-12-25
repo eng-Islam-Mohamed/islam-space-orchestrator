@@ -32,7 +32,7 @@ def validate(raw, hosted=False):
     try:
         plan = Plan.check(raw)
     except Invalid as exc:
-        raise ValueError("This plan has a wrong field: " + str(exc.loc)) from None
+        raise ValueError("This plan has a wrong field: " + ".".join(map(str, exc.loc))) from None
     if (plan.mode == "hosted") != hosted:
         raise ValueError("The plan and your choice about AI do not agree. Turn AI on or off to match the plan.")
     by_id = {n.id: n for n in plan.nodes}

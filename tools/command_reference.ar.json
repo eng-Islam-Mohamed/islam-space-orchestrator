@@ -99,7 +99,7 @@
   "The rule or note, up to 400 characters. For protect: a file or folder path.": "القاعدة أو الملاحظة، حتى 400 حرف. مع `protect`: مسار ملف أو مجلد.",
   "ID of an existing entry, for edit, pin and forget.": "معرّف عنصر موجود، مع `edit` و`pin` و`forget`.",
   "rule, protect, note, or suggestion.": "`rule` (قاعدة) أو `protect` (حماية) أو `note` (ملاحظة) أو `suggestion` (اقتراح).",
-  "Optional end date with a timezone, for example 2027-01-31T00:00:00+00:00.": "تاريخ انتهاء اختياري مع منطقة زمنية، مثل `2027-01-31T00:00:00+00:00`.",
+  "Optional last day, for example 2030-12-31. The rule ends at midnight (UTC).": "آخر يوم، وهو اختياري، مثل `2030-12-31`. ينتهي العمل بالقاعدة عند منتصف الليل (UTC).",
   "Apply the complete verified diff to the local snapshot only.": "يطبّق كل التغييرات التي تم التحقق منها، على النسخة داخل البرنامج فقط.",
   "Revert the most recent applied snapshot revision.": "يتراجع عن آخر تغيير طُبّق على النسخة.",
   "Account": "الحساب",

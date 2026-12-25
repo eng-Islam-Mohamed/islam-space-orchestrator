@@ -50,13 +50,17 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 
 | Message | What to do |
 |---|---|
-| **Choose a supported source file or project folder.** | The folder has no file that the app can read. See the [supported languages](/reference/languages/). |
-| **This file type cannot be imported.** | Same as above, for one file. |
+| **There is no code here that the app can read. A code file has an ending such as .py, .js, .java or .html.** | The folder has no file that the app can read. See the [supported languages](/reference/languages/). |
+| **The app does not read this kind of file** | Same as above, for one file. |
+| **This is a whole drive.** | Choose the folder of one project, not `C:\` or `D:\`. |
+| **This folder holds too much to be one project.** | Choose a folder inside it that holds one project. |
+| **This file is not text, so there is no code to read in it.** | The file has a code ending, but it holds other data. Open the right file. |
+| **left out** | The app says which files it did not read and why, for example **larger than 4 MB**, **not text** or **unusual name**. The other files are open. |
 | **Choose a ZIP smaller than 8 MB.** | Leave out folders such as `node_modules`, or open the folder itself. |
-| **Choose an unencrypted ZIP with UTF-8 source files.** | The ZIP has a password, or a file in it is not saved as UTF-8 text. |
+| **This ZIP cannot be opened.** | The ZIP is damaged or has a password. Make it again without a password. |
 | **Git could not clone this repository.** | Check the link and the branch name. For a private repository, clone it yourself and open the folder. |
-| **Git is unavailable or the repository clone timed out.** | Install Git, or check your connection. |
-| **Enter an HTTPS Git URL without credentials, query, or fragment.** | Use a simple link such as `https://github.com/org/app.git`. |
+| **Git is not installed, or the repository took too long to arrive.** | Install Git, or check your connection. |
+| **Use a simple link that starts with https://** | Use a simple link such as `https://github.com/org/app.git`. |
 
 ## Tests and Docker
 
@@ -87,7 +91,9 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 |---|---|
 | **This project is a snapshot only.** | It was opened as a copy. [Open the folder with saving](/guides/save-fixes/). |
 | **The linked folder was moved or replaced. Link it again.** | Open the folder again from its new place. |
-| **Only a completed, verified run can be written to disk.** | The run did not finish, or a check failed. Open **Checks** to see why. |
+| **Only a finished analysis can be saved.** | The run stopped before its end. Start a new analysis. |
+| **These changes break a check that passed before** | The changes would make your code worse, so the app does not save them. Start a new analysis. |
+| **The app never writes this kind of file** | That file is left out and the others are saved. See [files that are never written](/guides/save-fixes/#files-that-are-never-written). |
 | **appeared on disk after the preview**, **no longer exists on disk** | The folder changed. Read it again and run again. |
 | **is open in another program, or the app may not change it** | Close the file in the other program, then save again. Your file was not changed. |
 | **is not an eligible source or test file.** | The app [does not write this kind of file](/guides/save-fixes/#files-that-are-never-written). Export a patch and apply it yourself. |
@@ -107,11 +113,13 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 | **No runs yet.** | Start one with `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | Type more characters of the ID. |
 | **This run has no proposed changes.** | There is nothing to export. The agents changed nothing. |
-| **No automatic check could read this code** | The app has no check for this language, so the result says **HOLD** even when the AI fixed it well. Read the changes, then save them if they are right. See [supported languages](/reference/languages/). |
+| **No automatic check could read this code** | The app has no check for this language, so the result says **HOLD** even when the AI fixed it well. Read the changes. You can save them if they are right. See [supported languages](/reference/languages/). |
 | **The dashboard could not start.** | Another program may use the port. Try `islam server start --port 9100`, or read `islam server logs`. |
 | **The saved data was damaged** | A file of the app was broken, for example by a power cut. The app starts again with an empty list and keeps the old file. The message says where. Your own projects are not touched. |
 | **The disk is full.** | Free some space, then start the analysis again. |
 | **The app may not write in the folder where it keeps its data.** | Check the permissions of that folder. See [where the app keeps its data](/how-it-works/storage/). |
-| **Snapshot changed. Create a new mission.** | The project changed after the plan was made. Make a new plan. |
+| **The project changed after this plan was made. Make a new plan.** | Your files are safe. The old plan does not fit them any more. |
+| **This project is large. The AI agents read** | The project has more code than the agents read in one run. They read the most important files first. Set [`ISLAM_REVIEW_BATCHES`](/reference/settings/#environment-variables) to `0` to read all of it. |
+| **not run yet** | The AI wrote a new test, but Docker was not ready to run it. See [Run your tests](/guides/run-tests/). |
 
 Your message is not here? [Ask for help](/project/help/).

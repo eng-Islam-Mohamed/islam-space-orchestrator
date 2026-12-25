@@ -21,7 +21,9 @@ def score(snapshot, checks):
 
 
 PLACE = re.compile(r"[\w./\[\]()@-]*[\w\])]\.\w{1,6}\b")
-CLEAN = re.compile(r"\W*(?:no (?:other |further |remaining )?(?:verified|issues|problems|risks)|cannot verify|can't verify|unverified)", re.I)
+CLEAN = re.compile(r"\W*(?:no (?:other |further |remaining )?(?:verified|issues|problems|risks)|cannot verify|can't verify|unverified|"
+                   r"not verified|dismissed)", re.I)
+LAST_LINE = re.compile(r"^\W*REMAINING\W*:\W*(.*)$", re.M)
 REVIEWERS = ("review", "security", "performance", "architecture")
 
 
@@ -50,6 +52,26 @@ def remaining(run):
     return described(run) if run.get("ai_notes") and not run.get("changes") else []
 
 
+def doubts(run):
+    """Places in the changed code where JUDGE still sees a problem, or whole files when it did not name the lines."""
+    if not run.get("changes"):
+        return []
+    note = str(run.get("ai_notes", {}).get("judge", ""))
+    lines = LAST_LINE.findall(note)
+    if not lines:
+        return described(run, ("judge",))
+    names = {node["id"].rsplit("/", 1)[-1] for node in run.get("map", {}).get("nodes", [])} | {c["path"].rsplit("/", 1)[-1] for c in run["changes"]}
+    places = [mention for line in lines for mention in re.findall(PLACE.pattern + r"(?::\d+(?:[-–]\d+)?)?", line)]
+    return list(dict.fromkeys(p for p in places if p.split(":")[0].rsplit("/", 1)[-1] in names))
+
+
+def doubt(run):
+    """One sentence about what the final AI review still sees after the changes."""
+    places = doubts(run)
+    return (f"The final AI review still sees a problem in {', '.join(places[:3])}"
+            f"{f' and {len(places) - 3} more' if len(places) > 3 else ''}") if places else ""
+
+
 def count(number, word):
     return f"{number} {word}{'' if number == 1 else 's'}"
 
@@ -62,7 +84,7 @@ def evaluate(run, minimum=80):
         reasons.append(UNFINISHED)
     if not snapshots:
         return {"before":None,"after":None,"minimum":minimum,"passed":False,
-                "reasons":reasons + ["This run is from an old version and has no grade. Run it again."]}
+                "reasons":reasons or ["This run is from an old version and has no grade. Run it again."]}
     first, last = snapshots["before"], snapshots["after"]
     value = score(last,after)
     if value < minimum:
@@ -73,19 +95,38 @@ def evaluate(run, minimum=80):
         reasons.append(FAILED)
     if left := unread(run):
         reasons.append(left)
-    suites = {"Python tests","JavaScript tests","Java Maven tests","C make test"}
-    if run["tests_requested"] and not any(c["status"]=="passed" and c["name"] in suites for c in after):
-        if any(c["name"] in suites for c in after):
+    if run["tests_requested"] and not any(c["status"]=="passed" and c["name"] in SUITES for c in after):
+        if any(c["name"] in SUITES for c in after):
             reasons.append("The project's own tests did not pass")
         else:
             reasons.append("This project has no supported test suite. Only syntax checks ran")
     if left := remaining(run):
         reasons.append(f"{DESCRIBED} {count(len(left), 'file')}")
+    if left := doubt(run):
+        reasons.append(left)
     return {"before":score(first,run["checks"]["before"]), "after":value,
             "minimum":minimum,"passed":not reasons,"reasons":reasons}
 
 
 UNFINISHED, LOW, SERIOUS = "The run did not finish cleanly", "The grade is below", "A serious problem is still in the code"
+def broken(run):
+    """Names of the checks that fail after the changes and did not fail before them."""
+    before, after = ({c["name"] for c in run["checks"][phase] if c["status"] == "failed"} for phase in ("before", "after"))
+    return sorted(after - before)
+
+
+def savable(run):
+    """Whether the changes may be kept or saved. Problems that were there before do not forbid it. The save checks the files again."""
+    return run["status"] == "completed" or (run["status"] == "needs_review" and bool(run.get("changes")) and not broken(run))
+
+
+def unsavable(run):
+    """Why the changes of this run may not be kept or saved."""
+    failed = broken(run) if run["status"] == "needs_review" else []
+    return (f"These changes break a check that passed before: {', '.join(failed[:3])}. Start a new analysis." if failed
+            else "Only a finished analysis can be saved.")
+
+
 FAILED, UNCHECKED, DESCRIBED = "A check failed or could not run", "No automatic check could read this code, so read it yourself before you use it", "The AI agents described problems in"
 # Reasons that repeat what the status, the counts or the grade already say.
 GENERAL = {UNFINISHED, SERIOUS, FAILED, UNCHECKED,
@@ -107,8 +148,31 @@ def attention(run):
 
 
 def unread(run):
-    """Said when nothing checked the code, for example because the app has no check for its language."""
-    return "" if any(c["status"] in {"passed", "failed"} for c in run["checks"]["after"]) else UNCHECKED
+    """Said when nothing checked the code, for example because the app has no check for its language.
+    A new test file of this run that is written correctly says nothing about the code."""
+    new = run.get("new_tests", [])
+    return "" if any(c["status"] in {"passed", "failed"} and c["name"] not in new for c in run["checks"]["after"]) else UNCHECKED
+
+
+def untried(run):
+    """Said when this run wrote tests that nothing has run yet."""
+    waiting = {c["path"] for c in run.get("changes") or []} & set(run.get("new_tests", []))
+    if not waiting or any(c["status"] == "passed" and c["name"] in SUITES for c in run["checks"]["after"]):
+        return ""
+    return f"The new {'test file has' if len(waiting) == 1 else 'test files have'} not run yet"
+
+
+def partial(run):
+    """Said when a project is so large that the agents did not read all of it."""
+    read = [stats for stage, stats in (run.get("coverage") or {}).items() if stage in REVIEWERS and stats.get("skipped")]
+    if not read:
+        return ""
+    least, parts = min(read, key=lambda stats: stats["reviewed"]), sorted({path for stats in read for path in stats.get("partly", [])})
+    return (f"This project is large. The AI agents read {least['reviewed']} of {count(least['eligible'], 'file')}"
+            + (f" and a part of {', '.join(parts[:2])}{' and others' if len(parts) > 2 else ''}" if parts else ""))
+
+
+SUITES = {"Python tests", "JavaScript tests", "Java Maven tests", "C make test"}
 
 
 def unfixed(run):
@@ -121,6 +185,18 @@ def added(before, after):
     """Serious findings that the changes introduce, and those that were already there. Lines move, so titles identify them."""
     was, now = (Counter((f["path"], f["title"]) for f in shot["findings"] if f["severity"] == "high") for shot in (before, after))
     return (now - was).total(), (now & was).total()
+
+
+def outcomes(run):
+    """For each finding of a run that changed something: is it fixed, or still in the code?"""
+    if not run.get("changes") or not run.get("snapshots"):
+        return []
+    left, result = Counter((f["path"], f["title"]) for f in run["snapshots"]["after"]["findings"]), []
+    for item in run["findings"]:
+        key = item["path"], item["title"]
+        result.append("still there" if left[key] > 0 else "fixed")
+        left[key] -= 1
+    return result
 
 
 def explain(run):
@@ -190,6 +266,11 @@ def verdict(run):
         text.append(f"The automatic checks found {sentence('after')}.")
     if run.get("notice") and not attention(run):
         text.insert(0, run["notice"])
-    if final := described(run, ("judge",)):
+    for left in (partial(run), untried(run)):
+        if left:
+            text.append(left + ".")
+    if left := doubt(run):
+        text.append(left + ". Read its note below.")
+    elif final := described(run, ("judge",)):
         text.append(f"The final AI review has comments about {', '.join(final[:3])}{' and more' if len(final) > 3 else ''}. Read them below.")
     return {"title": title, "text": text}

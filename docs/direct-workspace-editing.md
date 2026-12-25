@@ -6,7 +6,7 @@ Version 0.4.0 adds an opt-in way to write a reviewed, verified run back to the l
 
 1. **Link** an existing local folder. This takes a fresh snapshot, records raw-byte hashes, the folder identity, BOM and line endings. It never writes.
 2. **Run** an analysis or approve a mission on the linked project as usual.
-3. **Preview**. The service checks the folder against its manifest, rebuilds the candidate from the run's approved diff, runs syntax checks, the quality gate and the isolated test suite on that exact candidate, and returns a short-lived preview. A failed check, a new high severity finding, or a grade that gets worse and ends under 80 blocks the write. High severity findings that were already in the folder do not: the preview names them. Nothing on disk changes.
+3. **Preview**. The service checks the folder against its manifest, rebuilds the candidate from the run's approved diff, runs syntax checks, the quality gate and the isolated test suite on that exact candidate, and returns a short-lived preview. A check or suite that passed on the original files and fails on the candidate, a new high severity finding, or a grade that gets worse and ends under 80 blocks the write. High severity findings and failing checks that were already in the folder do not, and neither do a language without a check or a suite that could not run: the preview names them. Targets that are never written are left out of the plan and named, and the other files are still written. Nothing on disk changes.
 4. **Write** after a second, separate confirmation that names the folder and file count. Every target is backed up first, each file is staged, flushed and replaced individually, every final hash is verified, and only then does the snapshot advance.
 5. **Roll back** the latest write with its own preview and confirmation. Files the write created are removed only while unchanged, and folders only while empty.
 
@@ -44,7 +44,7 @@ islam space orchestrator create "add an invoice function with tests" --folder "D
 
 ### `create`
 
-`create` links the folder if needed, then asks three separate questions: send one paid planning request, approve the plan, and type the disk confirmation. It uses hosted AI, so it needs `--model`, a signed-in token and budget. Without Docker the final write is blocked when the plan adds tests, because those tests cannot run; the patch can still be exported. The folder needs at least one supported source file.
+`create` links the folder if needed, then asks three separate questions: send one paid planning request, approve the plan, and type the disk confirmation. It uses hosted AI, so it needs `--model`, a signed-in token and budget. Without Docker the new tests cannot run. The command says that nothing proves the result, and the final decision stays with the person. The folder needs at least one supported source file.
 
 ### Packages for tests (`deps`)
 
@@ -65,7 +65,7 @@ When `requirements.txt` lists packages, the default `python:3.12-slim` test imag
 - New files are created with no-clobber semantics. A file that appeared after the preview is never overwritten.
 - A preview is bound to the profile, link, folder manifest, project revision, run, active project rules and exact candidate bytes. It expires after 10 minutes and can be used once. Repeating a submission returns the original transaction.
 - Disk operations are serialized per drive with a cross-process lock shared by all profiles.
-- UTF-8 BOM, CRLF or LF, and executable bits are preserved. Files with mixed line endings are refused.
+- UTF-8 BOM, CRLF or LF, and executable bits are preserved. Files with mixed line endings keep each ending. Text in an older encoding is read and written in that encoding, and a change that this encoding cannot hold is refused.
 
 The lock cannot stop other programs. Save or close affected files in your editor first: unsaved editor buffers are invisible to these checks.
 

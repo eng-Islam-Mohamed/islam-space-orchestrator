@@ -1,10 +1,10 @@
 """Typer command groups and Rich output for the shared orchestration engine."""
 
-import base64
 import json
 from contextlib import contextmanager
 from pathlib import Path
 import socket
+import os
 import sys
 from threading import Thread
 import time
@@ -27,7 +27,7 @@ from .reporting import html_report
 from .access import heartbeat
 from .messages import PROBLEMS, explain
 from .engine import Engine, WORKFLOWS
-from .sources import MAX_ARCHIVE, archive_files, folder_files, repository_files
+from .sources import left_out, open_source
 from .store import state_directory
 
 app = typer.Typer(help="Islam Space finds and fixes problems in your code. Type islam start to open it.", invoke_without_command=True, no_args_is_help=False, add_completion=False)
@@ -107,19 +107,12 @@ def workspace(*, seed: bool = False):
 
 
 def resolve_source(engine: Engine, location: str, ref: str = "") -> dict:
-    if location.startswith("https://"):
-        name, files = repository_files(location, ref)
-        return engine.store.add_project(name, "repository", files, location)
-    if ref:
-        raise ValueError("Use --ref with an HTTPS repository.")
-    path = Path(location).expanduser()
-    if path.is_file() and path.suffix.casefold() == ".zip":
-        if path.stat().st_size > MAX_ARCHIVE:
-            raise ValueError("Choose a ZIP smaller than 8 MB.")
-        files = archive_files(base64.b64encode(path.read_bytes()).decode("ascii"))
-        return engine.store.add_project(path.stem, "archive", files, str(path.resolve()))
-    name, files = folder_files(location)
-    return engine.store.add_project(name, "local", files, str(path.resolve()))
+    skipped = []
+    name, kind, files, place = open_source(location, ref, skipped)
+    project = engine.store.add_project(name, kind, files, place)
+    if skipped:
+        Console(stderr=True, markup=False, highlight=False).print(left_out(skipped))
+    return project
 
 
 def console() -> Console:
@@ -164,7 +157,8 @@ def show_report(out: Console, run: dict):
         out.print(Text("  ·  ".join(k+" "+v for k,v in run["nodes"].items())))
     if run.get("quality"):
         gate = run["quality"]
-        out.print(f"Grade {gate['after']}/100   {'PASS' if gate['passed'] else 'HOLD'}   " + ", ".join(gate["reasons"]))
+        grade = "No grade" if gate["after"] is None else f"Grade {gate['after']}/100   {'PASS' if gate['passed'] else 'HOLD'}"
+        out.print(f"{grade}   " + ", ".join(gate["reasons"]))
     if "ai_cost" in run:
         out.print(f"Hosted AI | {run['model_calls']} calls | {run['ai_tokens']} tokens | USD {run['ai_cost']:.8f}")
         for stage, note in run["ai_notes"].items():
@@ -280,8 +274,12 @@ def overall_status():
     else:
         state, tone, detail = "active", "bright_green", f"{look['used']} of {look['quota']} AI runs today, ${look['spent']:.2f} of ${look['budget']:.2f}"
     dashboard = current()
+    ai = bool(look) and account.read_choices(state_directory()).get("ai", True)
+    if not look.get("error"):
+        detail += "" if ai or not look else ". Only the free local check runs until you turn AI on in Settings (key 6)"
     rows = [("Version", Text(__version__)), ("Account", Text.assemble((name + "  " if name else "", "bold"), (state, f"bold {tone}"))),
             ("", Text(detail)),
+            ("AI agents", Text("ON", "bold bright_green") if ai and not look.get("error") else Text("OFF", "bold bright_yellow")),
             ("Background", Text(f"http://127.0.0.1:{dashboard['port']}" if probe(dashboard) else "nothing is running")),
             ("Open the app", Text("islam start"))]
     table = Table(box=None, show_header=False, padding=(0, 2, 0, 0))
@@ -327,7 +325,7 @@ def run_command(
         raise typer.BadParameter("Workflow must be one of " + ", ".join(WORKFLOWS) + ".")
     raw=json.loads(pipeline.read_text(encoding="utf-8-sig")) if pipeline else None
     if pipeline and raw is None:
-        raise ValueError("Expected a plan object")
+        raise ValueError("This file is not a plan.")
     plan=plans.compile_plan(workflow,agents,raw,model)
     if dry_run:
         typer.echo(json.dumps(plan,indent=2))
@@ -475,7 +473,7 @@ def memory(project: ProjectID,
            text: str = typer.Option("", help="The rule or note, up to 400 characters. For protect: a file or folder path."),
            key: str = typer.Option("", help="ID of an existing entry, for edit, pin and forget."),
            kind: str = typer.Option("rule", help="rule, protect, note, or suggestion."),
-           expires: str = typer.Option("", help="Optional end date with a timezone, for example 2027-01-31T00:00:00+00:00.")):
+           expires: str = typer.Option("", help="Optional last day, for example 2030-12-31. The rule ends at midnight (UTC).")):
     """Project rules: list, add, edit, pin, forget. Kinds: rule, protect, note, suggestion."""
     from .decisions import remember
     with workspace() as engine:
@@ -500,7 +498,7 @@ def editor_input():
     from .sources import checked_files
     payload=json.loads(sys.stdin.buffer.read(9000000).decode('utf8'))
     if payload.get('version')!=1 or payload.get('workflow') not in ('review','tests','repair'):
-        raise ValueError('Unsupported editor protocol')
+        raise ValueError('The VS Code extension and the app do not fit together. Update both.')
     files=checked_files(payload['files'])
     with workspace() as engine:
         project=engine.store.add_project("Editor","editor",files,"VS Code")
@@ -554,6 +552,10 @@ def rollback_run(run_id: RunID):
         typer.echo(json.dumps(engine.store.rollback(run_id)['application']))
 
 def main(argv=None):
+    for stream in (sys.stdout, sys.stderr):
+        # Windows gives a file or a pipe an old alphabet, in which many names cannot be written.
+        if hasattr(stream, "reconfigure") and not stream.isatty() and not os.environ.get("PYTHONIOENCODING"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     try:
         app(args=argv, prog_name="islam")
         return 0

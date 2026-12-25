@@ -1,4 +1,5 @@
 """One job per run. The server owns the allowed stages, prices and model."""
+from collections import Counter
 import json
 import os
 import re
@@ -10,7 +11,8 @@ from uuid import uuid4
 from . import access
 from .account import reason
 from .messages import MESSAGES, MISUNDERSTOOD, SIGN_IN_AGAIN, STATES, UNUSABLE, explain
-from .sources import checked_files, safe_name, language, allowed, test_file
+from .sources import LANGUAGES, checked_files, safe_name, language, allowed, test_file
+from .quality import REVIEWERS
 from .runners import SENSITIVE
 
 SECRET = re.compile(r"iso_(?:usr|adm)_|sk-or-v1-|-----BEGIN .*PRIVATE KEY|sb_secret_")
@@ -48,13 +50,67 @@ def review_limit():
         return 12
 
 
-MENTION = re.compile(r"[\w./\[\]-]+\.(?:py|jsx?|tsx?|mjs|cjs|java|c|h|dart|go|rs|php|kts?|swift|rb|cpp|cc|cxx|hpp|cs|vue|svelte|scala)\b")
+ENDINGS = "|".join(sorted((ending[1:] for ending in LANGUAGES), key=len, reverse=True))
+MENTION = re.compile(rf"[\w./\[\]-]+\.(?:{ENDINGS})\b", re.I)
 
 
-CITE = re.compile(r"(" + MENTION.pattern + r")(?::(\d+)(?:[-–](\d+))?)?")
+CITE = re.compile(r"(" + MENTION.pattern + r")(?::(\d+)(?:[-–](\d+))?)?", re.I)
 
 
-def relevant(notes, selected):
+# How much of each reviewer's list an agent gets. A shorter share hides problems from FIXER.
+NOTE_SPACE = 2400
+NUMBERED = ("Each source line starts with its line number and a tab. They are not part of the code. "
+            "Use this number when you name a line. ")
+TASKS = {
+    "review": NUMBERED + "Follow the values through each function: units and percentages, text used as numbers, "
+              "boundaries, empty input, odd and negative numbers, loops that never end.",
+    "judge": NUMBERED + "The source is the code after the changes. Report each problem that is still in it. "
+             "End with one last line: \"REMAINING: none\", or \"REMAINING:\" and file:line of each of these problems.",
+    "repair": "Fix every problem of the notes and the warnings that you can confirm in the source, not only the first. "
+              "Send one small exact edit for each problem. An \"old\" text must occur only once in the file. "
+              "\"cited\" shows the code of the lines that the notes name.",
+    "tests": "Test the behaviour that the changes repaired. The tests must pass with the supplied source: check every assertion "
+             "against it, also that a text you forbid is not a part of a correct longer text. Write them in the language of the source, "
+             "with the test tool that the project already uses or that the language includes (Python: unittest, JavaScript: node:test). "
+             "No other packages. When the source gives a wrong result, leave this case out: never expect a wrong result. "
+             "For HTML, CSS and other languages without such a tool, answer with no files.",
+}
+
+
+def task_of(stage):
+    """What this version of the app asks from an agent, in addition to its role at the AI service."""
+    return TASKS.get("review" if stage in REVIEWERS else "repair" if stage.startswith("retry") else stage)
+
+
+def numbered(text):
+    """The source as reviewers read it. Agents that count the lines themselves name wrong lines."""
+    return "".join(f"{number}\t{line}" for number, line in enumerate(text.splitlines(keepends=True), 1))
+
+
+def misplaced(stage, obj, files, selected, ranges):
+    """The changes of one answer that cannot be placed in the source, each tried in the given order."""
+    edits = obj.get("edits", [])
+    if stage == "tests" or not isinstance(edits, list):
+        return []
+    trial, wrong = {path: list(spans) for path, spans in ranges.items()}, []
+    for change in edits:
+        try:
+            apply_edits([change], files, selected, trial)
+        except ValueError:
+            wrong.append(change)
+    return wrong
+
+
+def shorten(text, space):
+    """Whole lines that fit, so that no problem arrives cut in half."""
+    if len(text) <= space:
+        return text
+    cut = text[:space]
+    end = cut.rfind("\n")
+    return cut[:end] if end >= space // 2 else cut
+
+
+def relevant(notes, selected, space=NOTE_SPACE):
     """Keep note paragraphs about this batch's files, or about no file at all."""
     names = {p for p in selected} | {Path(p).name for p in selected}
     kept = {}
@@ -62,7 +118,7 @@ def relevant(notes, selected):
         parts = [part for part in str(text).split("\n\n")
                  if not (found := MENTION.findall(part)) or any(m in names or Path(m).name in names for m in found)]
         if parts:
-            kept[stage] = "\n\n".join(parts)[:400]
+            kept[stage] = shorten("\n\n".join(parts), space)
     return kept
 
 
@@ -82,6 +138,7 @@ class Hosted:
         self.sent = set()
         self.changed = []
         self.denial = None
+        self.asked_twice = set()
         run.update(sent=[], coverage={})
 
     def targets(self, files):
@@ -117,19 +174,29 @@ class Hosted:
             return (flagged.get(path, 3), -imported.get(path, 0), not entry.search(path), test_file(path), len(text))
         return sorted(items, key=key)
 
-    def citations(self, files):
+    def citations(self, files, notes=None):
         """Line ranges the reviews cited per file. None means the file was named without a line."""
         names = {}
         for path in files:
             names.setdefault(Path(path).name, []).append(path)
         cited = {}
-        for text in self.run["ai_notes"].values():
+        for text in self.run["ai_notes"].values() if notes is None else notes:
             for raw, start, end in CITE.findall(str(text)):
                 raw = raw.lstrip("./")
                 path = raw if raw in files else (names[Path(raw).name][0] if len(names.get(Path(raw).name, [])) == 1 else None)
                 if path:
                     cited.setdefault(path, []).append((int(start), int(end or start)) if start else None)
         return cited
+
+    def cited_code(self, files, notes):
+        """The code of the lines that the notes name. FIXER gets the source without line numbers."""
+        found = {}
+        for path, spans in self.citations(files, notes).items():
+            lines = files[path].splitlines()
+            for first, last in sorted({span for span in spans if span}):
+                if code := "\n".join(lines[first-1:min(last, first+4)]).strip()[:200]:
+                    found[f"{path}:{first}"] = code
+        return dict(list(found.items())[:60])
 
     @staticmethod
     def excerpt(text, spans, margin=60):
@@ -148,7 +215,8 @@ class Hosted:
             return text
         return "\n…\n".join("".join(lines[a:b]) for a, b in merged)
 
-    def ask(self, stage, files, feedback="", *, notes=None):
+    def ask(self, stage, files, feedback="", *, notes=None, again=False):
+        """Send one stage. "again" asks an agent that already answered in this run a second time."""
         scope = self.run.get("focus") or files
         if (stage == "tests" or stage.startswith("retry")) and self.changed and not self.run.get("focus"):
             # Tests and corrections cover the files the repair changed, plus files a failing check names.
@@ -172,13 +240,17 @@ class Hosted:
             # Send the cited regions, not whole files. Edits still match against the full original.
             cited = self.citations(files)
             items = [(p, self.excerpt(t, cited.get(p))) for p, t in items]
+        # Line numbers are true only for the version of the code that the author of the note has read.
+        cited_code = self.cited_code(files, self.run["ai_notes"].values() if stage == "repair" else [feedback]
+                                     ) if stage == "repair" or stage.startswith("retry") else {}
         if not items:
             raise ValueError("There is no code file here that can be sent to the AI.")
         reviews = stage in {"review","security","performance","architecture","judge"}
         prior = self.run["ai_notes"] if notes is None else notes
         context = dict(approved_outputs=self.run.get("outputs",[]), criteria=self.run.get("criteria",""),
-                       goal=self.run["goal"][:1200], feedback=feedback[:1200],
-                       notes={k:v[:400] for k,v in prior.items()})
+                       goal=self.run["goal"][:1200], feedback=feedback[:NOTE_SPACE], notes={})
+        if task := task_of(stage):
+            context["task"] = task
         if self.run.get("rules"):
             context["project_rules"] = dict(
                 instruction="The developer set these rules for this project. Every change must follow them. "
@@ -188,37 +260,60 @@ class Hosted:
                                               paths=self.run["protected"])
         warnings = [(x["path"],x["title"]) for x in self.run["findings"][:12]]
         context["warnings"] = warnings if wire_size(warnings) < 3500 else []
+        # Long lists and long rules share one request with the source. The lists give way, never the source.
+        space = NOTE_SPACE
+        while True:
+            context["notes"] = {k: shorten(str(v), space) for k, v in prior.items()}
+            if space <= 300 or wire_size(context) <= 20000:
+                break
+            space //= 2
         if SECRET.search(encode(context)) or SENSITIVE.search(encode(context)):
             raise ValueError("Nothing was sent to the AI, because the text looks like it holds a password or a key.")
         edit = not reviews and stage != "planner"
         tolerant = reviews or stage in {"repair", "tests"} or stage.startswith("retry")
         if reviews and stage != "judge" and not self.run.get("focus"):
             items = self.prioritize(items)
+        if reviews:
+            items = [(path, numbered(text)) for path, text in items]
         groups = list(batches(items, context, edit))
         limit = review_limit()
         if reviews and limit and len(groups) > limit:
             groups = groups[:limit]
-        covered = {path for group in groups for path in group}
+        sent = Counter()
+        for group in groups:
+            sent.update({path: len(part) for path, part in group.items()})
+        whole = sum(sent[path] == len(text) for path, text in items)
         total = len(groups)
+        # A file that is too large for the limit is read from its start, and counts as skipped.
         info = dict(eligible=len(items), batches=total, completed=0, retries=0, gaps=[],
-                    reviewed=len(covered), skipped=len(items) - len(covered))
+                    reviewed=whole, skipped=len(items) - whole, partly=[path for path, text in items if 0 < sent[path] < len(text)])
         with self.lock:
             self.run["coverage"][stage] = info
         proposals, ranges, advice, reports = {}, {}, [], []
         for number, selected in enumerate(groups, 1):
             # Only send warnings and notes about files in this batch. Others make the model discuss absent files.
-            local = dict(context, warnings=[w for w in context["warnings"] if w[0] in selected],
-                         notes=relevant(prior, selected))
-            payload = dict(local, source=selected, batch=number, batches=total)
-            data = encode(payload)
-            if len(data.encode()) > 32000 or wire_size(payload)>35000:
-                raise ValueError("This part of the project is too large to send to the AI.")
+            share = space
+            while True:
+                local = dict(context, warnings=[w for w in context["warnings"] if w[0] in selected],
+                             notes=relevant(prior, selected, share))
+                if code := {place: text for place, text in cited_code.items() if place.rsplit(":", 1)[0] in selected}:
+                    local["cited"] = code
+                payload = dict(local, source=selected, batch=number, batches=total)
+                data = encode(payload)
+                if len(data.encode()) <= 32000 and wire_size(payload) <= 35000:
+                    break
+                if cited_code:
+                    cited_code = {}
+                elif share > 100:
+                    share //= 2
+                else:
+                    raise ValueError("This part of the project is too large to send to the AI.")
             if SECRET.search(data) or SENSITIVE.search(data):
                 raise ValueError("Nothing was sent to the AI, because the text looks like it holds a password or a key.")
             if total > 1:
                 self.progress(stage, number, total)
             try:
-                for attempt in range(2):
+                for attempt in range(1, 2) if again else range(2):
                     try:
                         content = self.request(stage, data, selected, number, total, bool(attempt))
                         if not reviews:
@@ -228,6 +323,14 @@ class Hosted:
                                     raise ValueError
                             except ValueError:
                                 raise IncompleteResponse(f"{stage}: the AI gave an answer that cannot be used.") from None
+                            if edit and not attempt and (wrong := misplaced(stage, obj, files, selected, ranges)):
+                                # Nothing is lost yet: say which changes do not fit and get a complete answer.
+                                info["retries"] += 1
+                                data = encode(dict(payload, feedback="Your last answer was not used. These \"old\" texts do not occur "
+                                                   "exactly once in the source: " + encode(wrong)[:900] + " Send all the changes again. "
+                                                   "Copy each \"old\" text exactly, with enough text around it to occur only once."))
+                                if len(data.encode()) <= 32000:
+                                    continue
                         break
                     except InterruptedStage:
                         raise
@@ -246,6 +349,8 @@ class Hosted:
                     raise
                 info["gaps"].append(f"{error} Files: {', '.join(selected)[:160]}")
                 continue
+            if attempt:
+                self.asked_twice.add(stage)
             if reviews:
                 reports.append(content)
                 with self.lock:
@@ -255,6 +360,13 @@ class Hosted:
             else:
                 saved = ({k: list(v) for k, v in ranges.items()}, dict(proposals))
                 try:
+                    if wrong := misplaced(stage, obj, files, selected, ranges):
+                        kept = [e for e in obj["edits"] if e not in wrong]
+                        if not kept and not obj.get("files"):
+                            raise IncompleteResponse(f"{stage}: {UNFIT}")
+                        obj = dict(obj, edits=kept)
+                        info["gaps"].append(f"{len(wrong)} suggested change{'s do' if len(wrong) > 1 else ' does'} not fit your code and "
+                                            f"{'were' if len(wrong) > 1 else 'was'} left out. Files: {', '.join(selected)[:160]}")
                     self.collect(stage, obj, files, selected, ranges, proposals)
                 except IncompleteResponse as error:
                     if not tolerant:
@@ -302,6 +414,10 @@ class Hosted:
                 raise IncompleteResponse(f"{stage}: {UNFIT}")
             if path not in files or path in selected:
                 proposals[path] = text
+
+    def can_ask_again(self, stage):
+        """The AI service accepts each agent twice in one run, and the second time only for the same single part."""
+        return self.run["coverage"].get(stage, {}).get("batches") == 1 and stage not in self.asked_twice and not self.denial
 
     def request(self, stage, data, selected, number, total, again):
         self.checkpoint()

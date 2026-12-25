@@ -99,7 +99,7 @@
   "The rule or note, up to 400 characters. For protect: a file or folder path.": "La règle ou la note, jusqu'à 400 caractères. Pour `protect` : le chemin d'un fichier ou d'un dossier.",
   "ID of an existing entry, for edit, pin and forget.": "Identifiant d'une entrée existante, pour `edit`, `pin` et `forget`.",
   "rule, protect, note, or suggestion.": "`rule` (règle), `protect` (protéger), `note` ou `suggestion`.",
-  "Optional end date with a timezone, for example 2027-01-31T00:00:00+00:00.": "Date de fin facultative avec un fuseau horaire, par exemple `2027-01-31T00:00:00+00:00`.",
+  "Optional last day, for example 2030-12-31. The rule ends at midnight (UTC).": "Dernier jour facultatif, par exemple `2030-12-31`. La règle prend fin à minuit (UTC).",
   "Apply the complete verified diff to the local snapshot only.": "Applique toutes les modifications vérifiées, seulement à la copie dans l'application.",
   "Revert the most recent applied snapshot revision.": "Annule la dernière modification appliquée à la copie.",
   "Account": "Compte",

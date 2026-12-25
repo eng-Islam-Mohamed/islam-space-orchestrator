@@ -36,7 +36,9 @@ function pipelineStudio(el,base,bind){
   el.querySelectorAll('.track').forEach((t,i)=>{t.ondragstart=()=>drag=i;t.ondragover=e=>e.preventDefault();t.ondrop=e=>{e.preventDefault();move(drag,i);drag=-1}});
   find('#upload').onchange=async e=>{try{
    const file=e.target.files[0];if(file.size>32000)throw Error('File too large');
-   const parsed=await api('/validate',JSON.parse(await file.text()));update(()=>{plan=parsed;index=0})
+   const text=await file.text();let given;
+   try{given=JSON.parse(text)}catch{throw Error('This file is not a plan: it is not valid JSON.')}
+   const parsed=await api('/validate',given);update(()=>{plan=parsed;index=0})
   }catch(err){toast(err.message,true)}};
   el.onchange=e=>{
    const t=e.target;

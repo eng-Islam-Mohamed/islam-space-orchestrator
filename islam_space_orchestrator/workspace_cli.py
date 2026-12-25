@@ -47,6 +47,8 @@ def guarded(command):
             code, message = EXIT_VERIFICATION, str(error)
         except Denied as error:
             code, message = EXIT_DENIED, str(error)
+        except typer.Abort:  # The input ended, or Ctrl+C at a question.
+            code, message = EXIT_DENIED, "Cancelled. Nothing was changed."
         except PROBLEMS as error:
             code, message = EXIT_INVALID, explain(error)
         Console(stderr=True, markup=False, emoji=False).print(f"Islam Space Orchestrator: {message}")
@@ -165,7 +167,7 @@ def refresh(project: Annotated[str, typer.Argument(help="Project ID. Run project
     if replace_snapshot:
         require_terminal()
         if not typer.confirm("Replace snapshot edits with the folder contents?", default=False):
-            raise Denied("Cancelled.")
+            raise Denied("Cancelled. Nothing was changed.")
     with engine() as worker:
         show_status(Workspace(worker.store).refresh(project, replace_snapshot))
 
@@ -260,7 +262,7 @@ def unlink(project: Annotated[str, typer.Argument(help="Project ID. Run projects
     """Stop disk actions for this project. Files, snapshots and restore points are kept."""
     require_terminal()
     if not typer.confirm("Unlink this folder? Disk actions stop; nothing is deleted.", default=False):
-        raise Denied("Cancelled.")
+        raise Denied("Cancelled. Nothing was changed.")
     with engine() as worker:
         show_status(Workspace(worker.store).unlink(project))
 
@@ -297,6 +299,7 @@ def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds:
     """Plan, approve, run, preview and write: three explicit decisions, never one."""
     from .cli import show_report
     from .missions import transact
+    from .quality import savable
     from .workspace import journal, policy
 
     require_terminal()
@@ -329,8 +332,8 @@ def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds:
         console.print(Text(f'Limits   {mission["limits"]["calls"] if mission["limits"]["calls"] is not None else "account-limited"} requests · {str(mission["limits"]["seconds"]) + "s" if mission["limits"]["seconds"] else "no deadline"} · '
                            f'planning cost USD {mission.get("actual_cost", 0):.6f}'))
         if not docker:
-            console.print(Text("Docker is unavailable. New tests cannot run, so the final disk write will be "
-                               "blocked. You can still review the result and export a patch.", style="bright_yellow"))
+            console.print(Text("Docker is unavailable, so the new tests cannot run. You can still save the result, "
+                               "but nothing will have proved that it works.", style="bright_yellow"))
         console.print(Text("Step 2 of 3 · Approve the plan", style="bold bright_cyan"))
         if not typer.confirm("Approve and run this plan? Hosted requests use budget.", default=False):
             transact(worker, pid, "reject", mission["id"])
@@ -340,7 +343,7 @@ def create_flow(goal: str, folder: str, model: bool, calls: int | None, seconds:
         item = transact(worker, pid, "resume", mission["id"])
         run = worker.store.run(item["run_id"])
         show_report(console, run)
-        if run["status"] != "completed":
+        if not savable(run):
             raise VerificationFailed(f"The run did not pass verification. Inspect it: islam space orchestrator status {run['id']}")
         console.print(Text("Step 3 of 3 · Write to disk", style="bold bright_cyan"))
         result = space.preview(run["id"])

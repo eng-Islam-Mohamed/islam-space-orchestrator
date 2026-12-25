@@ -109,6 +109,8 @@ def explain(error: BaseException) -> str:
     place = f": {error.filename}" if error.filename else "."
     if getattr(error, "winerror", None) in {32, 33}:
         return f"Another program is using this file. Close it, then try again{place}"
+    if getattr(error, "winerror", None) == 123 or error.errno == errno.ENAMETOOLONG:
+        return f"This is not the path of a file or folder{place}"
     if error.errno in {errno.EADDRINUSE, getattr(errno, "WSAEADDRINUSE", None)}:
         return "Another program already uses this port. Choose another one with --port."
     if error.errno == errno.ENOSPC:

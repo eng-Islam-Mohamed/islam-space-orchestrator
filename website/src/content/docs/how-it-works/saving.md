@@ -9,7 +9,7 @@ Writing to your real files is the most sensitive thing the app does. These are t
 
 - **You choose the folder.** Whole drives, your home folder, system folders, network folders and shortcuts to other folders are refused.
 - **You see the exact result.** The preview shows the final content of each file, not a guess. Its checks run on those same files.
-- **It must not make things worse.** A failed check or test, a new serious problem, or a grade that gets worse and ends under 80 stops the save. Problems that were already there do not.
+- **It must not make things worse.** A check or test that the changes break, a new serious problem, or a grade that gets worse and ends under 80 stops the save. Problems that were already there do not. If something could not be checked, the preview says so.
 - **You confirm once more.** A preview can be used once and expires after 10 minutes.
 - **The browser needs a code.** The code comes from your own terminal, so another website cannot press the button for you.
 
@@ -18,7 +18,7 @@ Writing to your real files is the most sensitive thing the app does. These are t
 - **It compares first.** If any file changed since it was read, the whole save stops and nothing is written.
 - **It copies first.** Each file that will change is copied to a restore point, and the copy is verified.
 - **It replaces whole files.** A new version is written next to the old one, verified, then swapped. You never get half a file.
-- **It keeps the format.** Line endings and encoding stay as they were.
+- **It keeps the format.** Line endings and encoding stay as they were, also in files that mix two kinds of line endings.
 
 ## If something fails
 

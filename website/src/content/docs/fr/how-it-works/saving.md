@@ -9,7 +9,7 @@ description: Ce que l'application vérifie avant, pendant et après l'écriture 
 
 - **C'est vous qui choisissez le dossier.** Les disques entiers, votre dossier personnel, les dossiers du système, les dossiers réseau et les raccourcis vers d'autres dossiers sont refusés.
 - **Vous voyez le résultat exact.** L'aperçu montre le contenu final de chaque fichier, pas une supposition. Ses vérifications portent sur ces mêmes fichiers.
-- **Rien ne doit empirer.** Une vérification ou un test qui échoue, un nouveau problème grave, ou une note qui baisse et finit sous 80 arrête l'enregistrement. Les problèmes déjà présents ne l'arrêtent pas.
+- **Rien ne doit empirer.** Une vérification ou un test que les modifications cassent, un nouveau problème grave, ou une note qui baisse et finit sous 80 arrête l'enregistrement. Les problèmes qui étaient déjà là ne l'arrêtent pas. Si quelque chose n'a pas pu être vérifié, l'aperçu le dit.
 - **Vous confirmez encore une fois.** Un aperçu sert une seule fois et expire après 10 minutes.
 - **Le navigateur a besoin d'un code.** Le code vient de votre propre terminal, donc un autre site ne peut pas appuyer sur le bouton à votre place.
 
@@ -18,7 +18,7 @@ description: Ce que l'application vérifie avant, pendant et après l'écriture 
 - **Elle compare d'abord.** Si un fichier a changé depuis sa lecture, tout l'enregistrement s'arrête et rien n'est écrit.
 - **Elle copie d'abord.** Chaque fichier qui va changer est copié dans un point de restauration, et la copie est vérifiée.
 - **Elle remplace des fichiers entiers.** La nouvelle version est écrite à côté de l'ancienne, vérifiée, puis échangée. Vous n'avez jamais la moitié d'un fichier.
-- **Elle garde le format.** Les fins de ligne et l'encodage restent comme avant.
+- **Elle garde le format.** Les fins de ligne et l'encodage restent comme avant, même dans un fichier qui mélange deux sortes de fins de ligne.
 
 ## Si quelque chose échoue
 

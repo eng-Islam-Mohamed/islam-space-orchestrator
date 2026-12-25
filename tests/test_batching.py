@@ -1,4 +1,5 @@
 import json
+import re
 import threading
 
 import pytest
@@ -37,7 +38,7 @@ def test_large_snapshot_and_escaped_unicode(monkeypatch,tmp_path):
         return response("ok")
     ai = hosted(monkeypatch,call)
     ai.ask("review",expected)
-    assert seen == expected
+    assert {path: re.sub(r"^\d+\t", "", text, flags=re.M) for path, text in seen.items()} == expected
     assert ai.run["model_calls"] > 99
 
 
@@ -54,6 +55,19 @@ def test_large_review_prioritizes_flagged_files_and_reports_coverage(monkeypatch
     info = ai.run["coverage"]["security"]
     assert seen[0] == "src/zz_flagged.ts" and info["batches"] == 2 and info["completed"] == 2
     assert info["skipped"] == 41 - info["reviewed"] > 0
+
+
+def test_a_file_that_is_read_in_part_is_not_called_read(monkeypatch):
+    """A data file of many megabytes must not hide that most of it was never sent."""
+    from islam_space_orchestrator.quality import partial
+    monkeypatch.setenv("ISLAM_REVIEW_BATCHES", "2")
+    ai = hosted(monkeypatch, lambda op, **kw: response("No verified issues."))
+    ai.ask("review", {"main.py": "x = 1\n", "dump.sql": "insert into t values (1);\n" * 9000})
+    info = ai.run["coverage"]["review"]
+    assert (info["eligible"], info["reviewed"], info["partly"]) == (2, 1, ["dump.sql"])
+    assert partial(ai.run) == "This project is large. The AI agents read 1 of 2 files and a part of dump.sql"
+    ai.ask("review", {"main.py": "x = 1\n"})
+    assert not ai.run["coverage"]["review"]["partly"] and not partial(ai.run)
 
 
 def test_review_batch_gap_continues_and_warnings_stay_with_their_file(monkeypatch):

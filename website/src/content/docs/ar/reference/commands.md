@@ -474,7 +474,7 @@ islam space orchestrator memory PROJECT_ID [OPTIONS]
 | `--text` | القاعدة أو الملاحظة، حتى 400 حرف. مع `protect`: مسار ملف أو مجلد. |
 | `--key` | معرّف عنصر موجود، مع `edit` و`pin` و`forget`. |
 | `--kind` | `rule` (قاعدة) أو `protect` (حماية) أو `note` (ملاحظة) أو `suggestion` (اقتراح). الافتراضي: `rule`. |
-| `--expires` | تاريخ انتهاء اختياري مع منطقة زمنية، مثل `2027-01-31T00:00:00+00:00`. |
+| `--expires` | آخر يوم، وهو اختياري، مثل `2030-12-31`. ينتهي العمل بالقاعدة عند منتصف الليل (UTC). |
 
 ```sh
 islam space orchestrator memory PROJECT_ID --action add --kind protect --text payments/

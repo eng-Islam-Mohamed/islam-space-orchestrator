@@ -67,16 +67,23 @@ function connected(ready) {
   bar.textContent=ready?"":CLOSED;
 }
 
-async function api(path, data, method="POST") {
-  const options = data===undefined ? {} : {method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)};
+function base64(bytes) {
+  let raw="";
+  for (let start=0;start<bytes.length;start+=16384) raw+=String.fromCharCode(...bytes.subarray(start,start+16384));
+  return btoa(raw);
+}
+
+async function api(path, data, method="POST", signal=undefined) {
+  const options = data===undefined ? {signal} : {method,headers:{"Content-Type":"application/json"},body:JSON.stringify(data)};
   if (path.startsWith("/workspace/") && options.headers && typeof disk!=="undefined" && disk.token) options.headers["X-Disk-Session"]=disk.token;
   const response = await fetch("/api"+path,options).catch(()=>null);
+  if (signal?.aborted) throw new Error("Stopped.");
   connected(!!response);
   if (!response) throw new Error(CLOSED);
   if (response.ok) return response.json();
   const problem = await response.json().catch(()=>({}));
   if (problem.reload) location.replace(location.pathname);
-  const failure = new Error(typeof problem.detail==="string" ? problem.detail : `Request failed (${response.status}).`);
+  const failure = new Error(typeof problem.detail==="string" ? problem.detail : problem.detail?.[0]?.msg || `Request failed (${response.status}).`);
   throw path.startsWith("/workspace/") && typeof diskError==="function" ? diskError(failure) : failure;
 }
 
@@ -174,11 +181,11 @@ function proof(run) {
   let body;
   if (selected==="findings") {
     const rank={high:0,medium:1,low:2};
-    body=run.findings.length?`<div class="row-list">${[...run.findings].sort((a,b)=>rank[a.severity]-rank[b.severity]).map(item=>
-      `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div>${badge(item.severity)}</article>`).join("")}</div>`:empty("No problems were found.");
+    body=run.findings.length?`<div class="row-list">${run.findings.map((item,i)=>({...item,state:run.outcomes?.[i]})).sort((a,b)=>rank[a.severity]-rank[b.severity]).map(item=>
+      `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div>${item.state?`<span class="badge ${item.state==="fixed"?"passed":"medium"}">${esc(pretty(item.state))}</span>`:""}${badge(item.severity)}</article>`).join("")}</div>`:empty("No problems were found.");
     if (run.coverage) {
       for (const [stage, info] of Object.entries(run.coverage)) {
-        body += '<p>' + esc(stage) + ' · ' + (info.skipped ? Number(info.reviewed) + ' of ' : '') + Number(info.eligible) + ' eligible files · ' + Number(info.completed) + '/' + Number(info.batches) + ' batches' + (info.gaps?.length ? ' · ' + info.gaps.length + ' skipped' : '') + '</p>';
+        body += '<p>' + esc(stage) + ' · ' + (info.skipped ? Number(info.reviewed) + ' of ' : '') + Number(info.eligible) + ' files read, ' + Number(info.completed) + ' of ' + Number(info.batches) + (info.batches === 1 ? ' part' : ' parts') + (info.gaps?.length ? ' · ' + info.gaps.length + ' skipped' : '') + '</p>';
       }
     }
     if (run.ai_notes) {
@@ -190,7 +197,7 @@ function proof(run) {
     body=run.changes.length?`<div class="section-actions"><a class="button" href="/api/runs/${esc(run.id)}/changes">${icon("download")} Download changes</a>
       ${diskGroup(run)}<div class="action-group" role="group" aria-labelledby="snapshot-label"><span class="group-label" id="snapshot-label">${icon("box")}Only inside Islam Space · your folder stays the same</span>
       ${run.application?.active ? button("rollback","Undo in workspace","history","danger")
-        : button("apply","Keep in workspace","check","",run.status==="completed"?"":"disabled")}
+        : button("apply","Keep in workspace","check","",run.unsavable?"disabled":"")}
         <span class="note">Version ${run.base_version}</span></div></div>
       ${run.changes.map(change=>`<details class="patch" open><summary class="mono">${esc(change.path)}</summary>
         <pre aria-label="Unified diff">${change.diff.trimEnd().split("\n").map(line=>`<span class="${line.startsWith("+")?"add":line.startsWith("-")?"del":line.startsWith("@")?"hunk":""}">${esc(line)}</span>`).join("")}</pre></details>`).join("")}`:
@@ -491,6 +498,7 @@ async function onClick(event) {
         draft.version=result.version;draft.dirty=false;
         const metadata=project();
         if (metadata) metadata.version=result.version;
+        await diskStatus(true);  // The next step card must know that this copy now differs from the folder.
         render();toast("Saved in the workspace.");
       } finally {control.disabled=false;}
     }
@@ -552,18 +560,21 @@ async function submitted(event) {
       } else if (mode==="upload") {
         const files=data.getAll("files");
         if (new Set(files.map(file=>file.name.toLowerCase())).size!==files.length) throw new Error("Use a ZIP for duplicate file names in separate folders.");
-        payload.files=Object.fromEntries(await Promise.all(files.map(async file=>[file.name,await file.text()])));
+        payload.files={};payload.encoded={};
+        for (const file of files) {
+          const bytes=new Uint8Array(await file.arrayBuffer());
+          // The program knows the older encodings. Reading them here as UTF-8 would damage the letters.
+          try {payload.files[file.name]=new TextDecoder("utf-8",{fatal:true}).decode(bytes);}
+          catch {payload.encoded[file.name]=base64(bytes);}
+        }
       } else {
         const file=data.get("archive");
         if (file.size>8_000_000) throw new Error("Choose a ZIP smaller than 8 MB.");
-        const bytes=new Uint8Array(await file.arrayBuffer());
-        let raw="";
-        for (let start=0;start<bytes.length;start+=16384) raw+=String.fromCharCode(...bytes.subarray(start,start+16384));
-        payload.archive=btoa(raw);
+        payload.archive=base64(new Uint8Array(await file.arrayBuffer()));
         payload.location=file.name;
       }
       const item=await api("/projects",payload);
-      state.draft=null;dialog.close();await switchProject(item.id,mode==="editor"?"studio":"overview");toast("Opened "+item.name+".");
+      state.draft=null;dialog.close();await switchProject(item.id,mode==="editor"?"studio":"overview");toast("Opened "+item.name+". "+(item.note||""));
     }
   } catch (error) {errorBox.textContent=error.message;}
   finally {control.disabled=false;}

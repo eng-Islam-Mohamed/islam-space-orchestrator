@@ -5,22 +5,19 @@ description: The changes in the latest version of Islam Space Orchestrator.
 
 To update, close the app and run the [install command](/start/install/#install) again.
 
-## 0.7.7
+## 0.7.8
 
 25 December 2026
 
-- **Write code** in the console now asks for your agreement before the first AI run, then uses the AI agents. Before, it ran only the free check and did not say so. The window also says which of the two will run.
-- The app tells you when there is a newer version, and shows the command that installs it. You see it in the console, in the browser and with `islam status`. You can turn it off in [Settings](/reference/settings/).
-- If another program has your file open for a moment, saving to your folder waits for it. If the file stays open, the app says which one.
-- After an update, the installer says when you need a new window.
-- `islam start` opens the app. `islam status` says whether your account is active or blocked, and what you have used today. See [all short commands](/reference/commands/#short-commands).
-- After the installation, the command works in the same window.
-- If your account cannot use AI, the app says why everywhere, and runs the free check in place of AI. Before, the agents stopped with an error.
-- Every message now says in plain words what happened and what to do.
-- If the app is closed while its page is open in the browser, the page says so.
-- If the internet, the service, the disk or a saved file fails, the app says what happened and keeps working.
-- When you change the account in one window, the other windows follow.
-- **Settings** has **Sign out** and **Use another token**.
-- For a language that the app cannot check itself, the result says so and asks you to read the changes. See [supported languages](/reference/languages/).
+- The agents read about 70 languages, for example SQL, Shell, PowerShell, Lua, R, Perl, Elixir, Sass and Jupyter notebooks. Before, they read 19. See [supported languages](/reference/languages/).
+- You can save fixes in every language. The preview says what could not be checked, and you decide. Before, the app refused to save when it had no check for the language, or when Docker was closed. Changes that break something are still refused. See [Save fixes to your folder](/guides/save-fixes/#if-the-save-is-refused).
+- FIXER now gets every problem that the reviewers found, also in a long list. JUDGE reads the result, and what it still finds goes back to FIXER once more.
+- New Python and JavaScript tests from the AI run at once when Docker is ready. A test that fails on the corrected code is left out. See [Run your tests](/guides/run-tests/#tests-that-the-ai-writes).
+- The results say for each problem whether it is **Fixed** or **Still there**.
+- Files in older encodings, files that mix line endings, and settings files with comments are read and saved correctly. When you open a project, the app says which files it left out and why.
+- If a project is too large for one run, the app says how much of it the agents read.
+- After you sign in from **Settings**, the console comes back to the same window. If you turn AI off in the browser, the open console follows.
+- A project from a drive, a very large folder, a path between quotes or a damaged ZIP gives a clear answer at once.
+- `islam status` says when AI is turned off.
 
 All downloads, and the notes of earlier versions, are on [GitHub](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/releases).

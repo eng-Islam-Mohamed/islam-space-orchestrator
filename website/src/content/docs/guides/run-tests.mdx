@@ -57,7 +57,11 @@ This works only for Python today. Tests that need packages from npm or Maven can
 | Java | A `pom.xml` file | `mvn test`, offline |
 | C | A `Makefile` with a `test` target | `make test` |
 
-For other languages, the app checks the code but cannot run tests.
+For other languages, the app cannot run tests.
+
+## Tests that the AI writes
+
+When the AI writes new Python or JavaScript tests and Docker is ready, the app runs them at once. A new test that fails on the corrected code is left out, and the app says so. If Docker is not ready, the result says that the new test has not run yet. With **Never** in **Settings**, nothing runs.
 
 ## Reading the result
 

@@ -106,10 +106,14 @@ A preview is valid for 10 minutes and works once. If it expires, make a new one.
 | **Changed on disk** | You or another program changed the folder after it was read. | Read the folder again, then run again. |
 | **Snapshot edited** | The copy has edits that are not in your folder. | Read the folder again and replace the copy. |
 | **Recovery required** | A save was interrupted, for example by a power cut. | Use **Recover**. See [Undo a save](/guides/undo-save/#after-an-interruption). |
-| **Saving is blocked** | A test or check failed on the final files, or the changes add a serious problem. The reasons are in the list. | Open **Checks**, or export the changes as a [patch](/guides/read-results/#share-a-result). |
+| **Saving is blocked** | The changes break a check or a test that passed before, add a serious problem, or lower the grade. The reasons are in the list. | Open **Checks**, or export the changes as a [patch](/guides/read-results/#share-a-result). |
 | **Protected path** | You protected one of these files. | See [Project rules](/guides/project-rules/#protect-a-file). |
 
-Problems that were already in your code do not stop a save. The preview tells you how many are left.
+These things do not stop a save. The preview tells you about them, and you decide:
+
+- problems and failing tests that were already in your code
+- a language that the app cannot check itself
+- tests that could not run, for example because Docker is closed
 
 To read the folder again:
 
@@ -119,7 +123,7 @@ islam space orchestrator workspace refresh PROJECT_ID
 
 ## Files that are never written
 
-Only source and test files can be saved. These are always refused:
+Only source and test files can be saved. The app never writes these. It saves the other files and tells you which ones it left out:
 
 - settings and documents, such as `package.json`, `.yml` and `.md` files
 - hidden folders, `.github`, `.vscode`, `node_modules` and `migrations`

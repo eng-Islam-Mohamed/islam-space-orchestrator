@@ -50,13 +50,17 @@ tableOfContents:
 
 | الرسالة | ماذا تفعل |
 |---|---|
-| **Choose a supported source file or project folder.** | ليس في المجلد ملف يستطيع البرنامج قراءته. انظر [اللغات المدعومة](/reference/languages/). |
-| **This file type cannot be imported.** | مثل ما سبق، لملف واحد. |
+| **There is no code here that the app can read. A code file has an ending such as .py, .js, .java or .html.** | ليس في المجلد ملف يستطيع البرنامج قراءته. انظر [اللغات المدعومة](/reference/languages/). |
+| **The app does not read this kind of file** | مثل ما سبق، لملف واحد. |
+| **This is a whole drive.** | اختر مجلد مشروع واحد، لا `C:\` أو `D:\`. |
+| **This folder holds too much to be one project.** | اختر بداخله مجلدًا يحوي مشروعًا واحدًا. |
+| **This file is not text, so there is no code to read in it.** | للملف امتداد كود، لكنه يحوي بيانات أخرى. افتح الملف الصحيح. |
+| **left out** | يذكر البرنامج الملفات التي لم يقرأها والسبب، مثل **larger than 4 MB** (أكبر من 4 ميغابايت) أو **not text** (ليس نصًا) أو **unusual name** (اسم غير معتاد). وتبقى الملفات الأخرى مفتوحة. |
 | **Choose a ZIP smaller than 8 MB.** | ملف ZIP كبير جدًا. اترك مجلدات مثل `node_modules` خارجه، أو افتح المجلد نفسه. |
-| **Choose an unencrypted ZIP with UTF-8 source files.** | لملف ZIP كلمة مرور، أو فيه ملف غير محفوظ كنص UTF-8. |
+| **This ZIP cannot be opened.** | ملف ZIP تالف أو له كلمة مرور. أنشئه من جديد دون كلمة مرور. |
 | **Git could not clone this repository.** | تحقق من الرابط ومن اسم الفرع. وإن كان المستودع خاصًا، فانسخه بنفسك بـ Git وافتح المجلد. |
-| **Git is unavailable or the repository clone timed out.** | ثبّت Git، أو تحقق من اتصالك. |
-| **Enter an HTTPS Git URL without credentials, query, or fragment.** | استخدم رابطًا بسيطًا مثل `https://github.com/org/app.git`. |
+| **Git is not installed, or the repository took too long to arrive.** | ثبّت Git، أو تحقق من اتصالك. |
+| **Use a simple link that starts with https://** | استخدم رابطًا بسيطًا مثل `https://github.com/org/app.git`. |
 
 ## الاختبارات وDocker
 
@@ -87,7 +91,9 @@ tableOfContents:
 |---|---|
 | **This project is a snapshot only.** | فُتح المشروع كنسخة. [افتح المجلد مع الحفظ](/guides/save-fixes/). |
 | **The linked folder was moved or replaced. Link it again.** | نُقل المجلد أو استُبدل. افتحه مرة أخرى من مكانه الجديد. |
-| **Only a completed, verified run can be written to disk.** | لم ينتهِ التحليل، أو فشل فحص. افتح **Checks** (الفحوصات) لتعرف السبب. |
+| **Only a finished analysis can be saved.** | توقف التحليل قبل نهايته. ابدأ تحليلًا جديدًا. |
+| **These changes break a check that passed before** | ستجعل هذه التغييرات الكود أسوأ، لذلك لا يحفظها البرنامج. ابدأ تحليلًا جديدًا. |
+| **The app never writes this kind of file** | يُترك هذا الملف وتُحفظ الملفات الأخرى. انظر [الملفات التي لا تُكتب أبدًا](/guides/save-fixes/#files-that-are-never-written). |
 | **appeared on disk after the preview**، **no longer exists on disk** | تغيّر المجلد. اقرأه من جديد وأعد التحليل. |
 | **is open in another program, or the app may not change it** | أغلق الملف في البرنامج الآخر، ثم احفظ مرة أخرى. لم يتغير ملفك. |
 | **is not an eligible source or test file.** | البرنامج [لا يكتب هذا النوع من الملفات](/guides/save-fixes/#files-that-are-never-written). صدّر ملف patch وطبّقه بنفسك. |
@@ -107,11 +113,13 @@ tableOfContents:
 | **No runs yet.** | لا توجد تحليلات بعد. ابدأ واحدًا بالأمر `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | تبدأ عدة تحليلات بهذه الأحرف. اكتب أحرفًا أكثر من المعرّف. |
 | **This run has no proposed changes.** | لا يوجد ما يُصدَّر. لم يغيّر الوكلاء شيئًا. |
-| **No automatic check could read this code** | ليس في البرنامج فحص لهذه اللغة، فتكون النتيجة **HOLD** حتى لو أصلحها الذكاء الاصطناعي جيدًا. اقرأ التغييرات، ثم احفظها إن كانت صحيحة. انظر [اللغات المدعومة](/reference/languages/). |
+| **No automatic check could read this code** | ليس في البرنامج فحص لهذه اللغة، لذلك تقول النتيجة **HOLD** حتى إن أحسن الذكاء الاصطناعي الإصلاح. اقرأ التغييرات، ويمكنك حفظها إن كانت صحيحة. انظر [اللغات المدعومة](/reference/languages/). |
 | **The dashboard could not start.** | ربما يستخدم برنامج آخر المنفذ. جرّب `islam server start --port 9100`، أو اقرأ `islam server logs`. |
 | **The saved data was damaged** | تلف ملف من ملفات البرنامج، بسبب انقطاع الكهرباء مثلًا. يبدأ البرنامج من جديد بقائمة فارغة ويحتفظ بالملف القديم، والرسالة تذكر مكانه. ولا تُمس مشاريعك. |
 | **The disk is full.** | القرص ممتلئ. أفرغ بعض المساحة، ثم أعد التحليل. |
 | **The app may not write in the folder where it keeps its data.** | لا يستطيع البرنامج الكتابة في مجلد بياناته. تحقق من أذونات المجلد. انظر [أين يحفظ البرنامج بياناته](/how-it-works/storage/). |
-| **Snapshot changed. Create a new mission.** | تغيّر المشروع بعد إنشاء الخطة. أنشئ خطة جديدة. |
+| **The project changed after this plan was made. Make a new plan.** | ملفاتك سليمة، لكن الخطة القديمة لم تعد تناسبها. |
+| **This project is large. The AI agents read** | في المشروع كود أكثر مما يقرؤه الوكلاء في تحليل واحد، فيقرؤون أهم الملفات أولًا. اجعل [`ISLAM_REVIEW_BATCHES`](/reference/settings/#environment-variables) يساوي `0` ليقرؤوه كله. |
+| **not run yet** | كتب الذكاء الاصطناعي اختبارًا جديدًا، لكن Docker لم يكن جاهزًا لتشغيله. انظر [تشغيل اختباراتك](/guides/run-tests/). |
 
 رسالتك ليست هنا؟ [اطلب المساعدة](/project/help/).

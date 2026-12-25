@@ -183,8 +183,11 @@ class Store:
         with self.connection(write=True) as db:
             run = self.read(db, "runs", identifier)
             project = self.read(db, "projects", run["project_id"])
-            if run["status"] != "completed" or run.get("application", {}).get("active"):
-                raise Conflict("This run cannot be applied in its current state.")
+            from .quality import savable, unsavable
+            if run.get("application", {}).get("active"):
+                raise Conflict("These changes are already in the workspace.")
+            if not savable(run):
+                raise Conflict(unsavable(run))
             if project["version"] != run["base_version"]:
                 raise Conflict("Run the review again on the current workspace revision.")
             changes = run["changes"]
@@ -214,7 +217,7 @@ class Store:
             project = self.read(db, "projects", run["project_id"])
             application = run.get("application", {})
             if not application.get("active") or project["version"] != application["version"]:
-                raise Conflict("Rollback requires this change to be the latest workspace revision.")
+                raise Conflict("Only the latest changes kept in the workspace can be undone.")
             from .decisions import protect
             protect(db,project["id"],application["paths"])
             for change in run["changes"]:

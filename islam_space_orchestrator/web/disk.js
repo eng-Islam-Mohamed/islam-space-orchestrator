@@ -28,7 +28,7 @@ function diskReason(run) {
   if (!s || s.state==="snapshot_only") return "This project was opened as a copy. Open its folder to save fixes back.";
   if (s.state!=="linked") return s.label+". "+s.detail;
   if (savedBy(run)) return "These fixes are already in your folder.";
-  if (run.status!=="completed") return "Only a finished analysis that passed its checks can be saved.";
+  if (run.unsavable) return run.unsavable;
   if (run.application) return "These fixes were kept in the workspace. Start a new analysis to save to your folder.";
   if (run.base_version!==s.revision) return "Your folder changed since this analysis. Start a new one to save fixes.";
   if (!run.changes.length) return "This analysis has no changes to save.";
@@ -61,7 +61,7 @@ function previewBody(p) {
     <div class="scroll"><table class="disk-table"><thead><tr><th>Action</th><th>Path</th><th>Added</th><th>Removed</th></tr></thead><tbody>${rows}</tbody></table></div>
     ${p.operations.map(diffBlock).join("")}
     ${checks?`<h3>Checks on these exact files</h3><ul class="disk-checks">${checks}</ul>`:""}
-    ${p.gate?`<p class="mono">Grade ${esc(p.gate.after)}/100 · ${p.gate.passed?"PASS":"HOLD"} · ${p.functional?"Isolated test suite":"Syntax checks only"}</p>`:""}
+    ${p.gate?`<p class="mono">Grade ${esc(p.gate.after)}/100 · ${p.gate.passed?"PASS":"HOLD"} · ${p.functional?"The project's own tests passed":p.checks.some(c=>c.status==="passed")?"Syntax checks only":"No automatic check"}</p>`:""}
     ${p.blockers.length?`<div class="disk-blockers" role="alert"><strong>Saving is blocked</strong><ul>${p.blockers.map(b=>`<li>${esc(b)}</li>`).join("")}</ul></div>`:""}
     ${(p.notes||[]).map(n=>`<p class="note">${esc(n)}</p>`).join("")}
     <p class="note">Preview ${esc(p.id)} expires at ${esc(clock(p.expires))}. Nothing on disk has changed.</p></div>`;
