@@ -27,7 +27,7 @@ Chacun d'eux reçoit aussi vos [règles du projet](/guides/project-rules/).
 4. **Écrire des tests.** TESTER ajoute des tests pour les fichiers modifiés.
 5. **Vérifier.** L'application elle-même, pas une IA, vérifie le code avant et après. Avec Docker, elle lance aussi vos tests.
 6. **Rectifier.** Si la correction a cassé quelque chose, elle revient à FIXER avec le message d'erreur, jusqu'à deux fois de plus.
-7. **Juger.** JUDGE lit les modifications et les résultats des tests.
+7. **Juger.** JUDGE lit les modifications et les résultats des tests. Ce qu'il trouve encore repart chez FIXER, jusqu'à deux fois.
 
 Le dernier mot est à vous. Aucun agent ne peut écrire dans votre dossier.
 

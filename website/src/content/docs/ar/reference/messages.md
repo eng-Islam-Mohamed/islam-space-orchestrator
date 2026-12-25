@@ -113,6 +113,8 @@ tableOfContents:
 | **No runs yet.** | لا توجد تحليلات بعد. ابدأ واحدًا بالأمر `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | تبدأ عدة تحليلات بهذه الأحرف. اكتب أحرفًا أكثر من المعرّف. |
 | **This run has no proposed changes.** | لا يوجد ما يُصدَّر. لم يغيّر الوكلاء شيئًا. |
+| **A bracket may be missing in …** | عدّ البرنامج أقواس هذا الملف فوجد قوسًا بلا شريك. انظر إلى السطر. قد يخطئ العدّ إن كانت في اللغة نصوص غير مألوفة. |
+| **The AI corrected … after its final review** | وجد JUDGE مشكلة وأصلحها FIXER، ولم يقرأ أي وكيل هذا التصحيح الأخير. اقرأه بنفسك قبل الحفظ. |
 | **No automatic check could read this code** | ليس في البرنامج فحص لهذه اللغة، لذلك تقول النتيجة **HOLD** حتى إن أحسن الذكاء الاصطناعي الإصلاح. اقرأ التغييرات، ويمكنك حفظها إن كانت صحيحة. انظر [اللغات المدعومة](/reference/languages/). |
 | **The dashboard could not start.** | ربما يستخدم برنامج آخر المنفذ. جرّب `islam server start --port 9100`، أو اقرأ `islam server logs`. |
 | **The saved data was damaged** | تلف ملف من ملفات البرنامج، بسبب انقطاع الكهرباء مثلًا. يبدأ البرنامج من جديد بقائمة فارغة ويحتفظ بالملف القديم، والرسالة تذكر مكانه. ولا تُمس مشاريعك. |

@@ -597,15 +597,16 @@ class Engine:
                     event("judge", "blocked", str(error))
                 else:
                     event("judge", "completed", run["ai_notes"]["judge"])
-                    # What the final review still sees goes back to FIXER once. The checks decide if the correction stays.
-                    if (fix and changes and not issues and quality.doubts(run)
-                            and run["attempts"] < min(3, run["plan"]["max_attempts"])):
+                    # What the final review still sees goes back to FIXER, at most twice. The checks decide if a correction stays.
+                    while (fix and changes and not issues and (quality.doubts(run) or quality.loose(run))
+                           and run["attempts"] < min(3, run["plan"]["max_attempts"])):
                         checkpoint()
                         current_stage = "repair"
                         event("repair", "running", "Correcting what the final AI review still sees")
                         ai.changed = [path for path, value in changes.items() if files.get(path) != value]
+                        signs = "".join(f"{path}:{line} {sentence}\n" for path, line, sentence in quality.loose(run))
                         try:
-                            correction = ai.ask(f"retry{run['attempts']}", combined, run["ai_notes"]["judge"], notes={})
+                            correction = ai.ask(f"retry{run['attempts']}", combined, signs + run["ai_notes"]["judge"], notes={})
                             outcome = "The final AI review needed no other change"
                         except (IncompleteResponse, ValueError) as error:
                             correction, outcome = {}, f"The correction did not finish ({error}). The earlier fixes are kept"
@@ -624,17 +625,22 @@ class Engine:
                             failed, blocked, passed = record()
                             outcome = f"Corrected {quality.count(len(correction), 'file')} after the final AI review"
                         event("repair", "completed", outcome)
-                        if corrected:
-                            first_note = run["ai_notes"]["judge"]
-                            try:
-                                if not ai.can_ask_again("judge"):
-                                    raise ValueError("already asked twice")
+                        if not corrected:
+                            break
+                        first_note, read_again = run["ai_notes"]["judge"], False
+                        try:
+                            if ai.can_ask_again("judge"):
                                 event("judge", "running", "Reviewing the correction")
                                 ai.ask("judge", combined, str(run["metrics"]), again=True,
                                        notes={key: text for key, text in run["ai_notes"].items() if key != "judge"})
-                            except (IncompleteResponse, ValueError):
-                                run["ai_notes"]["judge"] = "This note is older than the last correction:\n\n" + first_note
-                            event("judge", "completed", run["ai_notes"]["judge"])
+                                read_again = True
+                        except (IncompleteResponse, ValueError):
+                            pass
+                        if not read_again:
+                            run["ai_notes"]["judge"] = f"{quality.OLDER}\n\n{first_note}"
+                        event("judge", "completed", run["ai_notes"]["judge"])
+                        if not read_again:
+                            break
             elif "judge" in stages:
                 event("judge","skipped","The final AI review was not needed" if ai else "The final AI review needs AI")
             missing_suite=run.get("planner") and run["tests_requested"] and any(item["name"]=="Project test suite" and item["status"]=="skipped" for item in candidate_checks)

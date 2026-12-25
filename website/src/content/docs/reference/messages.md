@@ -113,6 +113,8 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 | **No runs yet.** | Start one with `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | Type more characters of the ID. |
 | **This run has no proposed changes.** | There is nothing to export. The agents changed nothing. |
+| **A bracket may be missing in …** | The app counted the brackets of this file and one has no partner. Look at the line. The count can be wrong when a language has unusual strings. |
+| **The AI corrected … after its final review** | JUDGE found a problem, FIXER corrected it, and no agent has read this last correction. Read it yourself before you save. |
 | **No automatic check could read this code** | The app has no check for this language, so the result says **HOLD** even when the AI fixed it well. Read the changes. You can save them if they are right. See [supported languages](/reference/languages/). |
 | **The dashboard could not start.** | Another program may use the port. Try `islam server start --port 9100`, or read `islam server logs`. |
 | **The saved data was damaged** | A file of the app was broken, for example by a power cut. The app starts again with an empty list and keeps the old file. The message says where. Your own projects are not touched. |

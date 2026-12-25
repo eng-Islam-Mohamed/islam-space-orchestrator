@@ -48,12 +48,12 @@ def test_large_review_prioritizes_flagged_files_and_reports_coverage(monkeypatch
     files["src/zz_flagged.ts"] = "eval(userInput);\n"
     seen = []
     def call(op, **kw):
-        seen.extend(json.loads(kw["input"])["source"])
+        seen.append(json.loads(kw["input"])["source"])
         return response("No verified issues.")
     ai = hosted(monkeypatch, call, findings=[dict(path="src/zz_flagged.ts", severity="high", title="t")])
     ai.ask("security", files)
     info = ai.run["coverage"]["security"]
-    assert seen[0] == "src/zz_flagged.ts" and info["batches"] == 2 and info["completed"] == 2
+    assert "src/zz_flagged.ts" in seen[0] and info["batches"] == 2 and info["completed"] == 2
     assert info["skipped"] == 41 - info["reviewed"] > 0
 
 
@@ -89,7 +89,7 @@ def test_review_batch_gap_continues_and_warnings_stay_with_their_file(monkeypatc
 
 def test_repair_sends_cited_regions_and_edits_the_full_file(monkeypatch):
     big = "".join(f"const v{i} = {i};\n" for i in range(3000)) + "const bug = a-b;\n" + "// tail\n" * 2000
-    files = {"src/calc.js": big, "src/other.js": "const x = 1;\n"}
+    files = {"src/calc.js": big, "src/other.js": "const x = 1;\n" * 200}
     sent = []
     def call(op, **kw):
         source = json.loads(kw["input"])["source"]
@@ -154,3 +154,54 @@ def test_jsx_query_parameters_and_real_syntax_errors():
     assert [c["passed"] for c in checks] == [True, False]
     text = "const a = <p>Review & Submit</p>;\nconst b = x && y;\ntype T = A & B;\n"
     assert syntax_checks({"form.tsx": text})[0]["passed"]
+
+
+def test_many_faulty_files_are_repaired_in_small_groups(monkeypatch):
+    """FIXER forgot files when it got fourteen faulty ones at once."""
+    files = {f"part{number:02}.rb": f"def f{number}\n  a-b\nend\n" for number in range(13)}
+    files["silent.rb"] = "# Adds two numbers.\ndef add(a, b)\n  a - b\nend\n"  # No reviewer named this one.
+    groups = []
+    def call(op, **kw):
+        source = json.loads(kw["input"])["source"]
+        groups.append(list(source))
+        return response(json.dumps({"edits": [{"path": path, "old": "a-b", "new": "a+b"} for path in source if "a-b" in source[path]], "files": {}}))
+    ai = hosted(monkeypatch, call)
+    ai.run["ai_notes"] = {"review": "\n".join(f"part{number:02}.rb:2 subtracts." for number in range(13))}
+    assert len(ai.ask("repair", files)) == 13
+    assert [len(group) for group in groups] == [6, 6, 2] and "silent.rb" in groups[-1]
+
+
+def test_each_reviewer_starts_with_other_files(monkeypatch):
+    first = {}
+    def call(op, **kw):
+        source = json.loads(kw["input"])["source"]
+        first[kw["stage"]] = next(iter(source))
+        assert len(source) == 8
+        return response("No verified issues.")
+    ai = hosted(monkeypatch, call)
+    for stage in ("review", "security", "performance", "architecture"):
+        ai.ask(stage, {f"f{number}.go": "package a\n" for number in range(8)})
+    assert len(set(first.values())) == 4
+
+
+@pytest.mark.parametrize("old,new,result", [
+    ("(* n (f (- n 1)))))", "(t (* n (f (- n 1)))))", "(defun f (n)\n  (cond ((= n 0) 1)\n    (t (* n (f (- n 1)))))\n"),  # One bracket too many.
+    ("  (cond ((= n 0) 1)\n  (* n (f (- n 1))))", "  1", "(defun f (n)\n  1\n"),  # Other spaces in the second line.
+    ("(cond ((= n 0) 2)", "x", None),  # Another text.
+    ("))", "x", None),  # Too short to be sure.
+])
+def test_an_edit_is_placed_when_only_spaces_or_closing_brackets_differ(old, new, result):
+    from islam_space_orchestrator.packets import apply_edits, assemble
+    text, ranges = "(defun f (n)\n  (cond ((= n 0) 1)\n    (* n (f (- n 1))))\n", {}
+    edits = [{"path": "f.lisp", "old": old, "new": new}]
+    if result is None:
+        with pytest.raises(ValueError):
+            apply_edits(edits, {"f.lisp": text}, {"f.lisp": text}, ranges)
+    else:
+        apply_edits(edits, {"f.lisp": text}, {"f.lisp": text}, ranges)
+        assert assemble(text, ranges["f.lisp"]) == result
+
+
+def test_a_line_that_occurs_twice_is_never_guessed():
+    from islam_space_orchestrator.packets import place
+    assert place("  call(first)\n  call(first)\n", "call(first))", "x") is None

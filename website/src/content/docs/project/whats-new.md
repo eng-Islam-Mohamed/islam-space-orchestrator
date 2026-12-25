@@ -11,7 +11,8 @@ To update, close the app and run the [install command](/start/install/#install) 
 
 - The agents read about 70 languages, for example SQL, Shell, PowerShell, Lua, R, Perl, Elixir, Sass and Jupyter notebooks. Before, they read 19. See [supported languages](/reference/languages/).
 - You can save fixes in every language. The preview says what could not be checked, and you decide. Before, the app refused to save when it had no check for the language, or when Docker was closed. Changes that break something are still refused. See [Save fixes to your folder](/guides/save-fixes/#if-the-save-is-refused).
-- FIXER now gets every problem that the reviewers found, also in a long list. JUDGE reads the result, and what it still finds goes back to FIXER once more.
+- FIXER now gets every problem that the reviewers found, also in a long list. JUDGE reads the result, and what it still finds goes back to FIXER, up to two times. When many files are faulty, FIXER repairs them in small groups.
+- The app counts the brackets in about 40 languages for which it has no other check. An open bracket goes to FIXER, and the result says it if it is still open.
 - New Python and JavaScript tests from the AI run at once when Docker is ready. A test that fails on the corrected code is left out. See [Run your tests](/guides/run-tests/#tests-that-the-ai-writes).
 - The results say for each problem whether it is **Fixed** or **Still there**.
 - Files in older encodings, files that mix line endings, and settings files with comments are read and saved correctly. When you open a project, the app says which files it left out and why.

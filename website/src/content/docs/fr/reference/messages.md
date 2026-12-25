@@ -113,6 +113,8 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 | **No runs yet.** | Il n'y a pas encore d'analyse. Lancez-en une avec `islam space orchestrator run --repo ./my-project`. |
 | **That run ID prefix matches multiple runs.** | Plusieurs analyses commencent ainsi. Tapez plus de caractères de l'identifiant. |
 | **This run has no proposed changes.** | Il n'y a rien à exporter. Les agents n'ont rien modifié. |
+| **A bracket may be missing in …** | L'application a compté les parenthèses et les accolades de ce fichier, et l'une d'elles est seule. Regardez la ligne. Le compte peut se tromper si le langage a des textes inhabituels. |
+| **The AI corrected … after its final review** | JUDGE a trouvé un problème, FIXER l'a corrigé, et aucun agent n'a relu cette dernière correction. Lisez-la avant d'enregistrer. |
 | **No automatic check could read this code** | L'application n'a pas de vérification pour ce langage, donc le résultat dit **HOLD** même quand l'IA a bien corrigé. Lisez les modifications. Vous pouvez les enregistrer si elles sont bonnes. Voir les [langages pris en charge](/reference/languages/). |
 | **The dashboard could not start.** | Un autre programme utilise peut-être le port. Essayez `islam server start --port 9100`, ou lisez `islam server logs`. |
 | **The saved data was damaged** | Un fichier de l'application était abîmé, par exemple par une coupure de courant. L'application repart avec une liste vide et garde l'ancien fichier. Le message dit où. Vos projets ne sont pas touchés. |

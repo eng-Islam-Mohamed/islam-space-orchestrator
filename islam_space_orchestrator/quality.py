@@ -65,9 +65,24 @@ def doubts(run):
     return list(dict.fromkeys(p for p in places if p.split(":")[0].rsplit("/", 1)[-1] in names))
 
 
+OLDER = "This note is older than the last correction:"
+
+
+def loose(run):
+    """Changed files in which the app counts a bracket without a partner, as (path, line, sentence)."""
+    from .brackets import unmatched
+    return [(c["path"], *found) for c in run.get("changes") or [] if c["after"] and (found := unmatched(c["path"], c["after"]))]
+
+
 def doubt(run):
     """One sentence about what the final AI review still sees after the changes."""
+    if signs := loose(run):
+        return "A bracket may be missing in " + ", ".join(f"{path}:{line}" for path, line, _ in signs[:3])
     places = doubts(run)
+    if places and str(run["ai_notes"]["judge"]).startswith(OLDER):
+        paths = list(dict.fromkeys(place.split(":")[0] for place in places))
+        return (f"The AI corrected {', '.join(paths[:3])}{f' and {len(paths) - 3} more' if len(paths) > 3 else ''} "
+                "after its final review, and has not read the result again")
     return (f"The final AI review still sees a problem in {', '.join(places[:3])}"
             f"{f' and {len(places) - 3} more' if len(places) > 3 else ''}") if places else ""
 

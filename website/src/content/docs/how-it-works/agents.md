@@ -27,7 +27,7 @@ Each of them also gets your [project rules](/guides/project-rules/).
 4. **Write tests.** TESTER adds tests for the changed files.
 5. **Check.** The app itself, not an AI, checks the code before and after. With Docker, it also runs your tests.
 6. **Correct.** If the fix broke something, it goes back with the error message, up to two more times.
-7. **Judge.** JUDGE reads the changes and the test results.
+7. **Judge.** JUDGE reads the changes and the test results. What it still finds goes back to FIXER, up to two times.
 
 The last word is yours. No agent can write to your folder.
 

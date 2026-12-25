@@ -10,6 +10,7 @@ from uuid import uuid4
 
 from . import access
 from .account import reason
+from .brackets import unmatched
 from .messages import MESSAGES, MISUNDERSTOOD, SIGN_IN_AGAIN, STATES, UNUSABLE, explain
 from .sources import LANGUAGES, checked_files, safe_name, language, allowed, test_file
 from .quality import REVIEWERS
@@ -57,17 +58,25 @@ MENTION = re.compile(rf"[\w./\[\]-]+\.(?:{ENDINGS})\b", re.I)
 CITE = re.compile(r"(" + MENTION.pattern + r")(?::(\d+)(?:[-–](\d+))?)?", re.I)
 
 
+# FIXER repairs a few faulty files completely, and forgets some when it gets many at once.
+FILES_AT_ONCE = 6
 # How much of each reviewer's list an agent gets. A shorter share hides problems from FIXER.
 NOTE_SPACE = 2400
 NUMBERED = ("Each source line starts with its line number and a tab. They are not part of the code. "
             "Use this number when you name a line. ")
+EXAMPLE = ("For each function, work out one small example by hand and compare the result with its name and its comment. "
+           "Read each file to its last line and report code that cannot run: a missing bracket, quote or separator, "
+           "or a missing closing word such as \"end\". ")
 TASKS = {
-    "review": NUMBERED + "Follow the values through each function: units and percentages, text used as numbers, "
-              "boundaries, empty input, odd and negative numbers, loops that never end.",
-    "judge": NUMBERED + "The source is the code after the changes. Report each problem that is still in it. "
+    "review": NUMBERED + EXAMPLE + "Follow the values through each function: units and percentages, text used as numbers, "
+              "boundaries, empty input, odd and negative numbers, loops that never end. "
+              "Name every faulty file. When there are many, use a few words for each problem.",
+    "judge": NUMBERED + EXAMPLE + "The source is the code after the changes. Report each problem that is still in it. "
              "End with one last line: \"REMAINING: none\", or \"REMAINING:\" and file:line of each of these problems.",
     "repair": "Fix every problem of the notes and the warnings that you can confirm in the source, not only the first. "
-              "Send one small exact edit for each problem. An \"old\" text must occur only once in the file. "
+              "The notes can miss a file: read each file, and also repair code that cannot run or that contradicts its own comment. "
+              "Send one small exact edit for each problem. An \"old\" text must occur only once in the file as you received it, "
+              "and two edits never touch the same text. "
               "\"cited\" shows the code of the lines that the notes name.",
     "tests": "Test the behaviour that the changes repaired. The tests must pass with the supplied source: check every assertion "
              "against it, also that a text you forbid is not a part of a correct longer text. Write them in the language of the source, "
@@ -85,6 +94,13 @@ def task_of(stage):
 def numbered(text):
     """The source as reviewers read it. Agents that count the lines themselves name wrong lines."""
     return "".join(f"{number}\t{line}" for number, line in enumerate(text.splitlines(keepends=True), 1))
+
+
+def turned(group, turn):
+    """The same files, but the first quarter, half or three quarters of them moved to the end."""
+    paths = list(group)
+    start = turn * len(paths) // len(REVIEWERS)
+    return {path: group[path] for path in paths[start:] + paths[:start]}
 
 
 def misplaced(stage, obj, files, selected, ranges):
@@ -147,6 +163,7 @@ class Hosted:
         for path in files:
             names.setdefault(Path(path).name, []).append(path)
         found = [x["path"] for x in self.run["findings"] if x["severity"] == "high" and x["path"] in files]
+        found += [path for path, text in files.items() if unmatched(path, text)]
         clean = re.compile(r"\W*(?:no (?:other )?verified|cannot verify|can't verify|unverified|no issues)", re.I)
         for text in self.run["ai_notes"].values():
             reported = "\n\n".join(p for p in str(text).split("\n\n") if not clean.match(p))
@@ -157,6 +174,16 @@ class Hosted:
                 elif len(names.get(Path(mention).name, [])) == 1:
                     found.append(names[Path(mention).name][0])
         return list(dict.fromkeys(found))
+
+    def companions(self, files, items):
+        """Small files that no note names, as many as fit beside the others in the last part. A reviewer can forget a file."""
+        named, room = {path for path, _ in items}, -len(items) % FILES_AT_ONCE
+        if len(files) > 60 or sum(len(text) for _, text in items[len(items) - (FILES_AT_ONCE - room):]) > 5000:
+            return []
+        others = sorted(((len(text), path) for path, text in files.items() if path not in named and text and len(text) <= 1500
+                         and language(path) and not test_file(path) and allowed(path)
+                         and not SECRET.search(text) and not SENSITIVE.search(text)))
+        return [(path, files[path]) for _, path in others[:room]]
 
     def prioritize(self, items):
         """Most informative files first: local findings, then widely imported files, then entry points."""
@@ -235,7 +262,9 @@ class Hosted:
             paths = dict.fromkeys([*(x["path"] for x in self.run["findings"] if x["path"] in scope), *scope])
             return [(p, files[p]) for p in paths if files.get(p) and language(p) and allowed(p)
                     and not SECRET.search(files[p]) and not SENSITIVE.search(files[p])]
-        items = eligible(scope) or (eligible(files) if scope is not files and not self.run.get("focus") else [])
+        items = named = eligible(scope) if scope is not files else []
+        if not items and not self.run.get("focus"):
+            items = eligible(files)
         if stage == "repair" and not self.run.get("focus"):
             # Send the cited regions, not whole files. Edits still match against the full original.
             cited = self.citations(files)
@@ -245,6 +274,10 @@ class Hosted:
                                      ) if stage == "repair" or stage.startswith("retry") else {}
         if not items:
             raise ValueError("There is no code file here that can be sent to the AI.")
+        # Without a named file nothing is known to be wrong, and one look at the project is enough.
+        several = (stage == "repair" or stage.startswith("retry")) and bool(named) and not self.run.get("focus")
+        if several or stage == "judge" and not self.run.get("focus"):
+            items += self.companions(files, items)
         reviews = stage in {"review","security","performance","architecture","judge"}
         prior = self.run["ai_notes"] if notes is None else notes
         context = dict(approved_outputs=self.run.get("outputs",[]), criteria=self.run.get("criteria",""),
@@ -275,7 +308,10 @@ class Hosted:
             items = self.prioritize(items)
         if reviews:
             items = [(path, numbered(text)) for path, text in items]
-        groups = list(batches(items, context, edit))
+        groups = list(batches(items, context, edit, FILES_AT_ONCE if several else None))
+        if stage in REVIEWERS:
+            # Each reviewer starts with other files. The files at the end of one list get the least attention.
+            groups = [turned(group, REVIEWERS.index(stage)) for group in groups]
         limit = review_limit()
         if reviews and limit and len(groups) > limit:
             groups = groups[:limit]
@@ -298,6 +334,8 @@ class Hosted:
                              notes=relevant(prior, selected, share))
                 if code := {place: text for place, text in cited_code.items() if place.rsplit(":", 1)[0] in selected}:
                     local["cited"] = code
+                if signs := {path: f"line {found[0]}: {found[1]}" for path in selected if (found := unmatched(path, files[path]))}:
+                    local["brackets"] = dict(instruction="An automatic count of the brackets. Confirm it in the source: it can be wrong.", files=signs)
                 payload = dict(local, source=selected, batch=number, batches=total)
                 data = encode(payload)
                 if len(data.encode()) <= 32000 and wire_size(payload) <= 35000:
