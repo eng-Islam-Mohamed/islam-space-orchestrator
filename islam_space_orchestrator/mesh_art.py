@@ -80,7 +80,7 @@ def transmissions(run):
         elif stage == "verify" and state in {"completed", "failed", "blocked"} and "passed" in message:
             result.append((at, "tests", "judge", message.split(".")[0][:40]))
         elif stage == "judge" and state in {"completed", "blocked"}:
-            result.append((at, "judge", "core", "verdict: " + " ".join(message.split())[:36]))
+            result.append((at, "judge", "core", "verdict: " + " ".join(re.sub(r"\W*REMAINING\W*:.*$", "", message, flags=re.S).split())[:36]))
     return result
 
 

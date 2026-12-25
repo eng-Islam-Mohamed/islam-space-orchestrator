@@ -72,7 +72,7 @@ function meshMessages(events) {
     }
     else if (stage === "repair" && status === "completed" && text.startsWith("Prepared")) out.push({at, from:"repair", to:"tests", label:text.replace("Prepared ", "").replace("proposed ", ""), kind:"handoff"});
     else if (stage === "verify" && ["completed", "failed", "blocked"].includes(status) && text.includes("passed")) out.push({at, from:"tests", to:"judge", label:text.split(".")[0], kind:"handoff"});
-    else if (stage === "judge" && ["completed", "blocked"].includes(status)) out.push({at, from:"judge", to:"core", label:"verdict · " + text.replace(/\s+/g, " ").slice(0, 60), kind:"verdict"});
+    else if (stage === "judge" && ["completed", "blocked"].includes(status)) out.push({at, from:"judge", to:"core", label:"verdict · " + text.replace(/\W*REMAINING\W*:[^]*$/, "").replace(/\s+/g, " ").slice(0, 60), kind:"verdict"});
   }
   return out;
 }

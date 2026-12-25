@@ -96,7 +96,7 @@ Utilisez <kbd>Ctrl</kbd> <kbd>F</kbd> pour trouver les mots que vous voyez à l'
 | **The app never writes this kind of file** | Ce fichier est laissé de côté et les autres sont enregistrés. Voir les [fichiers jamais écrits](/guides/save-fixes/#files-that-are-never-written). |
 | **appeared on disk after the preview**, **no longer exists on disk** | Le dossier a changé. Relisez-le et relancez une analyse. |
 | **is open in another program, or the app may not change it** | Fermez le fichier dans l'autre programme, puis enregistrez à nouveau. Votre fichier n'a pas été modifié. |
-| **is not an eligible source or test file.** | L'application [n'écrit pas ce type de fichier](/guides/save-fixes/#files-that-are-never-written). Exportez un patch et appliquez-le vous-même. |
+| **The app never writes in the folder of …**, **is stored in an unusual form** | Copiez la modification vous-même, ou exportez-la comme patch. Dans le second cas, renommez le fichier. |
 | **Protected path: …** | Vous avez protégé ce fichier. Voir [Règles du projet](/guides/project-rules/#protect-a-file). |
 | **The rules of one project can hold 3,000 characters together.** | Supprimez ou raccourcissez une règle, puis ajoutez la nouvelle. |
 | **Project decisions or the link changed. Create a new preview.** | Les règles ou le lien ont changé. Appuyez de nouveau sur **Preview changes** (aperçu des modifications). |

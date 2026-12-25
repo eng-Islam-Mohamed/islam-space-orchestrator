@@ -96,7 +96,7 @@ Use <kbd>Ctrl</kbd> <kbd>F</kbd> to find the words you see on your screen.
 | **The app never writes this kind of file** | That file is left out and the others are saved. See [files that are never written](/guides/save-fixes/#files-that-are-never-written). |
 | **appeared on disk after the preview**, **no longer exists on disk** | The folder changed. Read it again and run again. |
 | **is open in another program, or the app may not change it** | Close the file in the other program, then save again. Your file was not changed. |
-| **is not an eligible source or test file.** | The app [does not write this kind of file](/guides/save-fixes/#files-that-are-never-written). Export a patch and apply it yourself. |
+| **The app never writes in the folder of …**, **is stored in an unusual form** | Copy the change yourself, or export it as a patch. In the second case, rename the file. |
 | **Protected path: …** | You protected this file. See [Project rules](/guides/project-rules/#protect-a-file). |
 | **The rules of one project can hold 3,000 characters together.** | Remove or shorten a rule, then add the new one. |
 | **Project decisions or the link changed. Create a new preview.** | Press **Preview changes** again. |

@@ -20,13 +20,13 @@ def writable(path: str) -> str:
     """Return the canonical relative path if v1 may create or modify it."""
     path = safe_name(path)
     if unicodedata.normalize("NFC", path) != path:
-        raise ValueError(f"{path} uses an ambiguous Unicode form.")
+        raise ValueError(f"The app cannot write {path}, because its name is stored in an unusual form. Rename the file, then run again.")
     parts = PurePosixPath(path).parts
     if any(part.startswith(".") or part.casefold() in BLOCKED_DIRS for part in parts[:-1]):
-        raise ValueError(f"{path} is inside a protected folder.")
+        raise ValueError(f"The app never writes in the folder of {path}. Copy the change yourself, or export it as a patch.")
     name = parts[-1]
     if name.startswith(".") or name.casefold() in BLOCKED_NAMES or not language(path):
-        raise ValueError(f"{path} is not an eligible source or test file.")
+        raise ValueError(f"The app never writes this kind of file: {path}. Copy the change yourself, or export it as a patch.")
     return path
 
 

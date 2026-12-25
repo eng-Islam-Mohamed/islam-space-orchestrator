@@ -96,7 +96,7 @@ tableOfContents:
 | **The app never writes this kind of file** | يُترك هذا الملف وتُحفظ الملفات الأخرى. انظر [الملفات التي لا تُكتب أبدًا](/guides/save-fixes/#files-that-are-never-written). |
 | **appeared on disk after the preview**، **no longer exists on disk** | تغيّر المجلد. اقرأه من جديد وأعد التحليل. |
 | **is open in another program, or the app may not change it** | أغلق الملف في البرنامج الآخر، ثم احفظ مرة أخرى. لم يتغير ملفك. |
-| **is not an eligible source or test file.** | البرنامج [لا يكتب هذا النوع من الملفات](/guides/save-fixes/#files-that-are-never-written). صدّر ملف patch وطبّقه بنفسك. |
+| **The app never writes in the folder of …**، **is stored in an unusual form** | انسخ التغيير بنفسك، أو صدّره كملف patch. في الحالة الثانية غيّر اسم الملف. |
 | **Protected path: …** | أنت حميت هذا الملف. انظر [قواعد المشروع](/guides/project-rules/#protect-a-file). |
 | **The rules of one project can hold 3,000 characters together.** | احذف قاعدة أو اختصرها، ثم أضف الجديدة. |
 | **Project decisions or the link changed. Create a new preview.** | تغيّرت القواعد أو تغيّر الربط. اضغط **Preview changes** (معاينة التغييرات) مرة أخرى. |

@@ -103,3 +103,9 @@ def test_no_test_that_ran_is_not_a_failed_test(monkeypatch, output, code, status
         return subprocess.CompletedProcess(args, code)
     monkeypatch.setattr(runners.subprocess, "run", docker)
     assert runners.docker_check({"a.py": "x = 1\n"}, "Python tests", "python:3.12-slim", "true")["status"] == status
+
+
+def test_the_drawing_shows_the_verdict_without_the_line_for_the_app():
+    from islam_space_orchestrator.mesh_art import transmissions
+    run = {"events": [{"at": 1.0, "stage": "judge", "status": "completed", "message": "All good.\n\nREMAINING: none"}]}
+    assert transmissions(run)[-1][-1] == "verdict: All good"

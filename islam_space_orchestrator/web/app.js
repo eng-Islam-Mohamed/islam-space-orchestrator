@@ -182,12 +182,9 @@ function proof(run) {
   if (selected==="findings") {
     const rank={high:0,medium:1,low:2};
     body=run.findings.length?`<div class="row-list">${run.findings.map((item,i)=>({...item,state:run.outcomes?.[i]})).sort((a,b)=>rank[a.severity]-rank[b.severity]).map(item=>
-      `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div>${item.state?`<span class="badge ${item.state==="fixed"?"passed":"medium"}">${esc(pretty(item.state))}</span>`:""}${badge(item.severity)}</article>`).join("")}</div>`:empty("No problems were found.");
-    if (run.coverage) {
-      for (const [stage, info] of Object.entries(run.coverage)) {
-        body += '<p>' + esc(stage) + ' · ' + (info.skipped ? Number(info.reviewed) + ' of ' : '') + Number(info.eligible) + ' files read, ' + Number(info.completed) + ' of ' + Number(info.batches) + (info.batches === 1 ? ' part' : ' parts') + (info.gaps?.length ? ' · ' + info.gaps.length + ' skipped' : '') + '</p>';
-      }
-    }
+      `<article class="row"><div><h3>${esc(item.title)}</h3><p>${fileLink(item.path)}:${item.line} · ${esc(item.detail)}</p></div><div class="marks">${item.state?`<span class="badge ${item.state==="fixed"?"passed":"medium"}">${esc(pretty(item.state))}</span>`:""}${badge(item.severity)}</div></article>`).join("")}</div>`:empty("No problems were found.");
+    if (run.coverage) body += `<ul class="reading">${Object.entries(run.coverage).map(([stage,info])=>
+      `<li><strong>${esc(pretty(stage))}</strong> read ${info.skipped?`${Number(info.reviewed)} of `:""}${Number(info.eligible)} file${info.eligible===1?"":"s"}${info.batches>1?` in ${Number(info.batches)} parts`:""}${info.gaps?.length?`, ${info.gaps.length} skipped`:""}</li>`).join("")}</ul>`;
     if (run.ai_notes) {
       body += '<div class="section-actions">'+font("Hosted AI · "+run.model_calls+" calls · "+run.ai_tokens+" tokens · USD "+run.ai_cost.toFixed(8))+'</div>';
       body += Object.entries(run.ai_notes).map(([role,note])=>

@@ -126,7 +126,7 @@ def test_a_file_that_is_never_written_does_not_stop_the_others(shop):
 
 def test_only_files_that_are_never_written_are_refused(shop):
     space, run, _ = shop({"manage.py": "x = 1\n"}, ("manage.py", "x = 2\n"))
-    with pytest.raises(ValueError, match="manage.py is not an eligible"):
+    with pytest.raises(ValueError, match="never writes this kind of file: manage.py"):
         space.preview(run)
 
 

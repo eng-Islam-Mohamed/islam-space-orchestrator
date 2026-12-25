@@ -22,7 +22,7 @@ from .banner import BACKGROUND, astronaut, lettering
 from .engine import WORKFLOWS, Engine
 from .messages import PROBLEMS, explain as plain
 from .pipeline_display import PipelineReadout, fit, readout as pipeline_readout, render as render_pipeline, width_for
-from .quality import attention, doubt, explain, outcomes, partial, savable, unfixed, unread, untried
+from .quality import attention, count, doubt, explain, outcomes, partial, savable, unfixed, unread, untried
 from .terminal_editor import CodeEditor
 from .terminal_home import NOTICE, Dialog, HomePanel, SignInDialog, Tick, open_location
 from .terminal_intro import LaunchScreen
@@ -954,7 +954,8 @@ class Terminal(App):
                 stream.write(Text(f"Hosted AI  {run['model_calls']} calls  USD {run['ai_cost']:.8f}", CYAN))
                 for stage, stats in run.get("coverage", {}).items():
                     reviewed = f"{stats['reviewed']} of " if stats.get("skipped") else ""
-                    stream.write(Text(f"{stage}: {reviewed}{stats['eligible']} files read, {stats['completed']} of {stats['batches']} parts", CYAN))
+                    parts = f" in {stats['batches']} parts" if stats["batches"] > 1 else ""
+                    stream.write(Text(f"{stage.title()} read {reviewed}{count(stats['eligible'], 'file')}{parts}", CYAN))
                 for stage, note in run["ai_notes"].items():
                     stream.write(Text.assemble((stage.title() + "  ", GOLD), note))
             states = outcomes(run)

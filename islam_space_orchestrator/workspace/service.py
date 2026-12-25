@@ -21,8 +21,8 @@ PREVIEW_SECONDS = 600
 PAIRING_SECONDS = 900
 LABELS = {"snapshot_only": "Copy only", "linked": "Linked", "changed_on_disk": "Changed on disk",
           "snapshot_edited": "Snapshot edited", "detached": "Detached", "recovery_required": "Recovery required"}
-UNSAVED = ("Save or close affected files in your editor first. Unsaved editor buffers are invisible to "
-           "this check, and other programs can still edit the folder.")
+UNSAVED = ("First save or close these files in your editor. The app cannot see changes that you did not save there, "
+           "and other programs can still change the folder.")
 DISABLED = "Direct disk editing is disabled on this device (ISLAM_DISABLE_DISK_WRITES)."
 
 
@@ -318,7 +318,7 @@ class Workspace:
         if not any(c["status"] in {"passed", "failed"} for c in checks):
             notes.append("The app has no automatic check for these files. Read the changes before you save them.")
         elif not suite:
-            notes.append("No supported test suite was found. Only syntax checks ran; they are not a functional test.")
+            notes.append("This project has no tests that the app can run. Only the syntax was checked, so nothing proves that the code works as you want.")
         try:
             needs = environments.requirements(candidate) and not environments.image_for(candidate)
         except ValueError as error:

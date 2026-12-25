@@ -146,6 +146,9 @@
   .row button.link { text-align: left; }
   .link { cursor: pointer; padding: 0; border: 0; color: var(--accent); background: transparent; text-decoration-thickness: 1px; }
   .link:hover { text-decoration: underline; }
+  .marks { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--s2); }
+  .reading { margin: 0; padding: var(--s3) var(--s5) 0; list-style: none; color: var(--muted); font-size: var(--s3); line-height: 1.7; }
+  .reading strong { color: var(--text); font-weight: 600; }
   .row h3 { font-size: var(--size-13); font-weight: 650; }
   .row p { margin-top: var(--s1); color: var(--muted); font-size: var(--s3); overflow-wrap: anywhere; }
   .section-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); padding: var(--s3) var(--s5); }
