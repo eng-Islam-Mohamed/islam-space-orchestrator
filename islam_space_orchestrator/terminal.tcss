@@ -1,4 +1,6 @@
 Screen { background: $background; color: $foreground; layout: vertical; padding: 0 1 1 1; }
+/* The picture behind a window is drawn inside the window's own padding, so any padding moves it and cuts its edge. */
+ModalScreen { padding: 0; }
 #command { height: 1; }
 #hero { height: 10; align-vertical: middle; }
 #art { height: 8; margin-right: 2; }
@@ -97,7 +99,7 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 .short.narrow.meshing #mesh-panel { width: 1fr; }
 
 ConsoleDialog, SignInDialog, DiskDialog { align: center middle; background: #030709 82%; }
-LaunchScreen { background: #030103; padding: 0; }
+LaunchScreen { background: #030103; }
 #launch-art { width: 1fr; height: 1fr; }
 CodeEditor { align: center middle; background: #030709 82%; }
 #code-dialog { width: 98; max-width: 96%; height: 26; max-height: 96%; overflow-y: auto;

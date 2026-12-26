@@ -20,7 +20,10 @@ from islam_space_orchestrator.api import web_app
 from islam_space_orchestrator.engine import EXAMPLE, Engine
 from islam_space_orchestrator.messages import explain
 from islam_space_orchestrator.store import Store, state_directory
-from islam_space_orchestrator.terminal import Terminal
+from islam_space_orchestrator.terminal import ConsoleDialog, Terminal
+from islam_space_orchestrator.terminal_disk import DiskDialog
+from islam_space_orchestrator.terminal_editor import CodeEditor
+from islam_space_orchestrator.terminal_home import SignInDialog
 from islam_space_orchestrator.workspace import Workspace
 
 CREDENTIAL, REQUEST = access.credential, access.request  # The real ones, because the fixtures replace them.
@@ -411,6 +414,31 @@ def test_closing_during_an_analysis_asks_once(engine, cloud, monkeypatch):
             assert not closed and any("still running" in note.message for note in app._notifications)
             app.leave()
             assert closed
+
+    asyncio.run(exercise())
+
+
+@pytest.mark.parametrize("size", [(170, 48), (120, 32), (100, 30), (80, 24)])
+@pytest.mark.parametrize("window", [lambda: SignInDialog(True), lambda: ConsoleDialog("settings"), DiskDialog, CodeEditor],
+                         ids=["sign-in", "settings", "save", "code"])
+def test_the_picture_behind_a_window_stays_in_place(engine, cloud, size, window):
+    def lines(app):
+        return ["".join(part.text for part in strip) for strip in app.screen._compositor.render_strips()]
+
+    async def exercise():
+        app = Terminal(engine, "http://127.0.0.1:1", None, motion=False)
+        async with app.run_test(size=size) as pilot:
+            await pilot.pause(.3)
+            before = lines(app)
+            await app.push_screen(window())
+            await pilot.pause(.3)
+            area = app.screen.query("#dialog, #code-dialog").first().region
+            after = lines(app)
+            assert area.width < size[0] and len(after) == len(before) == size[1]
+            for row, (old, new) in enumerate(zip(before, after)):
+                if area.y <= row < area.bottom:
+                    old, new = old[:area.x] + old[area.right:], new[:area.x] + new[area.right:]
+                assert new == old, row
 
     asyncio.run(exercise())
 
