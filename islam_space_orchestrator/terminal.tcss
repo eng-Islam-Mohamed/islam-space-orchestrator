@@ -97,8 +97,8 @@ Screen { background: $background; color: $foreground; layout: vertical; padding:
 .short.narrow.meshing #mesh-panel { width: 1fr; }
 
 ConsoleDialog, SignInDialog, DiskDialog { align: center middle; background: #030709 82%; }
-LaunchScreen { align: center middle; background: $background; }
-#launch-art { width: 67; max-width: 100%; height: auto; content-align: center middle; }
+LaunchScreen { background: #030103; padding: 0; }
+#launch-art { width: 1fr; height: 1fr; }
 CodeEditor { align: center middle; background: #030709 82%; }
 #code-dialog { width: 98; max-width: 96%; height: 26; max-height: 96%; overflow-y: auto;
                background: $surface; border: round $primary; padding: 1 2 0 2; }

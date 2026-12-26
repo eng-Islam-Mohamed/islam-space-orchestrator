@@ -7,9 +7,12 @@ the plain CLI and tests draw the same frame for the same moment.
 import math
 import re
 from datetime import datetime
+from functools import lru_cache
 from pathlib import PurePosixPath
 
 from rich.text import Text
+
+from .eye_art import Eye, cells as lit, ease
 
 BLOOD, EMBER, ASH, BONE, VOID, GOLD = "#ff2a3d", "#ff7a45", "#5e2c34", "#efe6d8", "#070409", "#ffcd62"
 WIRE, STAR = "#3d1219", "#2a1219"
@@ -22,15 +25,7 @@ NAMES = {**{key: value[0] for key, value in AGENTS.items()}, "core": "ORCHESTRAT
 SPIN = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 NOISE = "▓▒░#%&@$¥§"
 BOX = 17
-EYE = ("   ▄▄▓▓▓▓▓▄▄   ", " ▄▓▀ ▄▄▄▄▄ ▀▓▄ ", "▓▌  IIIIIII  ▐▓", " ▀▓▄ ▀▀▀▀▀ ▄▓▀ ", "   ▀▀▓▓▓▓▓▀▀   ")
-GREAT_EYE = ("      ▄▄▄▓▓▓▓▓▓▓▄▄▄      ",
-             "   ▄▓▓▀▀  ▄▄▄▄▄  ▀▀▓▓▄   ",
-             " ▄▓▀  ▄▓▓IIIIIII▓▓▄  ▀▓▄ ",
-             "▓▌   ▐▓IIIIIIIIIII▓▌   ▐▓",
-             " ▀▓▄  ▀▓▓IIIIIII▓▓▀  ▄▓▀ ",
-             "   ▀▓▓▄▄  ▀▀▀▀▀  ▄▄▓▓▀   ",
-             "      ▀▀▀▓▓▓▓▓▓▓▀▀▀      ")
-IRIS = "░▒▓█▓▒░"
+MARGIN = 4  # Cells around the eye for its fire.
 CORNER = {(1, 0, 0, 1): "╮", (1, 0, 0, -1): "╯", (0, 1, 1, 0): "╰", (0, -1, 1, 0): "╭",
           (-1, 0, 0, 1): "╭", (-1, 0, 0, -1): "╰", (0, 1, -1, 0): "╯", (0, -1, -1, 0): "╮"}
 BATCH = re.compile(r"batch (\d+)/(\d+)", re.I)
@@ -169,33 +164,42 @@ def node(canvas, x, y, key, run, t):
         canvas.put(x + 1 + bar, y + 2, "╸", EMBER if int(t * 8) % 2 else BLOOD)
 
 
-def eye(canvas, cx, cy, run, t, gaze, art):
+@lru_cache(maxsize=4)
+def drawn_eye(half, rise):
+    """The eye for this much room, with space around it for its fire."""
+    width, height = half * 2 + 1 + 2 * MARGIN, (rise * 2 + 1 + 2 * MARGIN) * 2
+    return Eye(width, height, width / 2 - 0.5, height / 2 - 0.5, half + 0.5, rise * 2 + 0.6), width, height
+
+
+def eye(canvas, cx, cy, run, t, gaze, half, rise):
     """The orchestrator: an eye whose slit pupil follows the agents at work, and which blinks."""
     active = run and not run.get("finished")
     level = pulse(t, 3.2) if active else 0.25
-    shade = blood(level)
     blink = active and t > 0 and (t % 6.3) < 0.16  # A still frame (no motion, t == 0) keeps the eye open.
-    half, rise = len(art[0]) // 2, len(art) // 2
-    for row, drawing in enumerate(art):
-        y = cy - rise + row
-        for col, char in enumerate(drawing):
-            x = cx - half + col
-            if blink and 0 < row < len(art) - 1:
-                if char != " ":
-                    canvas.put(x, y, "━" if row == rise else " ", shade)
-                continue
-            if char == "I":
-                distance = abs(col - half - gaze)
-                if distance == 0:
-                    canvas.put(x, y, "┃", f"bold #000000 on {blood(1.0 if active else 0.45)}")
-                else:
-                    canvas.put(x, y, "█▓▓▒▒░"[min(distance, 5)],
-                               f"{blood((0.55 + 0.45 * level) * (1 - distance / 9))} on #1a0408")
-            elif char != " ":
-                canvas.put(x, y, char, shade)
+    drawing, width, height = drawn_eye(half, rise)
+    points = [-1] * (width * height)
+    drawing.draw(points, t % 3600, 0.04 if blink else 1.0 if active else 0.8, gaze, 0.13 if active else 0.2,
+                 0.88 + 0.12 * level if active else 0.62, 16)
+    left, top = cx - half - MARGIN, cy - rise - MARGIN
+    for column, row, char, style in lit(points, width, height):
+        x, y = left + column, top + row
+        # The fire around the eye never hides a wire or a name.
+        if canvas.free(x, y) or abs(x - cx) < half and abs(y - cy) <= rise:
+            canvas.put(x, y, char, style)
     label = "◢ ORCHESTRATOR ◣"
     if cy + rise + 1 < canvas.height - 2:
         canvas.write(cx - len(label) // 2, cy + rise + 1, label, f"bold {blood(0.4 + 0.6 * level)}")
+
+
+def looking(points, cx, cy, width, height, t):
+    """Where the eye looks: at each of these places in turn, with a quick jump between them."""
+    if not points:
+        return 0.0, 0.0
+    turn, part = divmod(t / 1.7, 1)
+    here, there = points[int(turn) % len(points)], points[(int(turn) + 1) % len(points)]
+    go = ease(part, 0.86, 1.0) if len(points) > 1 else 0.0
+    x, y = here[0] + (there[0] - here[0]) * go, here[1] + (there[1] - here[1]) * go
+    return max(-1.0, min(1.0, (x - cx) / (width * 0.32))), max(-1.0, min(1.0, (y - cy) / (height * 0.5)))
 
 
 def render(run, width, height, now, motion=True):
@@ -214,8 +218,10 @@ def render(run, width, height, now, motion=True):
     rights = {key: top + round(i * (usable - 3) / 2) for i, (key, *_) in enumerate(BUILDERS)}
     lx, rx = 1, width - BOX - 1
     cx, cy = width // 2, top + usable // 2
-    art = GREAT_EYE if width >= 80 and height >= 17 else EYE
-    half = len(art[0]) // 2
+    # As large as the room between the agents allows, and never taller than the drawing.
+    room = cx - lx - BOX
+    half = min(46, max(7, room - max(5, min(9, room - 17))))
+    rise = max(2, min((usable - 3) // 2, round(half / 3.4) if half < 18 else round(half / 4.4)))
     anchors = {key: (lx + BOX, y + 1) for key, y in lefts.items()} | {key: (rx - 1, y + 1) for key, y in rights.items()}
     left_port, right_port = cx - half - 1, cx + half + 1
     gap = left_port - (lx + BOX)
@@ -250,7 +256,7 @@ def render(run, width, height, now, motion=True):
                 x, y, _ = path[min(len(path) - 1, int(p * len(path)))]
                 canvas.put(x, y, glyph, f"bold {tone}")
     # Orbiting sentinels around the core.
-    radius_x, radius_y = half + 5, len(art) // 2 + 1.6
+    radius_x, radius_y = half + 5, rise + 1.6
     for step in range(36):
         angle = step / 36 * math.tau
         x, y = cx + round(radius_x * math.cos(angle)), cy + round(radius_y * math.sin(angle))
@@ -261,13 +267,10 @@ def render(run, width, height, now, motion=True):
         x, y = cx + round(radius_x * math.cos(angle)), cy + round(radius_y * math.sin(angle))
         if canvas.free(x, y):
             canvas.put(x, y, "◆", f"bold {EMBER}" if run and not run.get("finished") else ASH)
-    gaze = 0
-    if running:
-        mean = sum(anchors[key][0] for key in running if key in anchors) / max(1, len(running))
-        gaze = max(-2, min(2, round((mean - cx) / (width / 4))))
-    elif motion and run and not run.get("finished"):
-        gaze = round(2 * math.sin(t * 0.7))
-    eye(canvas, cx, cy, run, t, gaze, art)
+    gaze = looking([anchors[key] for key in AGENTS if key in running], cx, cy, width, usable, t)
+    if not running and motion and run and not run.get("finished"):
+        gaze = math.sin(t * 0.7), 0.0
+    eye(canvas, cx, cy, run, t, gaze, half, rise)
     for key, y in lefts.items():
         node(canvas, lx, y, key, run, t)
     for key, y in rights.items():

@@ -51,5 +51,14 @@ def test_frames_are_deterministic_without_motion():
 
 
 def test_still_frames_keep_the_eye_open():
-    frame = mesh_art.render(run_record(), 96, 20, 0.0, motion=False).plain
-    assert "┃" in frame and "━━━━━━━━━━━━━" not in frame
+    still = mesh_art.render(run_record(), 96, 20, 0.0, motion=False).plain
+    blinking = mesh_art.render(run_record(), 96, 20, 6.3 * 100 + .05).plain
+    assert sum(still.count(sign) for sign in "▀▄█") > 2 * sum(blinking.count(sign) for sign in "▀▄█")
+
+
+def test_the_eye_looks_at_the_agent_that_works():
+    where = {"review": (18, 3), "judge": (78, 16)}
+    assert mesh_art.looking([where["review"]], 48, 9, 96, 17, 5.0)[0] < -.5 < .5 < mesh_art.looking([where["judge"]], 48, 9, 96, 17, 5.0)[0]
+    turns = {round(mesh_art.looking(list(where.values()), 48, 9, 96, 17, t / 10)[0]) for t in range(40)}
+    assert turns >= {-1, 1}  # With two at work, it looks at each in turn.
+    assert mesh_art.looking([], 48, 9, 96, 17, 5.0) == (0, 0)

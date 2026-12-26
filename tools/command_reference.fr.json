@@ -125,6 +125,7 @@
   "Show your account, whether it can use AI now, whether the dashboard runs in the background, and whether there is a newer version.": "Affiche votre compte, s'il peut utiliser l'IA maintenant, si le tableau de bord tourne en arrière-plan, et s'il existe une version plus récente.",
   "Sign in to use AI. Asks for the token you were given, and keeps it in this computer's password store.": "Vous connecte pour utiliser l'IA. Demande le jeton que vous avez reçu et le garde dans le coffre à mots de passe de cet ordinateur.",
   "Sign out on this computer. The account and its projects stay.": "Vous déconnecte sur cet ordinateur. Le compte et ses projets restent.",
+  "Play the opening scene again. Press Enter to close it.": "Rejoue la scène d'ouverture. Appuyez sur Entrée pour la fermer.",
   "Stop the dashboard that runs in the background, if there is one.": "Arrête le tableau de bord qui tourne en arrière-plan, s'il y en a un.",
   "Every command starts with `islam`. All but the short commands are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.": "Chaque commande commence par `islam`. À part les commandes courtes, toutes font partie de `islam space orchestrator`. Ajoutez `--help` à n'importe laquelle pour lire les mêmes informations dans le terminal, en anglais."
 }

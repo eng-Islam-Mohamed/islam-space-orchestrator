@@ -282,7 +282,7 @@ def test_start_opens_the_app_and_stop_closes_the_dashboard(cloud, monkeypatch, c
     opened, halted = [], []
     monkeypatch.setattr(cli, "open_app", lambda **options: opened.append(options))
     assert cli.main(["start"]) == cli.main(["start", "shop", "--web"]) == 0
-    assert opened == [{"web": False, "project_path": None}, {"web": True, "project_path": "shop"}]
+    assert opened == [{"web": False, "project_path": None, "no_motion": False}, {"web": True, "project_path": "shop", "no_motion": False}]
     assert cli.main(["stop"]) == 0 and "Nothing runs in the background" in capsys.readouterr().out
     monkeypatch.setattr(server, "probe", lambda *a: True)
     monkeypatch.setattr(server, "halt", lambda *a: halted.append(1))

@@ -65,6 +65,9 @@ jobs:
       - name: Use it after the update
         shell: powershell
         run: ./.github/checks/use.ps1
+      - name: Install in a real window, where the eye opens
+        shell: powershell
+        run: ./.github/checks/eye.ps1
       - name: Remove it
         shell: powershell
         run: |
@@ -104,3 +107,5 @@ jobs:
           if [ "$RUNNER_OS" = macOS ]; then new zsh; else new bash; fi
       - name: Install again, to update
         run: eval "$SCRIPT" | sh
+      - name: Install in a real terminal, where the eye opens
+        run: python3 .github/checks/eye.py

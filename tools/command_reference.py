@@ -20,7 +20,7 @@ DOCS = Path(__file__).parents[1] / "website/src/content/docs"
 PAGES = {"": DOCS / "reference/commands.md", "ar": DOCS / "ar/reference/commands.md", "fr": DOCS / "fr/reference/commands.md"}
 ROOT = "islam space orchestrator"
 GROUPS = [
-    ("Short commands", "These are enough for most people.", ["islam start", "islam status", "islam login", "islam logout", "islam stop", "islam"]),
+    ("Short commands", "These are enough for most people.", ["islam start", "islam status", "islam login", "islam logout", "islam stop", "islam intro", "islam"]),
     ("Open the app", "", [ROOT]),
     ("Check and fix", "", ["run", "status", "history", "projects", "patch", "report", "gate"]),
     ("Save to your folder", "These commands work on a linked folder. See [Save fixes to your folder](/guides/save-fixes/).",

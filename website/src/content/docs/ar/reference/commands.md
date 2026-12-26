@@ -25,6 +25,7 @@ islam start [FOLDER] [OPTIONS]
 |---|---|
 | `FOLDER` | المشروع الذي تريد فتحه: مجلد أو ملف أو ZIP أو رابط Git يبدأ بـ HTTPS. |
 | `--web` | يفتح البرنامج في المتصفح بدل هذه النافذة. |
+| `--no-motion` | يتخطى المقدمة والحركات في الطرفية. |
 
 ```sh
 islam start
@@ -62,6 +63,14 @@ islam logout
 
 ```text
 islam stop
+```
+
+### islam intro
+
+يعرض مشهد البداية من جديد. اضغط Enter لإغلاقه.
+
+```text
+islam intro
 ```
 
 ### islam

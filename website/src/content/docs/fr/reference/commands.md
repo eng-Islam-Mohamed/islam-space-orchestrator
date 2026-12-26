@@ -25,6 +25,7 @@ islam start [FOLDER] [OPTIONS]
 |---|---|
 | `FOLDER` | Projet à ouvrir : dossier, fichier, ZIP ou adresse Git HTTPS. |
 | `--web` | Ouvre l'application dans le navigateur au lieu de cette fenêtre. |
+| `--no-motion` | Saute l'introduction et les animations du terminal. |
 
 ```sh
 islam start
@@ -62,6 +63,14 @@ Arrête le tableau de bord qui tourne en arrière-plan, s'il y en a un.
 
 ```text
 islam stop
+```
+
+### islam intro
+
+Rejoue la scène d'ouverture. Appuyez sur Entrée pour la fermer.
+
+```text
+islam intro
 ```
 
 ### islam

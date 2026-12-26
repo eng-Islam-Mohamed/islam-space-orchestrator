@@ -125,6 +125,7 @@
   "Show your account, whether it can use AI now, whether the dashboard runs in the background, and whether there is a newer version.": "يعرض حسابك، وهل يستطيع استخدام الذكاء الاصطناعي الآن، وهل تعمل لوحة المتصفح في الخلفية، وهل يوجد إصدار أحدث.",
   "Sign in to use AI. Asks for the token you were given, and keeps it in this computer's password store.": "يسجّل دخولك لاستخدام الذكاء الاصطناعي. يطلب الرمز الذي أُعطي لك، ويحفظه في مخزن كلمات المرور في هذا الحاسوب.",
   "Sign out on this computer. The account and its projects stay.": "يسجّل خروجك من هذا الحاسوب. ويبقى الحساب ومشاريعه.",
+  "Play the opening scene again. Press Enter to close it.": "يعرض مشهد البداية من جديد. اضغط Enter لإغلاقه.",
   "Stop the dashboard that runs in the background, if there is one.": "يوقف لوحة المتصفح التي تعمل في الخلفية، إن وُجدت.",
   "Every command starts with `islam`. All but the short commands are part of `islam space orchestrator`. Add `--help` to any of them to read the same information in the terminal.": "يبدأ كل أمر بـ `islam`. وكل الأوامر، ما عدا القصيرة، جزء من `islam space orchestrator`. أضف `--help` إلى أي أمر لتقرأ المعلومات نفسها في الطرفية، بالإنجليزية."
 }

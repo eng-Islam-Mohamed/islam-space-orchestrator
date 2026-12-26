@@ -26,6 +26,7 @@ description: ما يمكنك تغييره في البرنامج، والمتغي
 | `ISLAM_ORCHESTRATOR_HOME` | المجلد الذي يحتفظ فيه البرنامج ببياناته | [انظر التخزين](/how-it-works/storage/) |
 | `ISLAM_REVIEW_BATCHES` | عدد أجزاء المشروع الكبير التي يقرؤها كل وكيل مراجعة. `0` تعني كل الأجزاء. | `12` |
 | `ISLAM_DISABLE_DISK_WRITES` | اضبطه على `1` لمنع الحفظ في المجلدات | غير مضبوط |
+| `ISLAM_NO_MOTION` | اضبطه على `1` لإيقاف كل الحركات، أثناء التثبيت أيضًا | غير مضبوط |
 | `ISLAM_PYTHON_TEST_IMAGE` | صورة Docker لاختبارات Python | `python:3.12-slim` |
 | `ISLAM_NODE_TEST_IMAGE` | صورة Docker لاختبارات JavaScript | `node:22-slim` |
 | `ISLAM_JAVA_TEST_IMAGE` | صورة Docker لاختبارات Java | `maven:3-eclipse-temurin-21` |

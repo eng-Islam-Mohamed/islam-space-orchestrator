@@ -26,6 +26,7 @@ You do not need these for normal use.
 | `ISLAM_ORCHESTRATOR_HOME` | The folder where the app keeps its data | [See storage](/how-it-works/storage/) |
 | `ISLAM_REVIEW_BATCHES` | How many parts of a large project each review agent reads. `0` means all of it. | `12` |
 | `ISLAM_DISABLE_DISK_WRITES` | Set to `1` to forbid saving to folders | Not set |
+| `ISLAM_NO_MOTION` | Set to `1` to turn off all animations, during the installation too | Not set |
 | `ISLAM_PYTHON_TEST_IMAGE` | Docker image for Python tests | `python:3.12-slim` |
 | `ISLAM_NODE_TEST_IMAGE` | Docker image for JavaScript tests | `node:22-slim` |
 | `ISLAM_JAVA_TEST_IMAGE` | Docker image for Java tests | `maven:3-eclipse-temurin-21` |

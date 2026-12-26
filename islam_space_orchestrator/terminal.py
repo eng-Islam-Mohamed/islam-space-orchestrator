@@ -407,6 +407,7 @@ class Terminal(App):
         if not motion:
             self.animation_level = "none"
         self.motion = self.animation_level != "none"
+        self.welcomed = False  # The large opening scene has just played, so the short one is left out.
         self.code_draft = ("snippet.py", "", "repair")
         self.url = url
         self.project_id = project_id
@@ -547,6 +548,7 @@ class Terminal(App):
         if self.motion:
             self.set_interval(PIPELINE_FRAME_INTERVAL, self.paint_pipeline)
             self.set_interval(0.1, self.tick_mesh)
+        if self.motion and not self.welcomed:
             self.push_screen(LaunchScreen(), lambda _: self.greet())
         else:
             self.greet()

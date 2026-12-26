@@ -215,9 +215,12 @@ def open_app(web=False, no_browser=False, port=0, project_path=None, text_art=Fa
                 from .terminal import Terminal, terminal_image_widget
 
                 image_widget = None if text_art else terminal_image_widget()
-                terminal = Terminal(engine, url, project_id or engine.recent_project(), image_widget=image_widget, motion=not no_motion)
+                terminal = Terminal(engine, url, project_id or engine.recent_project(), image_widget=image_widget, motion=not (no_motion or os.environ.get("ISLAM_NO_MOTION")))
                 if selected:
                     terminal.run_id = selected["id"]
+                if terminal.motion:
+                    from .awakening import welcome
+                    terminal.welcomed = welcome()  # Only before the first start on this computer.
                 terminal.run()
                 if terminal.newer:
                     # The app is closed now, so the command can be copied and used at once.
@@ -245,9 +248,22 @@ def launch(
 
 @app.command("start")
 def start(folder: Annotated[str | None, typer.Argument(help="Project to open: a folder, file, ZIP or HTTPS Git URL.")] = None,
-          web: Annotated[bool, typer.Option("--web", help="Open the app in the browser instead of this window.")] = False):
+          web: Annotated[bool, typer.Option("--web", help="Open the app in the browser instead of this window.")] = False,
+          no_motion: Annotated[bool, typer.Option("--no-motion", help="Skip the terminal intro and animations.")] = False):
     """Open the app. The same as islam space orchestrator."""
-    open_app(web=web, project_path=folder)
+    open_app(web=web, project_path=folder, no_motion=no_motion)
+
+
+@app.command("intro")
+def intro():
+    """Play the opening scene again. Press Enter to close it."""
+    from .awakening import SMALLEST, play
+    try:
+        shown = play(hold=None)
+    except OSError:
+        shown = False
+    if not shown:
+        typer.echo(f"This window cannot show the scene. It needs colours and at least {SMALLEST[0]} columns and {SMALLEST[1]} rows.")
 
 
 @app.command("stop")

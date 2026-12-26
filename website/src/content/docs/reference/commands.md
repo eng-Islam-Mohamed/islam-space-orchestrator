@@ -25,6 +25,7 @@ islam start [FOLDER] [OPTIONS]
 |---|---|
 | `FOLDER` | Project to open: a folder, file, ZIP or HTTPS Git URL. |
 | `--web` | Open the app in the browser instead of this window. |
+| `--no-motion` | Skip the terminal intro and animations. |
 
 ```sh
 islam start
@@ -62,6 +63,14 @@ Stop the dashboard that runs in the background, if there is one.
 
 ```text
 islam stop
+```
+
+### islam intro
+
+Play the opening scene again. Press Enter to close it.
+
+```text
+islam intro
 ```
 
 ### islam
