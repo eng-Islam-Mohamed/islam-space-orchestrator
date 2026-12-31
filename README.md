@@ -13,7 +13,7 @@
 |---|---|
 | A small shop with 19 planted bugs, two runs | All 19 found, 18 and 19 fixed. Its own tests: from 1 of 13 to 12 and 13 of 13 |
 | 112 planted errors in 19 languages | 111 fixed |
-| Repaired files in 25 languages and formats, built and run | 25 of 25 right, 0 of 25 before the repair |
+| Repaired files in 25 languages and formats, built and run | 25 of 25 right |
 | Cost of one run of the shop | $0.003, less than two minutes |
 
 ![A repair before it is saved: the old lines are red, the new lines are green](https://raw.githubusercontent.com/eng-Islam-Mohamed/islam-space-orchestrator/main/website/src/assets/shots/changes.jpg)
