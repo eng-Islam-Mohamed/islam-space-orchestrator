@@ -1,0 +1,19 @@
+--- a/Cart.swift
++++ b/Cart.swift
+@@ -1,18 +1,20 @@
+-    let result = 0
+-    for i in 0...prices.count {
++    var result = 0
++    for i in prices.indices {
+-    return reslt
++    return result
+-func firstLetter(_ name: String?) -> Character {
+-    return name!.first!
++func firstLetter(_ name: String?) -> Character? {
++    guard let first = name?.first else { return nil }
++    return first
+-    return sum / count
++    guard count != 0 else { return 0 }
++    return Double(sum) / Double(count)
+-print(total([1, 2, 3])
++print(total([1, 2, 3]))

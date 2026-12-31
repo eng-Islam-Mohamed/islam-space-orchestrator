@@ -1,14 +1,33 @@
 # Islam Space Orchestrator
 
-A local engineering workspace for reviewing source, proposing repairs, and inspecting real test evidence in a terminal console or web dashboard. This independent edition grew out of a school team project. The original team repository and its history remain separate.
+**Seven AI agents review your code, repair it and check the result. Nothing is written to your folder until you say yes.** It runs in the terminal and in the browser.
 
 [![Verify](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml/badge.svg)](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/actions/workflows/ci.yml)
+[![PyPI](https://img.shields.io/pypi/v/islam-space-orchestrator)](https://pypi.org/project/islam-space-orchestrator/)
 
 **[Read the documentation](https://eng-islam-mohamed.github.io/islam-space-orchestrator/)** · [العربية](https://eng-islam-mohamed.github.io/islam-space-orchestrator/ar/) · [Français](https://eng-islam-mohamed.github.io/islam-space-orchestrator/fr/)
 
-## Engineering Studio 0.8.1
+## Results
 
-Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.8.1/docs/direct-workspace-editing.md).
+| Test | Result |
+|---|---|
+| A small shop with 19 planted bugs, two runs | All 19 found, 18 and 19 fixed. Its own tests: from 1 of 13 to 12 and 13 of 13 |
+| 112 planted errors in 19 languages | 111 fixed |
+| Repaired files in 25 languages and formats, built and run | 25 of 25 right, 0 of 25 before the repair |
+| Cost of one run of the shop | $0.003, less than two minutes |
+
+![A repair before it is saved: the old lines are red, the new lines are green](https://raw.githubusercontent.com/eng-Islam-Mohamed/islam-space-orchestrator/main/website/src/assets/shots/changes.jpg)
+
+## How the tests improved it
+
+| Problem | Change | Before | After |
+|---|---|---|---|
+| The agent that repairs saw only the start of each review | It gets every line, and what the last agent still finds goes back to it | 6 of 11 behaviours right | 11 of 11 |
+| It forgot files when 14 of them were faulty | It repairs at most 6 files at a time | 8 of 14 files right | 13 of 14 |
+
+We planted these errors ourselves, so this is not an independent exam. The [evals](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/tree/main/evals) hold the code, the repairs, the limits, and a script that counts the results again for free: `python evals/run.py`.
+
+## Install
 
 One command installs the app and opens it. Python is not needed first. On Windows, in PowerShell or the Command Prompt:
 
@@ -23,6 +42,22 @@ curl -LsSf https://eng-islam-mohamed.github.io/islam-space-orchestrator/install.
 ```
 
 The next time, type `islam start`. With Python 3.12 to 3.15, `python -m pip install --upgrade islam-space-orchestrator` works too.
+
+## How it works
+
+1. Four agents read the project at the same time. Each one looks for something else: logic mistakes, security holes, slow code, unhealthy dependencies.
+2. A fifth agent repairs what they found, and a sixth one writes tests.
+3. The app itself, not an AI, checks the code before and after. With Docker, it also runs the tests in a closed container.
+4. The last agent judges the result. What it still finds goes back to the repair, up to two times.
+5. You read every changed line and decide. A saved repair can be undone.
+
+It reads about 70 languages. Without AI, a free check with fixed rules works on your computer. Read more about [the agents](https://eng-islam-mohamed.github.io/islam-space-orchestrator/how-it-works/agents/), [what is sent to the AI](https://eng-islam-mohamed.github.io/islam-space-orchestrator/how-it-works/privacy/) and [the limits](https://eng-islam-mohamed.github.io/islam-space-orchestrator/reference/limits/).
+
+This independent edition grew out of a school team project. The original team repository and its history remain separate.
+
+## Engineering Studio 0.8.1
+
+Link a local folder, preview changes, apply them with explicit approval and roll them back from the CLI, terminal or web dashboard. See the [workspace guide](https://github.com/eng-Islam-Mohamed/islam-space-orchestrator/blob/v0.8.1/docs/direct-workspace-editing.md).
 
 Studio includes a shared pipeline compiler, bounded local review workers, impact search, decisions, an isolated operator UI, and approved missions. See [Arabic manual](docs/manual.ar.md), [architecture](docs/architecture.md) and [limits](docs/access-contract.md). The VS Code extension in extensions/vscode is packaged separately.
 

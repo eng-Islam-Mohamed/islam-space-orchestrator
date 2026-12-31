@@ -1,0 +1,18 @@
+--- a/cart.go
++++ b/cart.go
+@@ -8,21 +8,24 @@
+-	for i := 0; i <= len(prices); i++ {
++	for i := 0; i < len(prices); i++ {
+-	return reslt
++	return result
+-	return db.Query("SELECT * FROM users WHERE name = '" + name + "'")
++	return db.Query("SELECT * FROM users WHERE name = ?", name)
+-func read(path string) string {
++func read(path string) (string, error) {
+-	return string(data)
++	if err != nil {
++		return "", err
++	}
++	return string(data), nil
+-	fmt.Println(total([]int{1, 2, 3})
++	fmt.Println(total([]int{1, 2, 3}))

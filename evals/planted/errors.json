@@ -1,0 +1,152 @@
+{
+ "Python": [
+  ["missing colon", "def total(items)", "def total(items):"],
+  ["reads one item too many", "range(len(items) + 1)", "range(len(items))"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["division by zero", "return sum(prices) / len(prices)", "if prices else 0.0"],
+  ["SQL injection", "name = '\" + name", "name = ?"],
+  ["eval of user text", "return eval(expression)", "ast.literal_eval(expression)"]
+ ],
+ "JavaScript": [
+  ["reads one item too many", "i <= items.length", "i < items.length"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["= in place of ===", "user.role = \"admin\"", "user.role === \"admin\""],
+  ["missing brace", "", "}"],
+  ["script injection", "innerHTML", "b.textContent = name;"],
+  ["eval of user text", "eval(text)", "JSON.parse(text)"]
+ ],
+ "TypeScript": [
+  ["reads one item too many", "i <= items.length", "i < items.length"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["wrong return type", "): string {", "): number {"],
+  ["percent not divided by 100", "price * percent;", "price * (percent / 100);"],
+  ["missing await", "= fetch(", "= await fetch("],
+  ["missing parenthesis", "answer.json(;", "answer.json();"]
+ ],
+ "Java": [
+  ["reads one item too many", "i <= prices.size()", "i < prices.size()"],
+  ["missing semicolon", "prices.get(i)", "prices.get(i);"],
+  ["== on text", "role == \"admin\"", "\"admin\".equals(role)"],
+  ["SQL injection", "name = '\" + name", "name = ?"],
+  ["wrong return type", "return sum / count;", "return String.valueOf("],
+  ["division by zero", "return sum / count;", null]
+ ],
+ "C": [
+  ["not set before use", "int result;", "int result = 0;"],
+  ["reads one item too many", "i <= count", "i < count"],
+  ["missing semicolon", "return result", "return result;"],
+  ["memory one byte too small", "malloc(strlen(name))", "malloc(strlen(name) + 1)"],
+  ["gets", "gets(name);", "fgets(name, sizeof name, stdin)"],
+  ["printf without a format", "printf(name);", "printf(\"%s\", name);"]
+ ],
+ "Cpp": [
+  ["reads one item too many", "i <= prices.size()", "i < prices.size()"],
+  ["missing semicolon", "return result", "return result;"],
+  ["reference to a local value", "std::string& greeting", "std::string greeting"],
+  ["write outside the array", "prices[3] = 10;", "prices[2] = 10;"],
+  ["delete in place of delete[]", "delete prices;", "delete[] prices;"],
+  ["std::end", "std::end;", "std::endl;"]
+ ],
+ "CSharp": [
+  ["reads one item too many", "i <= prices.Count", "i < prices.Count"],
+  ["missing semicolon", "result += prices[i]", "result += prices[i];"],
+  ["wrong return type", "return name[0];", "name[0].ToString();"],
+  ["SQL injection", "Name = '\" + name", "Name = @name"],
+  ["integer division, zero", "return sum / count;", "return (double)sum / count;"]
+ ],
+ "Go": [
+  ["reads one item too many", "i <= len(prices)", "i < len(prices)"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["SQL injection", "name = '\" + name", "name = ?"],
+  ["error ignored", "return string(data)", "return \"\", err"],
+  ["missing parenthesis", "total([]int{1, 2, 3})", "total([]int{1, 2, 3}))"]
+ ],
+ "Rust": [
+  ["not mutable", "let result = 0;", "let mut result = 0;"],
+  ["reads one item too many", "0..=prices.len()", "0..prices.len()"],
+  ["misspelled variable", "reslt", "    result"],
+  ["missing lifetime", "fn longest(a: &str", "fn longest<'a>(a: &'a str"],
+  ["used after move", "names[0]", "moved[0]"],
+  ["missing parenthesis", "total(&vec![1, 2, 3]);", "total(&vec![1, 2, 3]));"]
+ ],
+ "PHP": [
+  ["reads one item too many", "$i <= count($items)", "$i < count($items)"],
+  ["missing semicolon", "$items[$i]['quantity']", "$items[$i]['quantity'];"],
+  ["misspelled variable", "return $reslt;", "return $result;"],
+  ["SQL injection", "name = '$name'", "name = ?"],
+  ["= in place of ===", "$user['role'] = 'admin'", "$user['role'] === 'admin'"],
+  ["script injection", "\"Hello \" . $_GET", "\"Hello \" . htmlspecialchars($_GET"]
+ ],
+ "Ruby": [
+  ["reads one item too many", "(0..items.length)", "(0...items.length)"],
+  ["misspelled variable", "reslt", "  result"],
+  ["= in place of ==", "user[:role] = \"admin\"", "user[:role] == \"admin\""],
+  ["missing end", "", "  end"],
+  ["division by zero", "", "  return 0 if prices.empty?"],
+  ["command injection", "system(\"echo \" + command)", "system(\"echo\", command)"]
+ ],
+ "Kotlin": [
+  ["val changed", "val result = 0", "var result = 0"],
+  ["reads one item too many", "0..prices.size", "i in prices.indices"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["null not handled", "return name.length", "name?.length ?: 0"],
+  ["wrong type, zero", "return sum / count", "if (count == 0) 0.0 else sum.toDouble() / count"],
+  ["missing parenthesis", "total(listOf(1, 2, 3))", "total(listOf(1, 2, 3)))"]
+ ],
+ "Swift": [
+  ["let changed", "let result = 0", "var result = 0"],
+  ["reads one item too many", "0...prices.count", "i in prices.indices"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["crash on nil", "name!.first!", "guard let first = name?.first"],
+  ["wrong type, zero", "return sum / count", "return Double(sum) / Double(count)"],
+  ["missing parenthesis", "total([1, 2, 3])", "total([1, 2, 3]))"]
+ ],
+ "Dart": [
+  ["reads one item too many", "i <= items.length", "i < items.length"],
+  ["missing semicolon", "items[i].quantity", "items[i].quantity;"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["null not handled", "return name.length;", "name?.length ?? 0"],
+  ["wrong type, zero", "return sum / count;", "count == 0 ? 0 : sum ~/ count"],
+  ["missing parenthesis", "Item(2.5, 2)]);", "Item(2.5, 2)]));"]
+ ],
+ "Scala": [
+  ["val changed", "val result = 0", "var result = 0"],
+  ["reads one item too many", "0 to prices.length", "0 until prices.length"],
+  ["misspelled variable", "reslt", "    result"],
+  ["crash on an empty list", "names.head", "names.headOption.getOrElse(\"\")"],
+  ["integer division, zero", "Double = sum / count", "if (count == 0) 0.0 else sum.toDouble / count"],
+  ["missing parenthesis", "total(List(1, 2, 3))", "total(List(1, 2, 3)))"]
+ ],
+ "Vue": [
+  ["script injection", "v-html=\"name\"", "<p>{{ name }}</p>"],
+  ["missing key", "v-for=\"item in items\"", ":key=\"index\""],
+  ["misspelled name", "{{ totl }}", "{{ total }}"],
+  ["data is not a function", "data: { count: 0 }", "data() {"],
+  ["reads one item too many", "i <= this.items.length", "i < this.items.length"],
+  ["missing this", "{ count++; }", "{ this.count++; }"]
+ ],
+ "Svelte": [
+  ["reads one item too many", "i <= list.length", "i < list.length"],
+  ["misspelled variable", "return reslt", "return result"],
+  ["misspelled counter", "cuont += 1;", "count += 1;"],
+  ["script injection", "{@html name}", "<p>{name}</p>"],
+  ["missing {/each}", "", "{/each}"],
+  ["called too early", "on:click={add()}", "on:click={add}"]
+ ],
+ "HTML": [
+  ["title not closed", "Shop<title>", "Shop</title>"],
+  ["h1 closed as h2", "My shop</h2>", "My shop</h1>"],
+  ["image without text", "<img src=\"logo.png\">", "alt=\"Shop logo\""],
+  ["password sent in the address", "method=\"get\"", "method=\"post\""],
+  ["same id twice", "id=\"email\" type=\"text\" name=\"password\"", "id=\"password\""],
+  ["script injection", "document.write(location.hash)", "textContent = location.hash"]
+ ],
+ "CSS": [
+  ["misspelled property", "colr: #333;", "color: #333;"],
+  ["wrong unit", "16xp", "16px"],
+  ["missing semicolon", "font-size: 16xp", "font-size: 16px;"],
+  ["missing unit", "width: 100;", "width: 100%;"],
+  ["misspelled value", "display: flexx;", "display: flex;"],
+  ["missing brace", "", "}"]
+ ]
+}

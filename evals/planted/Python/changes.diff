@@ -1,0 +1,26 @@
+--- a/cart.py
++++ b/cart.py
+@@ -1,16 +1,17 @@
+ import sqlite3
++import ast
+ 
+-def total(items)
++def total(items):
+     result = 0
+-    for i in range(len(items) + 1):
++    for i in range(len(items)):
+         result += items[i]["price"] * items[i]["quantity"]
+-    return reslt
++    return result
+ 
+ def average(prices):
+-    return sum(prices) / len(prices)
++    return sum(prices) / len(prices) if prices else 0.0
+ 
+ def find_user(db, name):
+-    return db.execute("SELECT * FROM users WHERE name = '" + name + "'").fetchone()
++    return db.execute("SELECT * FROM users WHERE name = ?", (name,)).fetchone()
+ 
+ def run(expression):
+-    return eval(expression)
++    return ast.literal_eval(expression)

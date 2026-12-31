@@ -1,0 +1,34 @@
+--- a/cart.js
++++ b/cart.js
+@@ -1,21 +1,26 @@
+ function total(items) {
+   let result = 0;
+-  for (let i = 0; i <= items.length; i++) {
++  for (let i = 0; i < items.length; i++) {
+     result += items[i].price * items[i].quantity;
+   }
+-  return reslt;
++  return result;
+ }
+ 
+ function isAdmin(user) {
+-  if (user.role = "admin") {
++  if (user.role === "admin") {
+     return true;
+   }
+   return false;
++}
+ 
+ function show(name) {
+-  document.getElementById("out").innerHTML = "<b>" + name + "</b>";
++  const out = document.getElementById("out");
++  out.textContent = "";
++  const b = document.createElement("b");
++  b.textContent = name;
++  out.appendChild(b);
+ }
+ 
+-const run = (text) => eval(text);
++const run = (text) => JSON.parse(text);
+ 
+ module.exports = { total, isAdmin, show, run };

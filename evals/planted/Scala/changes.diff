@@ -1,0 +1,15 @@
+--- a/Cart.scala
++++ b/Cart.scala
+@@ -1,18 +1,18 @@
+-    val result = 0
+-    for (i <- 0 to prices.length) {
++    var result = 0
++    for (i <- 0 until prices.length) {
+-    reslt
++    result
+-  def first(names: List[String]): String = names.head
++  def first(names: List[String]): String = names.headOption.getOrElse("")
+-  def average(sum: Int, count: Int): Double = sum / count
++  def average(sum: Int, count: Int): Double = if (count == 0) 0.0 else sum.toDouble / count
+-    println(total(List(1, 2, 3))
++    println(total(List(1, 2, 3)))

@@ -1,0 +1,15 @@
+--- a/cart.cpp
++++ b/cart.cpp
+@@ -4,20 +4,20 @@
+-    for (size_t i = 0; i <= prices.size(); i++) {
++    for (size_t i = 0; i < prices.size(); i++) {
+-    return result
++    return result;
+-std::string& greeting(const std::string& name) {
++std::string greeting(const std::string& name) {
+-    prices[3] = 10;
+-    delete prices;
+-    std::cout << greeting("Sara") << std::end;
++    prices[2] = 10;
++    delete[] prices;
++    std::cout << greeting("Sara") << std::endl;

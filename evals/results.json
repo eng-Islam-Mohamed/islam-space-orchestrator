@@ -1,0 +1,29 @@
+{
+ "shop": {
+  "version": "0.6.0",
+  "date": "2026-12-21",
+  "free_check_found": 3,
+  "runs": {
+   "run-1": {"cost": 0.0028, "seconds": 101, "ai_requests": 7},
+   "run-2": {"cost": 0.0031, "seconds": 84, "ai_requests": 7}
+  }
+ },
+ "sample": {
+  "date": "2026-12-25",
+  "runs": {
+   "0.7.7": {"cost": 0.003, "seconds": 39, "ai_requests": 7, "grade_given": 100},
+   "0.7.8": {"cost": 0.003, "seconds": 43, "ai_requests": 7, "grade_given": 100}
+  }
+ },
+ "planted": {"version": "0.7.4", "date": "2026-12-24", "ai_requests_per_file": 7, "checked_with_a_compiler_or_parser": ["Python", "JavaScript", "TypeScript", "Java", "C", "Cpp", "CSharp", "Kotlin", "HTML", "CSS"], "only_read": ["Go", "Rust", "PHP", "Ruby", "Swift", "Dart", "Scala", "Vue", "Svelte"]},
+ "languages": {"version": "0.7.8", "date": "2026-12-25", "right": 25, "of": 25},
+ "rare": {
+  "date": "2026-12-25",
+  "languages": ["Ada", "COBOL", "Clojure", "Crystal", "D", "Erlang", "F#", "Haskell", "Lisp", "Nim", "OCaml", "Tcl", "Verilog", "Zig"],
+  "runs": [
+   {"version": "0.7.8 before its last change", "right": 8, "of": 14, "cost": 0.018, "seconds": 260, "wrong": ["Ada", "Clojure", "Crystal", "Erlang", "Lisp", "Tcl"]},
+   {"version": "0.7.8", "right": 13, "of": 14, "cost": 0.0212, "seconds": 284, "wrong": ["Lisp"]},
+   {"version": "0.7.8", "right": 13, "of": 14, "cost": 0.0115, "seconds": 152, "wrong": ["Tcl"]}
+  ]
+ }
+}

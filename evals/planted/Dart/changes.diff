@@ -1,0 +1,15 @@
+--- a/cart.dart
++++ b/cart.dart
+@@ -6,20 +6,20 @@
+-  for (var i = 0; i <= items.length; i++) {
+-    result += items[i].price * items[i].quantity
++  for (var i = 0; i < items.length; i++) {
++    result += items[i].price * items[i].quantity;
+-  return reslt;
++  return result;
+-  return name.length;
++  return name?.length ?? 0;
+-  return sum / count;
++  return count == 0 ? 0 : sum ~/ count;
+-  print(total([Item(2.5, 2)]);
++  print(total([Item(2.5, 2)]));

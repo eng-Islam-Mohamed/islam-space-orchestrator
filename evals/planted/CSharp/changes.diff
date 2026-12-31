@@ -1,0 +1,19 @@
+--- a/Cart.cs
++++ b/Cart.cs
+@@ -7,25 +7,31 @@
+-        for (int i = 0; i <= prices.Count; i++)
++        for (int i = 0; i < prices.Count; i++)
+-            result += prices[i]
++            result += prices[i];
+-        return name[0];
++        return string.IsNullOrEmpty(name) ? string.Empty : name[0].ToString();
+-        return new SqlCommand("SELECT * FROM Users WHERE Name = '" + name + "'", db);
++        var command = new SqlCommand("SELECT * FROM Users WHERE Name = @name", db);
++        command.Parameters.AddWithValue("@name", name);
++        return command;
+-        return sum / count;
++        if (count == 0)
++        {
++            throw new ArgumentException("count must be non-zero", "count");
++        }
++        return (double)sum / count;

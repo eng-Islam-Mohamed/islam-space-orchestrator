@@ -1,0 +1,20 @@
+--- a/cart.c
++++ b/cart.c
+@@ -3,22 +3,27 @@
+-    int result;
+-    for (int i = 0; i <= count; i++) {
++    int result = 0;
++    for (int i = 0; i < count; i++) {
+-    return result
++    return result;
+-    char *copy = malloc(strlen(name));
++    char *copy = malloc(strlen(name) + 1);
++    if (copy == NULL) {
++        return NULL;
++    }
+-    gets(name);
+-    printf(name);
++    if (fgets(name, sizeof name, stdin) == NULL) {
++        return 1;
++    }
++    printf("%s", name);

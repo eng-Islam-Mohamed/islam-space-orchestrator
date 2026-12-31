@@ -1,0 +1,15 @@
+--- a/cart.ts
++++ b/cart.ts
+@@ -1,18 +1,18 @@
+-export function total(items: Item[]): string {
++export function total(items: Item[]): number {
+-  for (let i = 0; i <= items.length; i++) {
++  for (let i = 0; i < items.length; i++) {
+-  return reslt;
++  return result;
+-  return price - price * percent;
++  return price - price * (percent / 100);
+-  const answer = fetch("/api/items/" + id);
+-  return answer.json(;
++  const answer = await fetch("/api/items/" + encodeURIComponent(id));
++  return answer.json();

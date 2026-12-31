@@ -45,4 +45,4 @@ An AI service can be slow or give a broken answer. The app asks once more. If th
 
 ## Can they be wrong?
 
-Yes. In one of our own tests, a run fixed 12 of 13 planted bugs, not all of them. An agent can also change something that was right. That is why you see every line before anything is saved, and why your own tests are worth running.
+Yes. In one of our own tests, a run fixed 18 of 19 planted bugs, not all of them. An agent can also change something that was right. That is why you see every line before anything is saved, and why your own tests are worth running.

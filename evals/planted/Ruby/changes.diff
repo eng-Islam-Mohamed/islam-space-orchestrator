@@ -1,0 +1,13 @@
+--- a/cart.rb
++++ b/cart.rb
+@@ -1,22 +1,24 @@
+-  (0..items.length).each do |i|
++  (0...items.length).each do |i|
+-  reslt
++  result
+-  if user[:role] = "admin"
++  if user[:role] == "admin"
++  end
++  return 0 if prices.empty?
+-  system("echo " + command)
++  system("echo", command)

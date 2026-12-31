@@ -1,0 +1,24 @@
+--- a/index.html
++++ b/index.html
+@@ -1,17 +1,18 @@
+-  <title>Shop<title>
++  <title>Shop</title>
+-  <h1>My shop</h2>
+-  <img src="logo.png">
+-  <form action="http://shop.example/pay" method="get">
+-    <label for="mail">Email</label>
+-    <input id="email" type="text">
+-    <input id="email" type="text" name="password">
+-    <button>Pay</buton>
++  <h1>My shop</h1>
++  <img src="logo.png" alt="Shop logo">
++  <form action="https://shop.example/pay" method="post">
++    <label for="email">Email</label>
++    <input id="email" type="email" name="email">
++    <input id="password" type="password" name="password">
++    <button type="submit">Pay</button>
+-  <a href="https://example.com" target="_blank">More</a>
+-  <script>document.write(location.hash)</script>
++  <a href="https://example.com" target="_blank" rel="noopener noreferrer">More</a>
++  <div id="hash"></div>
++  <script>document.getElementById("hash").textContent = location.hash;</script>

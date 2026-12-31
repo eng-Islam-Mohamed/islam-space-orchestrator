@@ -1,2 +1,4 @@
 # The installers run as they are: Linux and macOS cannot run a script with Windows line endings.
 website/public/*install.* text eol=lf
+# Linux containers run the files of the evals, and their languages are not the languages of this project.
+evals/** text eol=lf linguist-documentation

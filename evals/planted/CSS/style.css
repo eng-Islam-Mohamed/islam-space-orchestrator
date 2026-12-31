@@ -1,0 +1,17 @@
+body {
+  colr: #333;
+  background: #ffff;
+  font-size: 16xp
+  margin: 0;
+}
+
+.card {
+  width: 100;
+  padding: 10px 20px 30px 40px 50px;
+  display: flexx;
+
+.button {
+  outline: none;
+  color: #eee;
+  background: #fff;
+}

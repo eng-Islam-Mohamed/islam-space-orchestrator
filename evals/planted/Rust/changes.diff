@@ -1,0 +1,15 @@
+--- a/cart.rs
++++ b/cart.rs
+@@ -1,19 +1,19 @@
+-    let result = 0;
+-    for i in 0..=prices.len() {
++    let mut result = 0;
++    for i in 0..prices.len() {
+-    reslt
++    result
+-fn longest(a: &str, b: &str) -> &str {
++fn longest<'a>(a: &'a str, b: &'a str) -> &'a str {
+-    println!("{}", names[0]);
+-    println!("{}", total(&vec![1, 2, 3]);
++    println!("{}", moved[0]);
++    println!("{}", total(&vec![1, 2, 3]));

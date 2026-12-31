@@ -1,0 +1,15 @@
+--- a/Cart.kt
++++ b/Cart.kt
+@@ -1,20 +1,20 @@
+-    val result = 0
+-    for (i in 0..prices.size) {
++    var result = 0
++    for (i in prices.indices) {
+-    return reslt
++    return result
+-    return name.length
++    return name?.length ?: 0
+-    return sum / count
++    return if (count == 0) 0.0 else sum.toDouble() / count
+-    println(total(listOf(1, 2, 3))
++    println(total(listOf(1, 2, 3)))

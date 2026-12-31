@@ -1,0 +1,16 @@
+--- a/Cart.svelte
++++ b/Cart.svelte
+@@ -6,19 +6,20 @@
+-    for (let i = 0; i <= list.length; i++) {
++    for (let i = 0; i < list.length; i++) {
+-    return reslt;
++    return result;
+-    cuont += 1;
++    count += 1;
+-<p>{@html name}</p>
++<p>{name}</p>
+-<p>Total: {totl}</p>
+-<button on:click={add()}>Add {count}</button>
++{/each}
++<p>Total: {total}</p>
++<button on:click={add}>Add {count}</button>

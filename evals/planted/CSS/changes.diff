@@ -1,0 +1,14 @@
+--- a/style.css
++++ b/style.css
+@@ -1,14 +1,15 @@
+-  colr: #333;
++  color: #333;
+-  font-size: 16xp
++  font-size: 16px;
+-  width: 100;
+-  padding: 10px 20px 30px 40px 50px;
+-  display: flexx;
++  width: 100%;
++  padding: 10px 20px 30px 40px;
++  display: flex;
++}

@@ -45,4 +45,4 @@ Un service d'IA peut être lent ou donner une réponse incomplète. L'applicatio
 
 ## Peuvent-ils se tromper ?
 
-Oui. Dans l'un de nos propres tests, une analyse a corrigé 12 bugs sur 13 placés exprès, pas tous. Un agent peut aussi modifier quelque chose qui était juste. C'est pour cela que vous voyez chaque ligne avant tout enregistrement, et que vos propres tests valent la peine d'être lancés.
+Oui. Dans l'un de nos propres tests, une analyse a corrigé 18 bugs sur 19 placés exprès, pas tous. Un agent peut aussi modifier quelque chose qui était juste. C'est pour cela que vous voyez chaque ligne avant tout enregistrement, et que vos propres tests valent la peine d'être lancés.
