@@ -16,7 +16,7 @@ The first command needs only Python and takes a few seconds. The second one also
 | [Shop](shop), 19 planted bugs, first run | 0 bugs fixed, 1 of its 13 tests passes | 19 found, **18 fixed**, 12 of 13 tests pass | `run.py` |
 | Shop, second run | the same | 19 found, **19 fixed**, 13 of 13 tests pass | `run.py` |
 | [One file in each of 19 languages](planted), 112 planted errors | 0 fixed | **111 fixed** | `run.py`, in the recorded changes |
-| [One file in each of 25 languages and formats](languages), run with a check of its behaviour | 0 of 21 right, 4 not run | **25 of 25 right** | `run.py --docker` |
+| [One file in each of 25 languages and formats](languages), run with a check of its behaviour | 0 of 22 right, 3 not run | **25 of 25 right** | `run.py --docker` |
 | [14 rarer languages](rare) in one project | not measured | **13 of 14 right**, in two runs | recorded, see [limits](#limits) |
 
 The free local check, which uses fixed rules and no AI, finds 3 of the 19 bugs of the shop.
